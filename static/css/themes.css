@@ -1,0 +1,168 @@
+/* ==========================================================================
+   SISTEMA DE TEMAS Y MODOS DE COLOR (ESTILO GOOGLE CHROME)
+   ========================================================================== */
+
+/* Modos de Color */
+:root[data-mode="light"] {
+    --bg-main: #f8fafc;
+    --text-main: #1e293b;
+    --card-bg: #ffffff;
+    --card-border: #e2e8f0;
+    --sidebar-bg: #ffffff;
+    --topbar-bg: rgba(255, 255, 255, 0.85);
+    
+    /* Variables de texto explícitas para evitar fallos de contraste */
+    --text-title: #0f172a;       /* Gris carbón muy oscuro */
+    --text-subtitle: #334155;    /* Gris slate intermedio */
+    --text-muted: #64748b;       /* Gris slate suave */
+    
+    /* Variables generales */
+    --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+    --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+}
+
+:root[data-mode="dark"] {
+    --bg-main: #09090b; /* Zinc 950 - Jet Black neutro */
+    --text-main: #fafafa;
+    --card-bg: #18181b; /* Zinc 900 */
+    --card-border: #27272a; /* Zinc 800 */
+    --sidebar-bg: #09090b; /* Fondo lateral coordinado */
+    --topbar-bg: rgba(24, 24, 27, 0.85); /* Translúcido neutro */
+    
+    /* Variables de texto explícitas para evitar fallos de contraste */
+    --text-title: #fafafa;       /* Blanco puro */
+    --text-subtitle: #d4d4d8;    /* Zinc claro */
+    --text-muted: #a1a1aa;       /* Zinc intermedio */
+    
+    /* Variables generales */
+    --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.5);
+    --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.6), 0 2px 4px -1px rgba(0, 0, 0, 0.4);
+}
+
+/* Temas de Énfasis */
+:root[data-theme="teal"] {
+    --primary: #0f766e;
+    --primary-light: #0d9488;
+    --primary-dark: #042f2e;
+    --primary-rgba: rgba(15, 118, 110, 0.1);
+}
+:root[data-mode="light"][data-theme="teal"] { --bg-main: #f0faf8; --sidebar-panel-bg: #e6f7f4; }
+:root[data-mode="dark"][data-theme="teal"] { --bg-main: #050e0d; --sidebar-panel-bg: #071716; }
+
+:root[data-theme="blue"] {
+    --primary: #1d4ed8;
+    --primary-light: #3b82f6;
+    --primary-dark: #1e3a8a;
+    --primary-rgba: rgba(29, 78, 216, 0.1);
+}
+:root[data-mode="light"][data-theme="blue"] { --bg-main: #f3f7fd; --sidebar-panel-bg: #e9f0fc; }
+:root[data-mode="dark"][data-theme="blue"] { --bg-main: #050a14; --sidebar-panel-bg: #091020; }
+
+:root[data-theme="rose"] {
+    --primary: #e11d48;
+    --primary-light: #f43f5e;
+    --primary-dark: #9f1239;
+    --primary-rgba: rgba(225, 29, 72, 0.1);
+}
+:root[data-mode="light"][data-theme="rose"] { --bg-main: #fff5f6; --sidebar-panel-bg: #ffebed; }
+:root[data-mode="dark"][data-theme="rose"] { --bg-main: #0c0406; --sidebar-panel-bg: #14070a; }
+
+:root[data-theme="purple"] {
+    --primary: #7c3aed;
+    --primary-light: #a78bfa;
+    --primary-dark: #5b21b6;
+    --primary-rgba: rgba(124, 58, 237, 0.1);
+}
+:root[data-mode="light"][data-theme="purple"] { --bg-main: #f9f5ff; --sidebar-panel-bg: #f3ebfe; }
+:root[data-mode="dark"][data-theme="purple"] { --bg-main: #08040d; --sidebar-panel-bg: #10081a; }
+
+:root[data-theme="green"] {
+    --primary: #16a34a;
+    --primary-light: #22c55e;
+    --primary-dark: #14532d;
+    --primary-rgba: rgba(22, 163, 74, 0.1);
+}
+:root[data-mode="light"][data-theme="green"] { --bg-main: #f3faf5; --sidebar-panel-bg: #e7f7ec; }
+:root[data-mode="dark"][data-theme="green"] { --bg-main: #030c05; --sidebar-panel-bg: #06170a; }
+
+:root[data-theme="orange"] {
+    --primary: #ea580c;
+    --primary-light: #f97316;
+    --primary-dark: #7c2d12;
+    --primary-rgba: rgba(234, 88, 12, 0.1);
+}
+:root[data-mode="light"][data-theme="orange"] { --bg-main: #fffaf6; --sidebar-panel-bg: #ffefe3; }
+:root[data-mode="dark"][data-theme="orange"] { --bg-main: #0c0603; --sidebar-panel-bg: #140a05; }
+
+:root[data-theme="yellow"] {
+    --primary: #ca8a04;
+    --primary-light: #eab308;
+    --primary-dark: #713f12;
+    --primary-rgba: rgba(202, 138, 4, 0.1);
+}
+:root[data-mode="light"][data-theme="yellow"] { --bg-main: #fffdf2; --sidebar-panel-bg: #fffbe3; }
+:root[data-mode="dark"][data-theme="yellow"] { --bg-main: #0c0b03; --sidebar-panel-bg: #141205; }
+
+/* ==========================================================================
+   ACOPLAMIENTO DE VARIABLE PRIMARIA A UTILITIES DE TAILWIND & BOOTSTRAP
+   ========================================================================== */
+
+/* Fondos y textos base */
+.bg-main {
+    background-color: var(--bg-main) !important;
+}
+.text-main {
+    color: var(--text-main) !important;
+}
+.bg-card {
+    background-color: var(--card-bg) !important;
+}
+.border-card {
+    border-color: var(--card-border) !important;
+}
+
+/* Overrides de color primario en Tailwind */
+.bg-primary {
+    background-color: var(--primary) !important;
+}
+.text-primary {
+    color: var(--primary) !important;
+}
+.border-primary {
+    border-color: var(--primary) !important;
+}
+.hover\:bg-primary-dark:hover {
+    background-color: var(--primary-dark) !important;
+}
+.hover\:text-primary-light:hover {
+    color: var(--primary-light) !important;
+}
+
+/* Overrides en Bootstrap Elements */
+.btn-primary {
+    background-color: var(--primary) !important;
+    border-color: var(--primary) !important;
+    color: #ffffff !important;
+}
+.btn-primary:hover, .btn-primary:focus, .btn-primary:active {
+    background-color: var(--primary-dark) !important;
+    border-color: var(--primary-dark) !important;
+}
+
+.text-teal-600, .text-teal-400 {
+    color: var(--primary) !important;
+}
+.bg-teal-600 {
+    background-color: var(--primary) !important;
+}
+
+/* Clases de Tipografía Personalizadas para contrarrestar forzados de navegador */
+.text-title-custom {
+    color: var(--text-title) !important;
+}
+.text-subtitle-custom {
+    color: var(--text-subtitle) !important;
+}
+.text-muted-custom {
+    color: var(--text-muted) !important;
+}

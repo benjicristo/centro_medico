@@ -1,0 +1,71 @@
+{% load static %}
+<aside id="sidebar" class="sidebar-scrollable">
+    <!-- LOGO -->
+    <div class="px-6 py-4 border-b flex justify-center items-center sidebar-header relative">
+        <!-- Logo principal (Banner completo) -->
+        <a href="/" class="logo-container flex justify-center items-center w-full">
+            {% if clinica_actual and clinica_actual.logo %}
+                <img src="{{ clinica_actual.logo.url }}" alt="{{ clinica_actual.nombre }}" class="logo-img object-contain" onerror="this.style.display='none'; document.getElementById('logo-text').style.display='block';">
+                <span id="logo-text" class="hidden text-[11px] font-black tracking-wider text-title-custom logo-title uppercase opacity-90">{{ clinica_actual.nombre }}</span>
+            {% else %}
+                <img src="{% static 'img/logo.png' %}" alt="Centro Médico" class="logo-img object-contain" onerror="this.style.display='none'; document.getElementById('logo-text').style.display='block';">
+                <span id="logo-text" class="hidden text-[11px] font-black tracking-wider text-title-custom logo-title uppercase opacity-90">CENTRO ESCÓBAR</span>
+            {% endif %}
+        </a>
+    </div>
+
+    <!-- NAVEGACIÓN -->
+    <nav class="flex-1 px-4 py-4 space-y-2">
+        
+        <div class="sidebar-item">
+            <a class="sidebar-link flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-semibold transition-all duration-200" href="/dashboard/">
+                <i class="fa-solid fa-chart-line text-lg"></i>
+                <span>Inicio / Dashboard</span>
+            </a>
+        </div>
+
+        <!-- Categoría Desplegable: USUARIOS -->
+        <div class="sidebar-dropdown">
+            <button class="sidebar-dropdown-toggle w-full flex items-center justify-between sidebar-link px-4 py-3 rounded-lg text-sm font-semibold transition-all duration-200" 
+                    data-bs-toggle="collapse" data-bs-target="#menu-usuarios" aria-expanded="false">
+                <span class="flex items-center gap-3">
+                    <i class="fa-solid fa-users text-lg"></i>
+                    <span>Usuarios del Sistema</span>
+                </span>
+                <i class="fa-solid fa-chevron-down text-[10px] transition-transform duration-200 arrow-icon"></i>
+            </button>
+            <div id="menu-usuarios" class="collapse px-4 mt-1 space-y-1 border-l-2 border-primary/20 ml-5">
+                <a href="/usuarios/gestion/" class="sidebar-sublink block py-2 text-xs font-bold text-slate-500 hover:text-primary transition-all duration-150">
+                    <i class="fa-solid fa-user-gear mr-2"></i> Gestión de Cuentas
+                </a>
+                <a href="/usuarios/roles/" class="sidebar-sublink block py-2 text-xs font-bold text-slate-500 hover:text-primary transition-all duration-150">
+                    <i class="fa-solid fa-shield-halved mr-2"></i> Roles y Permisos
+                </a>
+            </div>
+        </div>
+
+        <!-- Categoría Desplegable: CLÍNICA -->
+        <div class="sidebar-dropdown">
+            <button class="sidebar-dropdown-toggle w-full flex items-center justify-between sidebar-link px-4 py-3 rounded-lg text-sm font-semibold transition-all duration-200" 
+                    data-bs-toggle="collapse" data-bs-target="#menu-clinica" aria-expanded="false">
+                <span class="flex items-center gap-3">
+                    <i class="fa-solid fa-hospital text-lg"></i>
+                    <span>Estructura Médica</span>
+                </span>
+                <i class="fa-solid fa-chevron-down text-[10px] transition-transform duration-200 arrow-icon"></i>
+            </button>
+            <div id="menu-clinica" class="collapse px-4 mt-1 space-y-1 border-l-2 border-primary/20 ml-5">
+                <a href="/clinica/sedes/" class="sidebar-sublink block py-2 text-xs font-bold text-slate-500 hover:text-primary transition-all duration-150">
+                    <i class="fa-solid fa-building-circle-check mr-2"></i> Centros Médicos
+                </a>
+                <a href="/clinica/agenda/" class="sidebar-sublink block py-2 text-xs font-bold text-slate-500 hover:text-primary transition-all duration-150">
+                    <i class="fa-solid fa-calendar-days mr-2"></i> Agenda Médica
+                </a>
+                <a href="/clinica/consultorios/" class="sidebar-sublink block py-2 text-xs font-bold text-slate-500 hover:text-primary transition-all duration-150">
+                    <i class="fa-solid fa-door-open mr-2"></i> Consultorios y Salas
+                </a>
+            </div>
+        </div>
+
+    </nav>
+</aside>

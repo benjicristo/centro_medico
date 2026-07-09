@@ -1,0 +1,44 @@
+/* Overrides de FullCalendar para integrarse con el diseño dinámico */
+.fc .fc-button-primary {
+    background-color: var(--primary) !important;
+    border-color: var(--primary) !important;
+    text-transform: capitalize;
+}
+
+.fc .fc-button-primary:hover, 
+.fc .fc-button-primary:active,
+.fc .fc-button-primary:focus {
+    background-color: var(--primary-dark) !important;
+    border-color: var(--primary-dark) !important;
+    box-shadow: none !important;
+}
+
+.fc .fc-button-primary:disabled {
+    background-color: var(--card-border) !important;
+    border-color: var(--card-border) !important;
+    color: var(--text-main) !important;
+    opacity: 0.6;
+}
+
+.fc .fc-daygrid-day.fc-day-today {
+    background-color: var(--primary-rgba) !important;
+}
+
+.fc td, .fc th {
+    border-color: var(--card-border) !important;
+}
+
+.fc .fc-theme-standard td, 
+.fc .fc-theme-standard th {
+    border-color: var(--card-border) !important;
+}
+
+.fc-col-header-cell {
+    background-color: var(--bg-main) !important;
+    color: var(--text-main) !important;
+    padding: 8px 0 !important;
+}
+
+.fc .fc-list-event:hover td {
+    background-color: var(--primary-rgba) !important;
+}

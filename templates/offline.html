@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Sin Conexión - Centro Médico{% endblock %}
+
+{% block content %}
+<div class="min-h-[60vh] flex flex-col items-center justify-center text-center p-6 space-y-6">
+    <div class="w-20 h-20 rounded-full bg-rose-500/10 flex items-center justify-center text-rose-500 text-3xl border border-rose-500/10 animate-pulse">
+        <i class="fa-solid fa-wifi-slash"></i>
+    </div>
+    <div class="space-y-2 max-w-md">
+        <h2 class="text-2xl font-black text-title-custom m-0">Sin Conexión a Internet</h2>
+        <p class="text-sm text-subtitle-custom m-0 mt-2 leading-relaxed">
+            El sistema requiere de una conexión activa a Internet para conectarse con la Base de Datos central en tiempo real.
+        </p>
+        <p class="text-xs text-muted-custom m-0 mt-1 leading-relaxed">
+            Las funciones que requieren consultas o inserciones en la base de datos están temporalmente deshabilitadas. Puedes volver a intentar la conexión presionando el botón de abajo.
+        </p>
+    </div>
+    <div>
+        <button onclick="window.location.reload();" class="btn btn-primary px-5 py-3 rounded-xl text-xs font-bold uppercase tracking-wider shadow-md shadow-teal-500/10 flex items-center gap-2 m-auto border-0">
+            <i class="fa-solid fa-rotate-right"></i> Reintentar Conexión
+        </button>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+
+{% block title %}Roles y Permisos - Centro Médico{% endblock %}
+{% block breadcrumb %}Usuarios / Roles y Permisos{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Header info -->
+    <div class="p-6 rounded-2xl bg-card border border-card shadow-sm flex flex-col md:flex-row items-center justify-between gap-6 transition-all duration-300">
+        <div class="space-y-1">
+            <h2 class="text-xl font-black text-title-custom m-0">Roles y Permisos de Usuarios</h2>
+            <p class="text-xs text-muted-custom font-medium m-0">
+                Configure los perfiles de seguridad para Administradores, Médicos, Recepcionistas y Pacientes.
+            </p>
+        </div>
+    </div>
+
+    <!-- Info Card -->
+    <div class="p-6 rounded-2xl bg-card border border-card shadow-sm transition-all duration-300">
+        <p class="text-sm text-subtitle-custom">
+            Sección en desarrollo. Próximamente se integrará la matriz de permisos de Django.
+        </p>
+    </div>
+</div>
+{% endblock %}

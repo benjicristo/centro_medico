@@ -1,0 +1,258 @@
+/* ==========================================================================
+   ESTRUCTURA DE SCROLL INDEPENDIENTE (ANTI-DESPLAZAMIENTO GLOBAL)
+   ========================================================================== */
+
+/* Evita que el body completo escrolee */
+body {
+    height: 100vh;
+    overflow: hidden;
+    font-family: 'Inter', sans-serif;
+    transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+/* Sidebar colapsable y autoejecutable en altura completa */
+#sidebar {
+    width: 18rem;
+    min-width: 18rem;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background-color: var(--sidebar-bg, #ffffff);
+    border-right: 1px solid var(--card-border, #e2e8f0);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    flex-shrink: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+/* Control de diseño y tamaño del Logo */
+.logo-img {
+    height: 4rem !important; /* 64px - Altura óptima para legibilidad de tu banner */
+    width: auto !important;
+    max-width: 200px !important;
+    object-fit: contain;
+    transition: all 0.3s ease;
+}
+
+/* Ocultar sidebar por completo al colapsar en pantallas grandes */
+@media (min-width: 1024px) {
+    #sidebar {
+        width: 18rem;
+        min-width: 18rem;
+    }
+    
+    #sidebar.collapsed {
+        margin-left: -18rem !important;
+        border-right-width: 0 !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+    }
+}
+
+/* Adaptabilidad total para móviles y tablets (< 1024px) */
+@media (max-width: 1023px) {
+    #sidebar {
+        position: fixed !important;
+        top: 0;
+        left: -18rem;
+        height: 100vh;
+        z-index: 1040;
+        box-shadow: 4px 0 15px rgba(0, 0, 0, 0.1);
+        transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    
+    #sidebar.mobile-open {
+        transform: translateX(18rem) !important;
+    }
+}
+
+/* Barra superior fija */
+.topbar {
+    height: 70px;
+    background-color: var(--topbar-bg, #ffffff);
+    border-bottom: 1px solid var(--card-border, #e2e8f0);
+    backdrop-filter: blur(10px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 2rem;
+    flex-shrink: 0; /* Evita que el flexbox la encoja */
+}
+
+/* Área de contenido que sí maneja el scroll del navegador */
+#main-content-scrollable {
+    overflow-y: auto;
+    background-color: var(--bg-main, #f8fafc);
+}
+
+/* Control Sidebar (Right Sliding Panel) */
+.control-sidebar {
+    position: fixed;
+    top: 0;
+    right: -320px; /* Oculto por defecto */
+    width: 320px;
+    height: 100vh;
+    background-color: var(--sidebar-panel-bg, #ffffff);
+    border-left: 1px solid var(--card-border, #e2e8f0);
+    box-shadow: -4px 0 15px rgba(0, 0, 0, 0.05);
+    z-index: 1050;
+    transition: all 0.3s ease-in-out;
+}
+
+/* Open state for the control sidebar */
+.control-sidebar.open {
+    right: 0;
+}
+
+/* Segmented Control (Pills) for Mode Selector */
+.mode-segmented-control {
+    background-color: var(--bg-main) !important;
+    border: 1px solid var(--card-border) !important;
+    border-radius: 9999px;
+    padding: 3px;
+    transition: all 0.2s ease;
+}
+
+.mode-select-btn {
+    border: 0 !important;
+    box-shadow: none !important;
+    background-color: transparent !important;
+    color: var(--text-muted) !important;
+}
+
+.mode-select-btn:hover {
+    color: var(--primary) !important;
+}
+
+.mode-select-btn.active {
+    background-color: var(--card-bg) !important;
+    color: var(--primary) !important;
+    box-shadow: var(--shadow-sm) !important;
+}
+
+/* Preview Card custom style */
+.preview-card {
+    background: linear-gradient(135deg, var(--primary), var(--primary-light)) !important;
+    border: 1px solid var(--card-border) !important;
+    transition: all 0.3s ease;
+}
+
+/* Bicolored circle theme items */
+.theme-select-btn.active .inner-circle {
+    box-shadow: 0 0 0 2px var(--sidebar-panel-bg), 0 0 0 4px var(--primary);
+    transform: scale(1.05);
+}
+
+.theme-select-btn.active .check-badge {
+    opacity: 1 !important;
+}
+
+/* Custom transitions and hover states for sidebar items */
+.sidebar-link {
+    color: var(--text-subtitle) !important;
+    opacity: 0.85;
+    border-radius: 12px;
+    margin: 2px 12px;
+    padding: 10px 16px;
+    font-weight: 500;
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    display: flex;
+    align-items: center;
+}
+
+.sidebar-link:hover, 
+.sidebar-link[aria-expanded="true"] {
+    background-color: var(--bg-main) !important;
+    color: var(--primary) !important;
+    opacity: 1;
+}
+
+.sidebar-link.active {
+    background-color: var(--primary-rgba) !important;
+    color: var(--primary) !important;
+    font-weight: 700 !important;
+    opacity: 1;
+}
+
+.sidebar-dropdown-toggle[aria-expanded="true"] .arrow-icon {
+    transform: rotate(180deg);
+}
+
+.sidebar-sublink {
+    color: var(--text-muted) !important;
+    font-weight: 500;
+    transition: all 0.2s ease;
+    display: block;
+    padding: 8px 12px;
+    border-radius: 8px;
+}
+
+.sidebar-sublink:hover,
+.sidebar-sublink.active {
+    padding-left: 16px;
+    background-color: var(--bg-main) !important;
+    color: var(--primary) !important;
+}
+
+/* Additional UI structures */
+.no-arrow::after {
+    display: none !important;
+}
+
+/* Hide scrollbar for layout elements but keep functionality */
+.sidebar-scrollable::-webkit-scrollbar {
+    width: 4px;
+}
+.sidebar-scrollable::-webkit-scrollbar-thumb {
+    background: transparent;
+    border-radius: 4px;
+}
+.sidebar-scrollable:hover::-webkit-scrollbar-thumb {
+    background: rgba(0,0,0,0.15);
+}
+
+/* Efecto de Luces y Difuminados de Fondo (Estilo Antigravity Ambient Glow) */
+.glow-blob {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(130px);
+    opacity: 0.04; /* Ultra sutil en modo claro para evitar saturación */
+    pointer-events: none;
+    z-index: 0;
+    transition: all 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+:root[data-mode="dark"] .glow-blob {
+    opacity: 0.08; /* Un poco más visible en modo oscuro */
+    filter: blur(150px);
+}
+
+.glow-blob-1 {
+    top: -15%;
+    left: -10%;
+    width: 35vw;
+    height: 35vw;
+    background-color: var(--primary);
+}
+
+.glow-blob-2 {
+    bottom: -15%;
+    right: -10%;
+    width: 40vw;
+    height: 40vw;
+    background-color: var(--primary-light);
+}
+
+/* Asegurar que el contenido principal deje ver el fondo con los destellos */
+.flex.h-screen {
+    background: transparent !important;
+}
+
+#main-content-scrollable {
+    background: transparent !important;
+}
+
+/* Resolver conflicto crítico entre Tailwind y Bootstrap 5 para el menú desplegable (.collapse) */
+.collapse {
+    visibility: visible !important;
+}

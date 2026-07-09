@@ -1,0 +1,79 @@
+/* admin_modals.css - fixes for admin Bootstrap modals */
+
+/* Ensure backdrop is semi‑transparent but not overly dark */
+.modal-backdrop.show {
+    opacity: 0.2 !important;
+    background-color: rgba(0, 0, 0, 0.2) !important;
+}
+
+/* Restore modal content appearance */
+.modal-content {
+    background-color: #ffffff;
+    color: #0f172a; /* default text color */
+    border-radius: 0.75rem;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+    border: none;
+}
+
+/* Remove any custom .overlay that might leak into modals */
+.modal .overlay {
+    display: none !important;
+}
+
+/* Glassmorphism modal style */
+.modal .modal-content {
+  transform: scale(0.95);
+  opacity: 0;
+  transition: transform 0.3s ease, opacity 0.3s ease;
+}
+.modal.show .modal-content {
+  transform: scale(1);
+  opacity: 1;
+}
+
+.modal-glass {
+    background: rgba(255, 255, 255, 0.2);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 0.75rem;
+    box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+    color: #0f172a; /* ensure readable text */
+}
+
+.modal-header,
+.modal-body,
+.modal-footer {
+    background: transparent;
+}
+
+/* Ensure form controls are visible */
+.modal .form-control {
+    background-color: #fff;
+    color: #0f172a;
+    border-color: #d1d5db;
+    border-radius: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    transition: border-color 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+}
+.modal .form-control:focus {
+    border-color: #0f766e;
+    box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.2);
+    outline: none;
+}
+
+/* Enhanced button styles */
+.modal .btn-primary {
+    background: linear-gradient(to right, #042f2e, #0f766e);
+    border: none;
+    color: #fff;
+    transition: background 0.3s ease;
+}
+.modal .btn-primary:hover {
+    background: linear-gradient(to right, #0f766e, #042f2e);
+}
+.modal .btn-secondary {
+    background-color: #f3f4f6;
+    border: none;
+    color: #374151;
+}

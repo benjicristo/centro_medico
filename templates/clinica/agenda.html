@@ -1,0 +1,139 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Agenda Médica - Centro Médico{% endblock %}
+{% block breadcrumb %}Estructura Médica / Agenda Médica{% endblock %}
+
+{% block extra_css %}
+<!-- FullCalendar Base CSS CDN -->
+<link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.css" rel="stylesheet" />
+<!-- Overrides del motor de temas locales -->
+<link href="{% static 'css/libs/fullcalendar.css' %}?v=1.0.9" rel="stylesheet" />
+
+<style>
+    /* Estilización extra para la responsividad del calendario */
+    .fc {
+        max-width: 100%;
+        font-family: inherit;
+        background-color: transparent !important;
+        color: var(--text-subtitle) !important;
+    }
+    .fc .fc-toolbar-title {
+        color: var(--text-title) !important;
+        font-weight: 800 !important;
+        font-size: 1.25rem !important;
+    }
+    .fc .fc-toolbar {
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+    .fc-event {
+        cursor: pointer;
+        padding: 2px 5px !important;
+        border-radius: 6px !important;
+        font-size: 11px !important;
+        font-weight: 700 !important;
+        border: none !important;
+        box-shadow: var(--shadow-sm) !important;
+    }
+    /* Estilo general para la vista de lista */
+    .fc-list-day-cushion {
+        background-color: var(--bg-main) !important;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Header info -->
+    <div class="p-6 rounded-2xl bg-card border border-card shadow-sm flex flex-col md:flex-row items-center justify-between gap-6 transition-all duration-300">
+        <div class="space-y-1">
+            <h2 class="text-xl font-black text-title-custom m-0">Agenda Médica y Turnos</h2>
+            <p class="text-xs text-muted-custom font-medium m-0">
+                Visualización interactiva de turnos de consultorios, citas programadas y horarios de médicos.
+            </p>
+        </div>
+        <div class="flex gap-2">
+            <button class="btn btn-primary px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider shadow-sm flex items-center gap-2">
+                <i class="fa-solid fa-calendar-plus text-sm"></i> Nueva Cita
+            </button>
+        </div>
+    </div>
+
+    <!-- Calendar Card -->
+    <div class="p-6 rounded-2xl bg-card border border-card shadow-sm transition-all duration-300">
+        <div id="calendar"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- FullCalendar JS y Locales CDN -->
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/locales/es.global.min.js"></script>
+
+<script>
+    $(document).ready(function() {
+        var calendarEl = document.getElementById('calendar');
+        var calendar = new FullCalendar.Calendar(calendarEl, {
+            initialView: 'dayGridMonth',
+            locale: 'es',
+            firstDay: 1, // Lunes como primer día
+            headerToolbar: {
+                left: 'prev,next today',
+                center: 'title',
+                right: 'dayGridMonth,timeGridWeek,timeGridDay,listMonth'
+            },
+            themeSystem: 'standard',
+            events: [
+                {
+                    title: 'Turno Mañana - Dr. Escobar',
+                    start: '2026-07-08T08:00:00',
+                    end: '2026-07-08T12:00:00',
+                    color: 'var(--primary)' // Dinámico con el color de tema
+                },
+                {
+                    title: 'Consulta General - María Pérez',
+                    start: '2026-07-08T10:00:00',
+                    end: '2026-07-08T10:30:00',
+                    color: '#1d4ed8' // azul
+                },
+                {
+                    title: 'Cirugía - Dr. Escobar',
+                    start: '2026-07-09T14:00:00',
+                    end: '2026-07-09T18:00:00',
+                    color: '#e11d48' // rosa
+                },
+                {
+                    title: 'Control de Rutina - Pedro Gómez',
+                    start: '2026-07-10T11:00:00',
+                    end: '2026-07-10T11:30:00',
+                    color: '#7c3aed' // púrpura
+                },
+                {
+                    title: 'Turno Tarde - Dra. Ortiz',
+                    start: '2026-07-12T14:00:00',
+                    end: '2026-07-12T20:00:00',
+                    color: '#16a34a' // verde
+                }
+            ],
+            windowResize: function(view) {
+                if (window.innerWidth < 768) {
+                    calendar.setOption('headerToolbar', {
+                        left: 'prev,next',
+                        center: 'title',
+                        right: 'dayGridMonth,listMonth'
+                    });
+                } else {
+                    calendar.setOption('headerToolbar', {
+                        left: 'prev,next today',
+                        center: 'title',
+                        right: 'dayGridMonth,timeGridWeek,timeGridDay,listMonth'
+                    });
+                }
+            }
+        });
+        calendar.render();
+    });
+</script>
+{% endblock %}

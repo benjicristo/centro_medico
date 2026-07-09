@@ -1,0 +1,104 @@
+/* Estilos para el mapa modal Leaflet */
+#map {
+    height: 350px;
+    width: 100%;
+    border-radius: 12px;
+    z-index: 10;
+}
+
+/* Estilizaciones de inputs utilizando variables CSS del motor de temas (Resuelve adaptación de modo claro) */
+.form-input {
+    background-color: var(--bg-main) !important;
+    border: 1px solid var(--card-border) !important;
+    color: var(--text-title) !important;
+    transition: all 0.3s ease;
+}
+
+.form-input:focus {
+    border-color: var(--primary) !important;
+    box-shadow: 0 0 0 3px var(--primary-rgba) !important;
+    outline: none !important;
+}
+
+.form-input::placeholder {
+    color: var(--text-muted) !important;
+    opacity: 0.6;
+}
+
+/* Teléfonos Múltiples */
+.phone-input-group {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+/* Estilos de Desafío de Seguridad Aritmético */
+.security-challenge-box {
+    background-color: rgba(15, 118, 110, 0.05);
+    border: 1px solid var(--primary-rgba);
+    border-radius: 16px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    transition: all 0.3s ease;
+}
+
+.security-challenge-box.verified {
+    border-color: #10b981 !important;
+    background-color: rgba(16, 185, 129, 0.05) !important;
+}
+
+.security-challenge-box.failed {
+    border-color: #ef4444 !important;
+    background-color: rgba(239, 68, 68, 0.05) !important;
+}
+
+/* Organigrama / Mapa Mental de Sedes */
+.sede-tree-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    margin-top: 20px;
+    position: relative;
+}
+
+.sede-node {
+    background-color: var(--card-bg) !important;
+    border: 2px solid var(--card-border) !important;
+    border-radius: 20px;
+    padding: 20px;
+    box-shadow: var(--shadow-md) !important;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    max-width: 320px;
+    width: 100%;
+    z-index: 5;
+    color: var(--text-subtitle) !important;
+}
+
+.sede-node.principal {
+    border-color: var(--primary) !important;
+    box-shadow: 0 0 20px var(--primary-rgba) !important;
+}
+
+.sede-node:hover {
+    transform: translateY(-5px);
+    box-shadow: var(--shadow-lg) !important;
+    border-color: var(--primary) !important;
+}
+
+/* Conectores y ramas */
+.sede-tree-connector-line {
+    width: 2px;
+    height: 40px;
+    background: linear-gradient(180deg, var(--primary), var(--primary-rgba));
+    opacity: 0.8;
+}
+
+.sede-tree-branch-container {
+    border-top: 2px solid var(--primary-rgba);
+    padding-top: 24px;
+    position: relative;
+}

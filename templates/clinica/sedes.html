@@ -1,0 +1,512 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Centros Médicos - Centro Médico{% endblock %}
+{% block breadcrumb %}Estructura Médica / Centros Médicos{% endblock %}
+
+{% block extra_css %}
+<!-- Leaflet CSS CDN -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<!-- Estilos dedicados de clínicas -->
+<link rel="stylesheet" href="{% static 'css/libs/clinica_sedes.css' %}?v=1.1.0" />
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Header info -->
+    <div class="p-6 rounded-2xl bg-card border border-card shadow-sm flex flex-col md:flex-row items-center justify-between gap-6 transition-all duration-300">
+        <div class="space-y-1">
+            <h2 class="text-xl font-black text-title-custom m-0">Estructura y Sedes Médicas</h2>
+            <p class="text-xs text-muted-custom font-medium m-0">
+                Visualización jerárquica de la sede principal y sub-sedes. Utilice el modal para registrar o modificar datos.
+            </p>
+        </div>
+        <div>
+            <button type="button" class="btn btn-primary px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider shadow-sm flex items-center gap-2 border-0" data-bs-toggle="modal" data-bs-target="#sedeFormModal">
+                <i class="fa-solid fa-hospital-user text-sm"></i> Registrar Nueva Sede
+            </button>
+        </div>
+    </div>
+
+    <!-- Mapa Mental / Organigrama de Sedes -->
+    <div class="p-6 rounded-2xl bg-card border border-card shadow-sm space-y-6 transition-all duration-300 overflow-x-auto">
+        <h3 class="text-xs font-black text-title-custom uppercase tracking-wider text-center mb-6">Mapa Jerárquico de Sedes</h3>
+        
+        <div class="sede-tree-container min-w-[700px] py-4">
+            {% if principal %}
+                <!-- Nodo Principal -->
+                <div class="sede-node principal flex flex-col items-center">
+                    <div class="flex items-center gap-3 mb-3 w-full justify-between">
+                        <span class="badge bg-emerald-500/10 text-emerald-600 text-[9px] font-black py-0.5 px-2 rounded-full uppercase border border-emerald-500/10">Sede Principal</span>
+                        {% if principal.logo %}
+                            <img src="{{ principal.logo.url }}" alt="Logo" class="w-8 h-8 object-contain rounded-md bg-white/20 p-0.5 border border-slate-200/50">
+                        {% else %}
+                            <i class="fa-solid fa-hospital text-primary text-base"></i>
+                        {% endif %}
+                    </div>
+                    <h4 class="text-sm font-extrabold text-title-custom mb-1 text-center">{{ principal.nombre }}</h4>
+                    <p class="text-[11px] text-muted-custom font-semibold text-center mb-2">NIT: {{ principal.nit|default:"No registrado" }}</p>
+                    <p class="text-xs text-subtitle-custom font-medium text-center mb-1"><i class="fa-solid fa-location-dot text-primary mr-1"></i> {{ principal.direccion|truncatechars:50 }}</p>
+                    <p class="text-xs text-muted-custom font-semibold text-center mb-3"><i class="fa-solid fa-phone mr-1"></i> {{ principal.telefono }}</p>
+                    
+                    <div class="flex gap-2 w-full mt-auto pt-2 border-t border-slate-200/50 dark:border-slate-700/50">
+                        <a href="?edit={{ principal.pk }}" class="btn btn-sm btn-outline-secondary w-1/2 rounded-xl text-[10px] font-black py-2 border-slate-200 dark:border-slate-700 text-subtitle-custom flex justify-center items-center gap-1">
+                            <i class="fa-solid fa-pen-to-square"></i> Modificar
+                        </a>
+                        <button type="button" class="btn btn-sm btn-outline-danger w-1/2 rounded-xl text-[10px] font-black py-2 flex justify-center items-center gap-1 border-slate-200 dark:border-slate-700 text-rose-500 hover:bg-rose-500 hover:text-white btn-delete-sede" data-pk="{{ principal.pk }}" data-nombre="{{ principal.nombre }}" data-principal="true">
+                            <i class="fa-solid fa-trash-can"></i> Eliminar
+                        </button>
+                    </div>
+                </div>
+                
+                {% if sub_sedes %}
+                    <!-- Conector vertical de la raíz -->
+                    <div class="sede-tree-connector-line"></div>
+                    
+                    <!-- Rama horizontal de conexión y sub-sedes -->
+                    <div class="w-full sede-tree-branch-container flex flex-wrap justify-center gap-8">
+                        {% for centro in sub_sedes %}
+                            <div class="flex flex-col items-center max-w-[280px] w-full relative">
+                                <!-- Conector vertical a cada hijo -->
+                                <div class="w-0.5 h-6 bg-primary/30 -mt-6 mb-4"></div>
+                                
+                                <!-- Nodo de Sub-sede -->
+                                <div class="sede-node flex flex-col items-center w-full">
+                                    <div class="flex items-center gap-3 mb-2 w-full justify-between">
+                                        <span class="badge bg-slate-500/10 text-slate-500 text-[9px] font-black py-0.5 px-2 rounded-full uppercase border border-slate-500/10">Sub-Sede</span>
+                                        {% if centro.logo %}
+                                            <img src="{{ centro.logo.url }}" alt="Logo" class="w-8 h-8 object-contain rounded-md bg-white/20 p-0.5 border border-slate-200/50">
+                                        {% else %}
+                                            <i class="fa-solid fa-hospital text-slate-400 text-sm"></i>
+                                        {% endif %}
+                                    </div>
+                                    <h4 class="text-xs font-extrabold text-title-custom mb-1 text-center">{{ centro.nombre }}</h4>
+                                    <p class="text-[10px] text-muted-custom font-semibold text-center mb-2">NIT: {{ centro.nit|default:"No registrado" }}</p>
+                                    <p class="text-xs text-subtitle-custom font-medium text-center mb-1"><i class="fa-solid fa-location-dot text-primary mr-1"></i> {{ centro.direccion|truncatechars:45 }}</p>
+                                    <p class="text-[11px] text-muted-custom font-semibold text-center mb-3"><i class="fa-solid fa-phone mr-1"></i> {{ centro.telefono }}</p>
+                                    
+                                    <div class="flex gap-2 w-full mt-auto pt-2 border-t border-slate-200/50 dark:border-slate-700/50">
+                                        <a href="?edit={{ centro.pk }}" class="btn btn-sm btn-outline-secondary w-1/2 rounded-xl text-[10px] font-black py-2 border-slate-200 dark:border-slate-700 text-subtitle-custom flex justify-center items-center gap-1">
+                                            <i class="fa-solid fa-pen-to-square"></i> Modificar
+                                        </a>
+                                        <button type="button" class="btn btn-sm btn-outline-danger w-1/2 rounded-xl text-[10px] font-black py-2 flex justify-center items-center gap-1 border-slate-200 dark:border-slate-700 text-rose-500 hover:bg-rose-500 hover:text-white btn-delete-sede" data-pk="{{ centro.pk }}" data-nombre="{{ centro.nombre }}" data-principal="false">
+                                            <i class="fa-solid fa-trash-can"></i> Eliminar
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% else %}
+                <div class="text-center p-8 text-slate-400">
+                    <i class="fa-solid fa-hospital-flag text-4xl mb-3 opacity-40 text-primary"></i>
+                    <p class="text-xs font-bold uppercase tracking-wider">No se han registrado sedes clínicas aún</p>
+                    <p class="text-[11px] text-muted-custom font-semibold mt-1">Utilice el botón superior para registrar su primera sede.</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Modal CRUD Formulario Centro Médico -->
+<div class="modal fade" id="sedeFormModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="sedeFormModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content bg-card border border-card rounded-2xl shadow-xl overflow-hidden transition-all duration-300">
+            <div class="modal-header border-b px-6 py-4 flex items-center justify-between">
+                <div>
+                    <h5 class="modal-title text-sm font-black text-title-custom uppercase tracking-wider" id="sedeFormModalLabel">
+                        {% if edit_mode %}Modificar Sede Clínica{% else %}Registrar Nueva Sede Clínica{% endif %}
+                    </h5>
+                    <p class="text-[10px] text-muted-custom font-medium m-0">Complete la información obligatoria del establecimiento.</p>
+                </div>
+                <button type="button" class="btn-close text-slate-400 hover:text-slate-600 border-0 bg-transparent text-lg focus:outline-none" data-bs-dismiss="modal" aria-label="Close">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            
+            <form method="POST" enctype="multipart/form-data" id="clinic-form">
+                <div class="modal-body p-6 space-y-5">
+                    {% csrf_token %}
+                    
+                    {{ form.telefono }}
+                    {{ form.latitud }}
+                    {{ form.longitud }}
+
+                    <!-- Nombre y NIT -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="space-y-2">
+                            <label for="id_nombre" class="text-xs font-bold uppercase tracking-wider text-muted-custom block pl-1">Nombre Comercial *</label>
+                            {{ form.nombre }}
+                        </div>
+                        <div class="space-y-2">
+                            <label for="id_nit" class="text-xs font-bold uppercase tracking-wider text-muted-custom block pl-1">NIT / Código Fiscal</label>
+                            {{ form.nit }}
+                        </div>
+                    </div>
+
+                    <!-- Dirección y Mapa Integrado Colapsable -->
+                    <div class="space-y-2">
+                        <div class="flex justify-between items-center pl-1">
+                            <label for="id_direccion" class="text-xs font-bold uppercase tracking-wider text-muted-custom">Dirección Física *</label>
+                            <button type="button" id="btn-toggle-map" class="btn btn-sm btn-primary px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider flex items-center gap-1 border-0">
+                                <i class="fa-solid fa-map-location-dot"></i> <span id="map-btn-text">Ver Mapa Geográfico</span>
+                            </button>
+                        </div>
+                        
+                        <!-- Panel de Mapa Colapsable -->
+                        <div id="map-container-wrapper" class="hidden space-y-2">
+                            <div id="map"></div>
+                            <div class="flex items-center justify-between text-[11px] font-bold text-muted-custom bg-slate-500/5 p-3 rounded-xl">
+                                <span>Latitud: <span id="lat-display" class="text-primary">-</span></span>
+                                <span>Longitud: <span id="lng-display" class="text-primary">-</span></span>
+                                <span id="geocoding-status" class="text-[10px] text-primary italic font-semibold"></span>
+                            </div>
+                        </div>
+                        
+                        {{ form.direccion }}
+                    </div>
+
+                    <!-- Correo y Teléfono -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="space-y-2">
+                            <label for="id_email" class="text-xs font-bold uppercase tracking-wider text-muted-custom block pl-1">Email *</label>
+                            {{ form.email }}
+                        </div>
+                        <div class="space-y-2">
+                            <div class="flex justify-between items-center pl-1">
+                                <label class="text-xs font-bold uppercase tracking-wider text-muted-custom">Teléfonos / Celulares *</label>
+                                <button type="button" id="btn-add-phone" class="btn btn-sm btn-outline-secondary border-0 p-0 text-primary hover:text-primary-dark">
+                                    <i class="fa-solid fa-circle-plus text-sm"></i>
+                                </button>
+                            </div>
+                            <div id="phone-container" class="space-y-2">
+                                <!-- Inputs de teléfono dinámicos -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Logotipo -->
+                    <div class="space-y-2">
+                        <label for="id_logo" class="text-xs font-bold uppercase tracking-wider text-muted-custom block pl-1">Logotipo Corporativo (Fondo transparente PNG/WebP, Max 2MB)</label>
+                        <div class="flex items-center gap-4">
+                            <div class="flex-1 col-span-9">
+                                <input type="file" name="logo" id="id_logo" accept="image/png, image/webp" class="form-input w-full px-4 py-3 rounded-xl file:mr-4 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-primary file:text-white hover:file:bg-primary-dark cursor-pointer">
+                            </div>
+                            {% if form.instance.logo %}
+                            <div class="text-center">
+                                <p class="text-[9px] text-muted-custom font-bold uppercase m-0">Actual:</p>
+                                <img src="{{ form.instance.logo.url }}" alt="Logo" class="w-12 h-12 object-contain bg-white/20 rounded-md border p-0.5">
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Checkboxes -->
+                    <div class="flex items-center gap-6 pl-1 py-1">
+                        <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                            {{ form.es_principal }}
+                            <span class="text-xs font-bold text-subtitle-custom">Establecer como sede principal</span>
+                        </label>
+                        <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                            {{ form.activo }}
+                            <span class="text-xs font-bold text-subtitle-custom">Centro Médico Activo</span>
+                        </label>
+                    </div>
+
+                    <!-- Captcha / Desafío de Seguridad Aritmético -->
+                    <div class="security-challenge-box" id="security-box">
+                        <div class="flex items-center gap-3">
+                            <div class="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm border border-primary/10">
+                                <i class="fa-solid fa-shield-halved"></i>
+                            </div>
+                            <div>
+                                <h4 class="text-xs font-black text-title-custom m-0 uppercase tracking-wide">Filtro de Seguridad Obligatorio</h4>
+                                <p class="text-[10px] text-muted-custom font-medium m-0">Introduzca el resultado matemático para habilitar el guardado de datos.</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-3 mt-1">
+                            <span id="security-question" class="text-sm font-extrabold text-title-custom">Suma: ? + ? =</span>
+                            <input type="number" id="security-answer" class="form-input w-24 px-3 py-2 rounded-xl text-center font-extrabold text-sm" placeholder="?" required>
+                            <span id="security-status" class="text-xs font-bold text-muted-custom flex items-center gap-1"></span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="modal-footer border-t px-6 py-4 flex justify-end gap-3 bg-slate-500/5">
+                    <button type="button" class="btn btn-outline-secondary px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider border-slate-200 dark:border-slate-700 text-subtitle-custom" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" id="btn-submit" class="btn btn-primary px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider border-0 shadow-md" disabled>
+                        <i class="fa-solid fa-cloud-arrow-up mr-2"></i> Guardar Sede
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- Leaflet JS CDN -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+    $(document).ready(function() {
+        // --- 1. DETECTAR MODO EDICIÓN Y AUTO-ABRIR MODAL ---
+        {% if edit_mode %}
+            const formModal = new bootstrap.Modal(document.getElementById('sedeFormModal'));
+            formModal.show();
+        {% endif %}
+
+        // Al cerrar el modal, si la URL tiene ?edit=, redirigir limpio
+        document.getElementById('sedeFormModal').addEventListener('hidden.bs.modal', function () {
+            if (window.location.search.includes('edit=')) {
+                window.location.href = window.location.pathname;
+            }
+        });
+
+
+        // --- 2. LÓGICA DE TELÉFONOS DINÁMICOS ---
+        const phoneContainer = $('#phone-container');
+        const hiddenPhoneInput = $('#id_telefono');
+        
+        // Cargar teléfonos guardados
+        const telefonoOriginal = hiddenPhoneInput.val();
+        let telefonos = telefonoOriginal ? telefonoOriginal.split(';').map(t => t.trim()) : [];
+        
+        // Asegurarse de tener al menos un teléfono
+        if (telefonos.length === 0) {
+            telefonos.push('');
+        }
+        
+        function renderPhones() {
+            phoneContainer.empty();
+            telefonos.forEach((tel, idx) => {
+                const group = $(`
+                    <div class="phone-input-group">
+                        <input type="text" class="phone-input form-input w-full px-4 py-3 rounded-xl" 
+                               value="${tel}" 
+                               pattern="[0-9+ ]{7,15}" 
+                               required 
+                               placeholder="Ej. 77703729" 
+                               title="Solo números, espacios y prefijo + opcional (7 a 15 caracteres).">
+                        ${telefonos.length > 1 ? `
+                            <button type="button" class="btn-remove-phone text-rose-500 hover:text-rose-700 px-2 py-1 bg-transparent border-0 focus:outline-none" data-index="${idx}">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        ` : ''}
+                    </div>
+                `);
+                phoneContainer.append(group);
+            });
+            updateHiddenPhone();
+        }
+        
+        function updateHiddenPhone() {
+            const vals = [];
+            $('.phone-input').each(function() {
+                const v = $(this).val().trim();
+                if (v) vals.push(v);
+            });
+            hiddenPhoneInput.val(vals.join('; '));
+        }
+        
+        // Agregar teléfono (Max 3)
+        $('#btn-add-phone').click(function() {
+            if (telefonos.length < 3) {
+                telefonos.push('');
+                renderPhones();
+            } else {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Límite Alcanzado',
+                    text: 'Solo se permite registrar hasta 3 teléfonos de contacto.',
+                    confirmButtonColor: 'var(--primary)'
+                });
+            }
+        });
+        
+        // Remover teléfono
+        phoneContainer.on('click', '.btn-remove-phone', function() {
+            const idx = $(this).data('index');
+            telefonos.splice(idx, 1);
+            renderPhones();
+        });
+        
+        // Sincronizar teléfonos al tipear
+        phoneContainer.on('input', '.phone-input', function() {
+            updateHiddenPhone();
+        });
+        
+        renderPhones();
+
+
+        // --- 3. LÓGICA DEL MAPA LEAFLET INTEGRADO COLAPSABLE ---
+        let map = null;
+        let marker = null;
+        let selectedLat = parseFloat($('#id_latitud').val()) || -16.500191; // La Paz
+        let selectedLng = parseFloat($('#id_longitud').val()) || -68.122233;
+        
+        $('#btn-toggle-map').click(function() {
+            const wrapper = $('#map-container-wrapper');
+            if (wrapper.hasClass('hidden')) {
+                wrapper.removeClass('hidden');
+                $('#map-btn-text').text('Ocultar Mapa Geográfico');
+                
+                // Inicializar mapa si no existe
+                if (!map) {
+                    map = L.map('map').setView([selectedLat, selectedLng], 14);
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        maxZoom: 19,
+                        attribution: '© OpenStreetMap'
+                    }).addTo(map);
+                    
+                    marker = L.marker([selectedLat, selectedLng], { draggable: true }).addTo(map);
+                    updateDisplays(selectedLat, selectedLng);
+                    
+                    // Escuchadores
+                    map.on('click', function(e) {
+                        marker.setLatLng(e.latlng);
+                        updateDisplays(e.latlng.lat, e.latlng.lng);
+                        reverseGeocode(e.latlng.lat, e.latlng.lng);
+                    });
+                    
+                    marker.on('dragend', function(e) {
+                        const pos = marker.getLatLng();
+                        updateDisplays(pos.lat, pos.lng);
+                        reverseGeocode(pos.lat, pos.lng);
+                    });
+                }
+                
+                // Invalidad tamaño para renderizado correcto en contenedores colapsables
+                setTimeout(() => {
+                    map.invalidateSize();
+                }, 100);
+            } else {
+                wrapper.addClass('hidden');
+                $('#map-btn-text').text('Ver Mapa Geográfico');
+            }
+        });
+        
+        function updateDisplays(lat, lng) {
+            selectedLat = lat;
+            selectedLng = lng;
+            $('#id_latitud').val(lat);
+            $('#id_longitud').val(lng);
+            $('#lat-display').text(lat.toFixed(6));
+            $('#lng-display').text(lng.toFixed(6));
+        }
+        
+        function reverseGeocode(lat, lng) {
+            $('#geocoding-status').text('Obteniendo dirección...');
+            fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`)
+                .then(res => res.json())
+                .then(data => {
+                    if (data && data.display_name) {
+                        $('#geocoding-status').text('Ubicación obtenida.');
+                        $('#id_direccion').val(data.display_name);
+                    } else {
+                        $('#geocoding-status').text('Error al obtener dirección.');
+                    }
+                })
+                .catch(() => {
+                    $('#geocoding-status').text('Error de conexión.');
+                });
+        }
+
+
+        // --- 4. FILTRO DE SEGURIDAD ARITMÉTICO ---
+        const securityBox = $('#security-box');
+        const securityQuestion = $('#security-question');
+        const securityAnswer = $('#security-answer');
+        const securityStatus = $('#security-status');
+        const btnSubmit = $('#btn-submit');
+        
+        const num1 = Math.floor(Math.random() * 10) + 1;
+        const num2 = Math.floor(Math.random() * 10) + 1;
+        const correctAnswer = num1 + num2;
+        
+        securityQuestion.text(`Operación de Filtro: ${num1} + ${num2} =`);
+        
+        securityAnswer.on('input', function() {
+            const ans = parseInt($(this).val());
+            if (ans === correctAnswer) {
+                securityBox.removeClass('failed').addClass('verified');
+                securityStatus.html('<i class="fa-solid fa-circle-check text-emerald-500 text-sm"></i> Correcto');
+                btnSubmit.prop('disabled', false);
+            } else {
+                securityBox.removeClass('verified').addClass('failed');
+                securityStatus.html('<i class="fa-solid fa-circle-xmark text-rose-500 text-sm"></i> Incorrecto');
+                btnSubmit.prop('disabled', true);
+            }
+        });
+        
+        // Enviar formulario
+        $('#clinic-form').submit(function() {
+            updateHiddenPhone();
+            return true;
+        });
+
+        // --- 5. LÓGICA DE ELIMINACIÓN CON CONFIRMACIÓN SWEETALERT2 ---
+        $('.btn-delete-sede').click(function(e) {
+            e.preventDefault();
+            const pk = $(this).data('pk');
+            const nombre = $(this).data('nombre');
+            const isPrincipal = $(this).data('principal') === true || $(this).data('principal') === 'true';
+            
+            const form = document.getElementById('delete-sede-form');
+            form.action = `/clinica/sedes/eliminar/${pk}/`;
+            
+            if (isPrincipal) {
+                // Sede Principal: Exigir escribir "eliminar"
+                Swal.fire({
+                    title: '¿Eliminar Sede Principal?',
+                    text: `Está a punto de eliminar la sede principal: "${nombre}". Esta acción es irreversible. Para confirmar, por favor escriba la palabra "eliminar" a continuación:`,
+                    input: 'text',
+                    inputPlaceholder: 'Escriba "eliminar"',
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonText: 'Confirmar Eliminación',
+                    cancelButtonText: 'Cancelar',
+                    confirmButtonColor: '#ef4444',
+                    customClass: {
+                        confirmButton: 'swal2-confirm',
+                        popup: 'swal2-popup'
+                    },
+                    inputValidator: (value) => {
+                        if (value !== 'eliminar') {
+                            return 'Debe escribir exactamente "eliminar" para poder proceder.';
+                        }
+                    }
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        form.submit();
+                    }
+                });
+            } else {
+                // Sub-sede: Confirmación simple
+                Swal.fire({
+                    title: '¿Eliminar Sub-Sede?',
+                    text: `¿Está seguro de que desea eliminar la sub-sede "${nombre}"?`,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonText: 'Sí, eliminar',
+                    cancelButtonText: 'Cancelar',
+                    confirmButtonColor: '#ef4444',
+                    customClass: {
+                        confirmButton: 'swal2-confirm',
+                        popup: 'swal2-popup'
+                    }
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        form.submit();
+                    }
+                });
+            }
+        });
+    });
+</script>
+
+<form id="delete-sede-form" method="POST" style="display: none;">
+    {% csrf_token %}
+</form>
+{% endblock %}

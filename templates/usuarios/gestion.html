@@ -1,0 +1,118 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Gestión de Cuentas - Centro Médico{% endblock %}
+{% block breadcrumb %}Usuarios / Gestión de Cuentas{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'vendor/datatables/jquery.dataTables.min.css' %}">
+<link rel="stylesheet" href="{% static 'vendor/datatables/buttons.dataTables.min.css' %}">
+<link rel="stylesheet" href="{% static 'vendor/datatables/responsive.dataTables.min.css' %}">
+<link rel="stylesheet" href="{% static 'css/libs/datatables.css' %}?v=1.0.9">
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Header info -->
+    <div class="p-6 rounded-2xl bg-card border border-card shadow-sm flex flex-col md:flex-row items-center justify-between gap-6 transition-all duration-300">
+        <div class="space-y-1">
+            <h2 class="text-xl font-black text-title-custom m-0">Gestión de Cuentas de Usuario</h2>
+            <p class="text-xs text-muted-custom font-medium m-0">
+                Lista de todos los usuarios registrados con acceso al sistema médico. Usa los botones superiores para exportar.
+            </p>
+        </div>
+        <div>
+            <a href="/usuarios/registrar-persona/" class="btn btn-primary px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider shadow-sm flex items-center gap-2">
+                <i class="fa-solid fa-user-plus text-sm"></i> Registrar Persona
+            </a>
+        </div>
+    </div>
+
+    <!-- Data Table Card -->
+    <div class="p-6 rounded-2xl bg-card border border-card shadow-sm transition-all duration-300">
+        <div class="table-responsive">
+            <table id="tabla-usuarios" class="table table-hover align-middle w-full">
+                <thead>
+                    <tr class="border-b border-card">
+                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Email</th>
+                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Rol</th>
+                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Cédula</th>
+                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Teléfono</th>
+                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Estado</th>
+                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3 text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in usuarios %}
+                    <tr class="border-b border-card hover:bg-slate-500/5 transition-colors">
+                        <td class="py-3">
+                            <div class="flex items-center gap-3">
+                                <div class="w-9 h-9 rounded-full bg-primary-rgba text-primary flex items-center justify-center font-black text-sm border border-primary/10">
+                                    {{ u.email|slice:":1"|upper }}
+                                </div>
+                                <span class="text-sm font-semibold text-title-custom">{{ u.email }}</span>
+                            </div>
+                        </td>
+                        <td class="py-3">
+                            <span class="badge bg-primary-rgba text-primary text-[10px] font-bold py-1.5 px-3 rounded-full border border-primary/5">
+                                {{ u.get_role_display }}
+                            </span>
+                        </td>
+                        <td class="py-3 text-sm font-semibold text-subtitle-custom">
+                            {{ u.ci|default:"-" }}
+                        </td>
+                        <td class="py-3 text-sm font-medium text-muted-custom">
+                            {{ u.phone|default:"-" }}
+                        </td>
+                        <td class="py-3">
+                            {% if u.is_active %}
+                            <span class="badge bg-emerald-500/10 text-emerald-600 text-[10px] font-bold py-1.5 px-3 rounded-full border border-emerald-500/5">
+                                Activo
+                            </span>
+                            {% else %}
+                            <span class="badge bg-rose-500/10 text-rose-600 text-[10px] font-bold py-1.5 px-3 rounded-full border border-rose-500/5">
+                                Inactivo
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td class="py-3 text-end">
+                            <button class="btn btn-sm btn-outline-secondary rounded-lg text-xs font-bold px-3 py-1.5 inline-flex items-center gap-1 border-slate-200 dark:border-slate-700 text-subtitle-custom hover:bg-slate-500/5 transition-colors" title="Editar cuenta">
+                                <i class="fa-solid fa-pen-to-square"></i> Editar
+                            </button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- Scripts de DataTables Locales -->
+<script src="{% static 'vendor/datatables/jquery.dataTables.min.js' %}"></script>
+<script src="{% static 'vendor/datatables/dataTables.buttons.min.js' %}"></script>
+<script src="{% static 'vendor/datatables/buttons.html5.min.js' %}"></script>
+<script src="{% static 'vendor/datatables/buttons.print.min.js' %}"></script>
+<script src="{% static 'vendor/datatables/dataTables.responsive.min.js' %}"></script>
+<script src="{% static 'vendor/datatables/jszip.min.js' %}"></script>
+<script src="{% static 'vendor/datatables/pdfmake.min.js' %}"></script>
+<script src="{% static 'vendor/datatables/vfs_fonts.js' %}"></script>
+
+<!-- Configurador Global del Sistema -->
+<script src="{% static 'js/datatables-config.js' %}?v=1.0.7"></script>
+
+<script>
+    $(document).ready(function() {
+        // Inicializar la tabla aplicando la configuración por defecto
+        $('#tabla-usuarios').DataTable({
+            responsive: true,
+            order: [[0, 'asc']],
+            columnDefs: [
+                { orderable: false, targets: 5 } // Desactiva ordenamiento en la columna de Acciones
+            ]
+        });
+    });
+</script>
+{% endblock %}

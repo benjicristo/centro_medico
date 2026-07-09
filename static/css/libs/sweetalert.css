@@ -1,0 +1,39 @@
+/* SweetAlert2 - Theme Integration & Custom Styling */
+.swal2-popup {
+    background-color: var(--card-bg) !important;
+    color: var(--text-title) !important;
+    border: 1px solid var(--card-border) !important;
+    border-radius: 24px !important;
+    box-shadow: var(--shadow-lg) !important;
+}
+
+.swal2-title {
+    color: var(--text-title) !important;
+    font-weight: 800 !important;
+    font-size: 1.5rem !important;
+}
+
+.swal2-html-container {
+    color: var(--text-subtitle) !important;
+    font-size: 0.95rem !important;
+}
+
+.swal2-confirm {
+    background-color: var(--primary) !important;
+    color: #ffffff !important;
+    border-radius: 12px !important;
+    font-weight: 700 !important;
+    padding: 10px 24px !important;
+    transition: all 0.2s ease !important;
+}
+
+.swal2-confirm:hover {
+    background-color: var(--primary-rgba) !important;
+    color: var(--primary) !important;
+}
+
+.swal2-cancel, .swal2-deny {
+    border-radius: 12px !important;
+    font-weight: 700 !important;
+    padding: 10px 24px !important;
+}
