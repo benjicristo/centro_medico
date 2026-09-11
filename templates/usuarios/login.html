@@ -1,291 +1,482 @@
-{% load static %}
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-theme="teal" data-mode="light" class="h-full">
 <head>
-    <meta charset="UTF-8">
+    <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <!-- PWA -->
+    <title>Acceso al Sistema - Centro Médico Escóbar</title>
+    
+    <!-- Meta PWA -->
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#0f766e">
-    <meta name="color-scheme" content="light">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    {% load static %}
     <link rel="apple-touch-icon" href="{% static 'img/icono.png' %}">
-    
-    <title>Acceso al Sistema - Centro Médico</title>
-    <link href="{% static 'css/fonts.css' %}" rel="stylesheet">
-    
-    <!-- Tailwind CSS dynamic configuration -->
+
+    <!-- Tailwind Config Directo -->
     <script>
         window.tailwind = window.tailwind || {};
         tailwind.config = {
             darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#0f766e',
+                        'primary-dark': '#042f2e',
+                        'primary-light': '#5eead4',
+                        accent: '#f9a8d4',
+                    }
+                }
+            }
         }
     </script>
-    <script src="{% static 'vendor/tailwind/tailwind.min.js' %}"></script>
-    <link rel="stylesheet" href="{% static 'vendor/fontawesome/css/all.min.css' %}">
     
-    <!-- CSS del Sistema Modular -->
-    <link href="{% static 'css/base.css' %}?v=1.1.0" rel="stylesheet">
-    <link href="{% static 'css/themes.css' %}?v=1.1.0" rel="stylesheet">
+    <!-- Hojas de Estilo y Scripts 100% Locales (Carga Instantánea sin CDN) -->
+    <script src="{% static 'vendor/tailwind/tailwind.min.js' %}"></script>
+    <link rel="stylesheet" href="{% static 'vendor/bootstrap/css/bootstrap.min.css' %}">
+    <link rel="stylesheet" href="{% static 'vendor/fontawesome/css/all.min.css' %}">
+    <link rel="stylesheet" href="{% static 'css/fonts.css' %}">
+    <link rel="stylesheet" href="{% static 'css/themes.css' %}?v=3.1.0">
+    <link rel="stylesheet" href="{% static 'css/base.css' %}?v=3.2.0">
+
+    <!-- Detección Temprana de Modo del Sistema (cm-mode: light/dark/device) -->
     <script>
-        const savedMode = localStorage.getItem('cm-mode') || 'light';
-        const savedColor = localStorage.getItem('cm-theme') || 'teal';
-        
-        let effectiveMode = savedMode;
-        if (savedMode === 'device') {
-            effectiveMode = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-        }
-        
-        document.documentElement.setAttribute('data-mode', savedMode);
-        document.documentElement.setAttribute('data-theme', savedColor);
-        
-        if (effectiveMode === 'dark') {
-            document.documentElement.classList.add('dark');
-            const metaScheme = document.querySelector('meta[name="color-scheme"]');
-            if (metaScheme) metaScheme.setAttribute('content', 'dark');
-        } else {
-            document.documentElement.classList.remove('dark');
-            const metaScheme = document.querySelector('meta[name="color-scheme"]');
-            if (metaScheme) metaScheme.setAttribute('content', 'light');
-        }
+        (function() {
+            const savedMode = localStorage.getItem('cm-mode') || 'light';
+            const savedTheme = localStorage.getItem('cm-theme') || 'teal';
+            
+            let isDark = false;
+            if (savedMode === 'device') {
+                isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            } else {
+                isDark = (savedMode === 'dark');
+            }
+
+            if (isDark) {
+                document.documentElement.classList.add('dark');
+                document.documentElement.setAttribute('data-mode', 'dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+                document.documentElement.setAttribute('data-mode', 'light');
+            }
+            
+            document.documentElement.setAttribute('data-theme', savedTheme);
+        })();
     </script>
 
-    <!-- CSS propio para evitar saltos de diseño (FOUC) antes de cargar Tailwind -->
     <style>
         body {
-            font-family: 'Inter', sans-serif;
-            background-color: #f7fffd;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: var(--bg-main, #f8fafc);
             margin: 0;
             padding: 0;
-            display: flex !important;
-            align-items: center !important;
-            justify-content: center !important;
-            min-height: 100vh !important;
-            width: 100vw;
-            box-sizing: border-box;
-            overflow-x: hidden;
-            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
         }
-        
-        .login-card-container {
-            width: 95%;
-            max-width: 950px;
-            background: rgba(255, 255, 255, 0.8);
-            backdrop-filter: blur(20px);
-            border-radius: 2.5rem;
-            border: 1px solid rgba(255, 255, 255, 0.6);
-            box-shadow: 0 30px 60px rgba(0, 0, 0, 0.06);
-            display: flex !important;
-            flex-direction: row !important;
+
+        .login-card {
+            background-color: var(--card-bg, #ffffff);
+            border: 1px solid var(--card-border, #cbd5e1);
+            box-shadow: var(--shadow-xl, 0 25px 50px -12px rgba(0, 0, 0, 0.15));
+            border-radius: 2rem;
             overflow: hidden;
-            min-height: 620px;
-            margin: 20px auto;
-            z-index: 10;
         }
 
-        .login-decor-side {
-            width: 50% !important;
-            background: linear-gradient(135deg, #042f2e 0%, #0f766e 50%, #042f2e 100%);
+        .login-input {
+            width: 100% !important;
+            padding: 0.85rem 1rem !important;
+            border-radius: 0.75rem !important;
+            font-size: 0.875rem !important;
+            background-color: var(--bg-main, #f8fafc) !important;
+            border: 1px solid var(--card-border, #cbd5e1) !important;
+            color: var(--text-title, #0f172a) !important;
+            outline: none !important;
+            transition: all 0.2s ease;
+        }
+
+        .login-input:focus {
+            border-color: #0f766e !important;
+            box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.15) !important;
+            background-color: var(--card-bg, #ffffff) !important;
+        }
+
+        .pass-input-wrapper {
             position: relative;
-            overflow: hidden;
-            display: flex !important;
-            flex-direction: column !important;
-            justify-content: center !important;
-            align-items: center !important;
-            padding: 40px;
-            color: white;
-            text-align: center;
+            display: flex;
+            align-items: center;
+            width: 100%;
         }
 
-        .login-form-side {
-            width: 50% !important;
-            padding: 50px 40px;
-            display: flex !important;
-            flex-direction: column !important;
-            justify-content: center !important;
-            background: rgba(255, 255, 255, 0.9);
+        .pass-input-wrapper input {
+            padding-right: 2.75rem !important;
         }
 
-        /* Animación suave para los blobs de fondo */
-        @keyframes floatBlob {
-            0%, 100% { transform: translateY(0px) scale(1); }
-            50% { transform: translateY(-15px) scale(1.03); }
-        }
-        .animate-blob {
-            animation: floatBlob 8s infinite ease-in-out;
-        }
-        .animate-blob-delayed {
-            animation: floatBlob 10s infinite ease-in-out 2s;
+        .eye-toggle-btn {
+            position: absolute;
+            right: 0.75rem;
+            background: transparent;
+            border: none;
+            color: #94a3b8;
+            cursor: pointer;
+            padding: 0.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: color 0.2s ease;
         }
 
-        @media (max-width: 850px) {
-            .login-card-container {
-                flex-direction: column !important;
-                max-width: 480px;
-                min-height: auto;
-            }
-            .login-decor-side {
-                display: none !important;
-            }
-            .login-form-side {
-                width: 100% !important;
-                padding: 40px 25px;
-            }
+        .eye-toggle-btn:hover {
+            color: #0f766e;
         }
+
+        /* ANIMACIÓN MINIMALISTA DÍA ☀️ -> NOCHE 🌙 (Sol Izquierda -> Luna Derecha) */
+        .sky-layer, .stars-layer, .hill-layer {
+            transition: all 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .celestial-sun, .celestial-moon {
+            transition: transform 0.8s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.7s ease;
+            transform-box: fill-box;
+            transform-origin: center;
+        }
+
+        /* Modo Día (Light Mode): Sol Activo a la Izquierda */
+        :root:not(.dark) .sky-day-layer { opacity: 1; }
+        :root:not(.dark) .sky-night-layer { opacity: 0; }
+        :root:not(.dark) .stars-layer { opacity: 0; }
+
+        :root:not(.dark) .celestial-sun {
+            transform: translate(0, 0) scale(1);
+            opacity: 1;
+        }
+
+        :root:not(.dark) .celestial-moon {
+            transform: translate(180px, 90px) scale(0.3);
+            opacity: 0;
+        }
+
+        :root:not(.dark) .hill-back { fill: #14b8a6; opacity: 0.65; }
+        :root:not(.dark) .hill-mid { fill: #0f766e; opacity: 0.85; }
+        :root:not(.dark) .hill-front { fill: #042f2e; opacity: 1; }
+
+        /* Modo Noche (Dark Mode): Luna Activa a la Derecha */
+        :root.dark .sky-day-layer { opacity: 0; }
+        :root.dark .sky-night-layer { opacity: 1; }
+        :root.dark .stars-layer { opacity: 1; }
+
+        :root.dark .celestial-sun {
+            transform: translate(-180px, 90px) scale(0.3);
+            opacity: 0;
+        }
+
+        :root.dark .celestial-moon {
+            transform: translate(0, 0) scale(1);
+            opacity: 1;
+        }
+
+        :root.dark .hill-back { fill: #0d9488; opacity: 0.35; }
+        :root.dark .hill-mid { fill: #0f766e; opacity: 0.55; }
+        :root.dark .hill-front { fill: #021a19; opacity: 1; }
     </style>
-
-
 </head>
-<body class="bg-main text-main min-h-screen flex items-center justify-center p-4 relative overflow-hidden select-none">
+<body class="bg-main text-slate-800 dark:text-slate-100 min-h-screen flex items-center justify-center p-3 sm:p-6 relative overflow-x-hidden antialiased font-sans select-none">
 
-    <!-- Blobs de fondo globales -->
-    <div class="glow-blob glow-blob-1 no-print animate-blob"></div>
-    <div class="glow-blob glow-blob-2 no-print animate-blob-delayed"></div>
+    <!-- Ambient Glow Background Blobs -->
+    <div class="glow-blob glow-blob-1 no-print"></div>
+    <div class="glow-blob glow-blob-2 no-print"></div>
 
-    <!-- Contenedor Principal en Tarjeta Dividida -->
-    <div class="login-card-container">
+    <!-- Contenedor Principal Central -->
+    <div class="w-full max-w-md my-auto relative z-10 space-y-3">
         
-        <!-- Lado Izquierdo: Sección Visual / Decorativa -->
-        <div class="login-decor-side">
-            <!-- Blobs internos del lado decorativo -->
-            <div class="absolute w-[200px] h-[200px] bg-[#5eead4]/25 rounded-full filter blur-[40px] -top-10 -left-10 animate-blob"></div>
-            <div class="absolute w-[250px] h-[250px] bg-[#f9a8d4]/15 rounded-full filter blur-[50px] -bottom-20 -right-20 animate-blob-delayed"></div>
-            <div class="absolute w-[150px] h-[150px] bg-[#5eead4]/15 rounded-full filter blur-[35px] top-1/2 left-1/4 animate-blob"></div>
-            
-            <div class="relative z-10 flex flex-col items-center gap-6">
-                <!-- Icono Médico Estilizado -->
-                <div class="w-20 h-20 rounded-3xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center shadow-inner hover:scale-105 transition-transform duration-300">
-                    <svg class="w-10 h-10 text-[#5eead4]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-                    </svg>
-                </div>
-                <div>
-                    <h3 class="text-white text-4xl font-black tracking-tight leading-tight">Bienvenido</h3>
-                    <p class="text-[#5eead4] font-bold text-lg mt-1">{{ clinica_actual.nombre|default:"Centro Médico Escobar" }}</p>
-                </div>
-                <p class="text-white/70 text-sm max-w-[280px] leading-relaxed mt-2">
-                    Portal de acceso para la gestión de consultas, historias clínicas y atención médica integral de excelencia.
-                </p>
-            </div>
+        <!-- Barra Superior de Herramientas (Conmutador Día/Noche + PWA Install) -->
+        <div class="flex items-center justify-between gap-2.5">
+            <!-- Botón de Alternar Modo Claro / Oscuro -->
+            <button id="theme-toggle-btn" 
+                    type="button" 
+                    onclick="toggleLoginTheme()" 
+                    class="btn btn-sm bg-card hover:bg-slate-500/10 text-title-custom rounded-xl px-3.5 py-1.5 text-xs font-extrabold border border-card flex items-center gap-2 shadow-sm transition-all duration-200" 
+                    title="Cambiar entre Modo Día y Modo Noche">
+                <i id="theme-icon" class="fa-solid fa-moon text-indigo-500 text-sm"></i>
+                <span id="theme-text">Modo Noche</span>
+            </button>
+
+            <!-- Botón PWA Install -->
+            <button id="pwa-install-btn" type="button" class="hidden btn btn-sm bg-teal-600 hover:bg-teal-700 text-white rounded-xl px-3.5 py-1.5 text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-sm transition-all duration-300 border-0" title="Instalar Aplicación PWA">
+                <i class="fa-solid fa-mobile-screen-button text-sm animate-pulse"></i>
+                <span>Instalar App</span>
+            </button>
         </div>
 
-        <!-- Lado Derecho: Formulario de Acceso -->
-        <div class="login-form-side">
+        <!-- Tarjeta de Login Adaptativa Minimalista -->
+        <div class="login-card w-full shadow-2xl transition-all duration-300">
             
-            <div class="text-center mb-6 flex flex-col items-center">
-                <div class="mb-3 flex justify-center">
-                    {% if clinica_actual and clinica_actual.logo %}
-                        <img src="{{ clinica_actual.logo.url }}" alt="{{ clinica_actual.nombre }}" class="h-16 w-auto object-contain drop-shadow-sm">
-                    {% else %}
-                        <img src="{% static 'img/logo.png' %}" alt="Centro Médico Escobar" class="h-16 w-auto object-contain drop-shadow-sm">
-                    {% endif %}
-                </div>
-                <h1 class="text-xs font-bold uppercase tracking-[0.3em] text-[#0f766e]">Sistema Médico</h1>
-            </div>
+            <!-- Banner Ilustrativo Minimalista con Transición Sol(Izquierda) ☀️ -> Luna(Derecha) 🌙 -->
+            <div class="relative w-full h-44 sm:h-52 overflow-hidden border-b border-card bg-slate-900">
+                <svg viewBox="0 0 800 320" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
+                    <defs>
+                        <!-- Gradiente Cielo Día -->
+                        <linearGradient id="day-sky-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" stop-color="#38bdf8"/>
+                            <stop offset="50%" stop-color="#5eead4"/>
+                            <stop offset="100%" stop-color="#e0f2fe"/>
+                        </linearGradient>
 
-            <div class="mb-6 text-left">
-                <h2 class="text-2xl font-black text-[#042f2e] tracking-tight leading-none mb-2">
-                    Acceso al Sistema
-                </h2>
-                <p class="text-sm text-slate-500 font-medium">Introduce tus credenciales para ingresar.</p>
-            </div>
+                        <!-- Gradiente Cielo Noche -->
+                        <linearGradient id="night-sky-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" stop-color="#020617"/>
+                            <stop offset="50%" stop-color="#0f172a"/>
+                            <stop offset="100%" stop-color="#064e3b"/>
+                        </linearGradient>
 
-            {% if messages %}
-                <div class="space-y-3 mb-6">
-                    {% for message in messages %}
-                        <div class="flex items-center gap-3 p-4 rounded-2xl text-sm font-medium border transition-all duration-300
-                            {% if message.tags == 'error' %}
-                                bg-red-50/70 border-red-100 text-red-800 backdrop-blur-md
-                            {% else %}
-                                bg-emerald-50/70 border-emerald-100 text-emerald-800 backdrop-blur-md
-                            {% endif %}">
-                            
-                            {% if message.tags == 'error' %}
-                                <i class="fa-solid fa-circle-exclamation text-base text-red-500"></i>
-                            {% else %}
-                                <i class="fa-solid fa-circle-check text-base text-emerald-500"></i>
-                            {% endif %}
-                            
-                            <span class="flex-1 text-left">{{ message }}</span>
+                        <!-- Glow del Sol -->
+                        <radialGradient id="sun-aura" cx="50%" cy="50%" r="50%">
+                            <stop offset="0%" stop-color="#ffffff" stop-opacity="1"/>
+                            <stop offset="45%" stop-color="#fef08a" stop-opacity="0.8"/>
+                            <stop offset="100%" stop-color="#fef08a" stop-opacity="0"/>
+                        </radialGradient>
+
+                        <!-- Glow de la Luna -->
+                        <radialGradient id="moon-aura" cx="50%" cy="50%" r="50%">
+                            <stop offset="0%" stop-color="#ffffff" stop-opacity="1"/>
+                            <stop offset="45%" stop-color="#e0f2fe" stop-opacity="0.6"/>
+                            <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+                        </radialGradient>
+                    </defs>
+
+                    <!-- Capas del Cielo -->
+                    <rect width="800" height="320" fill="url(#day-sky-grad)" class="sky-layer sky-day-layer"/>
+                    <rect width="800" height="320" fill="url(#night-sky-grad)" class="sky-layer sky-night-layer"/>
+
+                    <!-- Estrellas (Visibles en Modo Noche) -->
+                    <g class="stars-layer">
+                        <circle cx="120" cy="50" r="1.5" fill="#ffffff" opacity="0.9"/>
+                        <circle cx="240" cy="80" r="1.2" fill="#7dd3fc" opacity="0.8"/>
+                        <circle cx="380" cy="40" r="1.8" fill="#ffffff" opacity="0.95"/>
+                        <circle cx="480" cy="70" r="1.2" fill="#ffffff" opacity="0.7"/>
+                        <circle cx="650" cy="45" r="1.5" fill="#fef08a" opacity="0.85"/>
+                        <circle cx="720" cy="90" r="1.2" fill="#ffffff" opacity="0.8"/>
+                        <circle cx="80" cy="110" r="1.4" fill="#ffffff" opacity="0.75"/>
+                        <circle cx="300" cy="120" r="1.2" fill="#5eead4" opacity="0.8"/>
+                    </g>
+
+                    <!-- SOL ☀️ (Ubicado a la Izquierda) -->
+                    <g class="celestial-sun">
+                        <circle cx="220" cy="100" r="75" fill="url(#sun-aura)"/>
+                        <circle cx="220" cy="100" r="32" fill="#ffffff"/>
+                    </g>
+
+                    <!-- LUNA 🌙 (Ubicada a la Derecha) -->
+                    <g class="celestial-moon">
+                        <circle cx="580" cy="100" r="80" fill="url(#moon-aura)"/>
+                        <circle cx="580" cy="100" r="32" fill="#fffbeb"/>
+                        <circle cx="568" cy="90" r="6" fill="#fef3c7" opacity="0.6"/>
+                        <circle cx="592" cy="112" r="8" fill="#fef3c7" opacity="0.5"/>
+                    </g>
+
+                    <!-- Ondas de Montañas Minimalistas -->
+                    <path d="M-50,320 L-50,180 Q150,120 350,170 T750,150 L850,160 L850,320 Z" class="hill-layer hill-back"/>
+                    <path d="M-50,320 L-50,210 Q200,160 420,210 T850,190 L850,320 Z" class="hill-layer hill-mid"/>
+                    <path d="M-50,320 L-50,240 Q180,210 400,250 T850,220 L850,320 Z" class="hill-layer hill-front"/>
+                </svg>
+
+                <!-- Capa Flotante de Texto e Identidad sobre el Banner -->
+                <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent flex flex-col justify-end p-5 text-white z-10">
+                    <div class="flex items-center gap-3">
+                        {% if clinica_actual and clinica_actual.logo %}
+                            <img src="{{ clinica_actual.logo.url }}" alt="Logo" class="h-10 w-auto object-contain bg-white/90 p-1 rounded-lg shadow-sm">
+                        {% else %}
+                            <img src="{% static 'img/logo.png' %}" alt="Logo" class="h-10 w-auto object-contain bg-white/90 p-1 rounded-lg shadow-sm" onerror="this.style.display='none';">
+                        {% endif %}
+                        <div>
+                            <h1 class="text-base font-black tracking-wide text-white m-0 uppercase leading-tight drop-shadow-md">
+                                {{ clinica_actual.nombre|default:"Centro Médico Escóbar" }}
+                            </h1>
+                            <p class="text-[11px] text-teal-200 font-bold m-0 tracking-wider">SISTEMA MÉDICO INTEGRAL</p>
                         </div>
-                    {% endfor %}
-                </div>
-            {% endif %}
-
-            <form method="POST" action="{% url 'login_usuario' %}" class="space-y-5 text-left">
-                {% csrf_token %}
-                
-                <div class="space-y-2">
-                    <label class="text-xs font-bold uppercase tracking-wider text-[#0f766e] block pl-1">Correo</label>
-                    <div class="relative group">
-                        <span class="absolute inset-y-0 left-0 flex items-center pl-4 text-slate-400 group-focus-within:text-[#0f766e] transition-colors duration-300">
-                            <i class="fa-regular fa-envelope"></i>
-                        </span>
-                        <input type="email" 
-                               name="username" 
-                               placeholder="correo@ejemplo.com" 
-                               class="w-full pl-11 pr-4 py-4 bg-white/90 border border-slate-200 rounded-2xl text-sm font-medium text-[#0f172a] placeholder-slate-400 transition-all duration-300 focus:outline-none focus:border-[#0f766e] focus:bg-white focus:ring-4 focus:ring-[#0f766e]/5 shadow-sm" 
-                               required>
                     </div>
                 </div>
-
-                <div class="space-y-2">
-                    <div class="flex justify-between items-center px-1">
-                        <label class="text-xs font-bold uppercase tracking-wider text-[#0f766e] block">Contraseña</label>
-                    </div>
-                    <div class="relative group">
-                        <span class="absolute inset-y-0 left-0 flex items-center pl-4 text-slate-400 group-focus-within:text-[#0f766e] transition-colors duration-300">
-                            <i class="fa-solid fa-lock"></i>
-                        </span>
-                        <input type="password" 
-                               name="password" 
-                               placeholder="••••••••••••" 
-                               class="w-full pl-11 pr-4 py-4 bg-white/90 border border-slate-200 rounded-2xl text-sm font-medium text-[#0f172a] placeholder-slate-400 transition-all duration-300 focus:outline-none focus:border-[#0f766e] focus:bg-white focus:ring-4 focus:ring-[#0f766e]/5 shadow-sm" 
-                               required>
-                    </div>
-                </div>
-
-                <div class="pt-2">
-                    <button type="submit" 
-                            class="w-full bg-[#f9a8d4] hover:bg-[#f48fb1] text-[#042f2e] font-bold text-sm py-4 px-6 rounded-2xl transition-all duration-300 shadow-md shadow-[#f9a8d4]/20 hover:shadow-xl hover:shadow-[#f9a8d4]/30 transform hover:-translate-y-0.5 active:translate-y-0 flex items-center justify-center gap-2 group">
-                        <span>Ingresar al Panel</span>
-                        <i class="fa-solid fa-arrow-right text-xs transition-transform duration-300 group-hover:translate-x-1"></i>
-                    </button>
-                </div>
-            </form>
-
-            <div class="relative flex py-4 items-center">
-                <div class="flex-grow border-t border-slate-200/60"></div>
-                <span class="flex-shrink mx-4 text-[10px] text-slate-400 font-bold uppercase tracking-wider">O también</span>
-                <div class="flex-grow border-t border-slate-200/60"></div>
             </div>
 
-            <div>
-                <a href="/" 
-                   class="w-full border border-slate-200 hover:border-[#0f766e]/30 bg-white/50 hover:bg-slate-50 text-slate-600 hover:text-[#0f766e] font-bold text-xs uppercase tracking-wider py-3.5 px-6 rounded-2xl transition-all duration-300 flex items-center justify-center gap-2 no-underline group">
-                    <i class="fa-solid fa-arrow-left text-xs transition-transform duration-300 group-hover:-translate-x-1"></i>
-                    <span>Volver a la página web</span>
-                </a>
+            <!-- Cuerpo Inferior: Formulario de Acceso -->
+            <div class="p-6 sm:p-8 space-y-5">
+                
+                <div class="text-left space-y-1">
+                    <h2 class="text-xl font-black text-title-custom tracking-tight m-0">Acceso al Sistema</h2>
+                    <p class="text-xs text-subtitle-custom font-medium m-0">Introduce tus credenciales autorizadas para ingresar.</p>
+                </div>
+
+                <!-- Mensajes Alerta de Django -->
+                {% if messages %}
+                    <div class="space-y-2">
+                        {% for message in messages %}
+                            <div class="p-3.5 rounded-xl text-xs font-bold flex items-center gap-2.5 border transition-all duration-300
+                                {% if message.tags == 'error' %}
+                                    bg-rose-500/10 border-rose-500/20 text-rose-600 dark:text-rose-400
+                                {% else %}
+                                    bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400
+                                {% endif %}">
+                                <i class="fa-solid {% if message.tags == 'error' %}fa-circle-exclamation{% else %}fa-circle-check{% endif %} text-sm"></i>
+                                <span class="flex-1">{{ message }}</span>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+
+                <!-- Formulario de Credenciales -->
+                <form method="POST" action="{% url 'login_usuario' %}" class="space-y-4 text-left" novalidate>
+                    {% csrf_token %}
+
+                    <!-- Campo Correo Electrónico -->
+                    <div class="space-y-1.5">
+                        <label for="id_username" class="text-xs font-bold uppercase tracking-wider text-subtitle-custom flex items-center gap-1.5 m-0">
+                            <i class="fa-solid fa-envelope text-primary"></i> Correo Electrónico
+                        </label>
+                        <input type="email" 
+                               id="id_username"
+                               name="username" 
+                               placeholder="ejemplo@centroescobar.com" 
+                               class="login-input" 
+                               required 
+                               autocomplete="email">
+                    </div>
+
+                    <!-- Campo Contraseña con Ojo Verificador -->
+                    <div class="space-y-1.5">
+                        <label for="id_password" class="text-xs font-bold uppercase tracking-wider text-subtitle-custom flex items-center gap-1.5 m-0">
+                            <i class="fa-solid fa-lock text-primary"></i> Contraseña de Acceso
+                        </label>
+                        <div class="pass-input-wrapper">
+                            <input type="password" 
+                                   id="id_password"
+                                   name="password" 
+                                   placeholder="••••••••••••" 
+                                   class="login-input" 
+                                   required 
+                                   autocomplete="current-password">
+                            <button type="button" 
+                                    onclick="togglePasswordVisibility()" 
+                                    class="eye-toggle-btn"
+                                    title="Mostrar/Ocultar contraseña">
+                                <i id="eye-icon" class="fa-solid fa-eye text-sm"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Botones de Acción -->
+                    <div class="space-y-3 pt-2">
+                        <button type="submit" class="btn btn-primary w-full py-3.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-md flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-right-to-bracket text-sm"></i> Ingresar al Panel
+                        </button>
+
+                        <a href="/" class="btn btn-outline-secondary w-full py-3 rounded-xl text-xs font-bold uppercase tracking-wider border-slate-200 dark:border-slate-700 flex items-center justify-center gap-2 text-subtitle-custom">
+                            <i class="fa-solid fa-house text-sm"></i> Volver a la Página Web
+                        </a>
+                    </div>
+                </form>
+
             </div>
 
         </div>
 
+        <!-- Footer Informativo -->
+        <p class="text-center text-[11px] text-muted-custom font-medium m-0">
+            &copy; {% now "Y" %} {{ clinica_actual.nombre|default:"Centro Médico Escóbar" }}. Todos los derechos reservados.
+        </p>
     </div>
 
-    <!-- Copyright Footer -->
-    <div class="absolute bottom-4 left-0 right-0 text-center text-xs font-medium text-slate-400 z-10">
-        <p>&copy; 2026 {{ clinica_actual.nombre|default:"Centro Médico Escobar" }}. Todos los derechos reservados.</p>
-    </div>
+    <!-- Scripts PWA e Interactividad -->
+    <script src="{% static 'vendor/bootstrap/js/bootstrap.bundle.min.js' %}"></script>
+    <script>
+        // Sincronizar icono y texto del botón conmutador
+        function updateToggleBtnState(isDark) {
+            const themeIcon = document.getElementById('theme-icon');
+            const themeText = document.getElementById('theme-text');
+            if (themeIcon && themeText) {
+                if (isDark) {
+                    themeIcon.className = 'fa-solid fa-sun text-amber-400 text-sm';
+                    themeText.textContent = 'Modo Día';
+                } else {
+                    themeIcon.className = 'fa-solid fa-moon text-indigo-500 text-sm';
+                    themeText.textContent = 'Modo Noche';
+                }
+            }
+        }
 
-<!-- Service Worker Registration -->
-<script>
-    if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-            navigator.serviceWorker.register('/sw.js')
-                .then(reg => console.log('Service Worker registered.', reg.scope))
-                .catch(err => console.log('Service Worker registration failed:', err));
+        // Alternar Tema Minimalista en JS
+        function toggleLoginTheme() {
+            const isCurrentlyDark = document.documentElement.classList.contains('dark');
+            const newIsDark = !isCurrentlyDark;
+            
+            if (newIsDark) {
+                document.documentElement.classList.add('dark');
+                document.documentElement.setAttribute('data-mode', 'dark');
+                localStorage.setItem('cm-mode', 'dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+                document.documentElement.setAttribute('data-mode', 'light');
+                localStorage.setItem('cm-mode', 'light');
+            }
+
+            updateToggleBtnState(newIsDark);
+        }
+
+        // Sincronizar el estado del botón al cargar el DOM
+        document.addEventListener('DOMContentLoaded', () => {
+            const isDark = document.documentElement.classList.contains('dark');
+            updateToggleBtnState(isDark);
         });
-    }
-</script>
 
+        // Toggle de Visibilidad de Contraseña
+        function togglePasswordVisibility() {
+            const passInput = document.getElementById('id_password');
+            const eyeIcon = document.getElementById('eye-icon');
+            if (passInput.type === 'password') {
+                passInput.type = 'text';
+                eyeIcon.classList.remove('fa-eye');
+                eyeIcon.classList.add('fa-eye-slash');
+            } else {
+                passInput.type = 'password';
+                eyeIcon.classList.remove('fa-eye-slash');
+                eyeIcon.classList.add('fa-eye');
+            }
+        }
+
+        // Registro de Service Worker PWA
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js')
+                    .then(reg => console.log('Service Worker PWA registrado'))
+                    .catch(err => console.log('Error PWA SW:', err));
+            });
+        }
+
+        // Botón de Instalación PWA Prompteada
+        let deferredPrompt;
+        const pwaInstallBtn = document.getElementById('pwa-install-btn');
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            if (pwaInstallBtn) {
+                pwaInstallBtn.classList.remove('hidden');
+            }
+        });
+
+        if (pwaInstallBtn) {
+            pwaInstallBtn.addEventListener('click', () => {
+                if (deferredPrompt) {
+                    deferredPrompt.prompt();
+                    deferredPrompt.userChoice.then((choiceResult) => {
+                        if (choiceResult.outcome === 'accepted') {
+                            pwaInstallBtn.classList.add('hidden');
+                        }
+                        deferredPrompt = null;
+                    });
+                }
+            });
+        }
+    </script>
 </body>
 </html>

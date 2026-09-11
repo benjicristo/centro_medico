@@ -1,51 +1,230 @@
-/* Ajustes específicos para adaptar DataTable al modo oscuro y temas del Centro Médico */
+/* ==========================================================================
+   DATATABLES ARQUITECTURA RESPONSIVA M3 / ADMINLTE (REESCRITO DESDE CERO)
+   ========================================================================== */
+
+/* Contenedor Principal Ajustado */
 .dataTables_wrapper {
-    color: var(--text-subtitle) !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+    border-radius: var(--md-shape-corner-medium, 16px) !important;
+    border: 1px solid var(--card-border, #e2e8f0) !important;
+    background-color: var(--card-bg, #ffffff) !important;
+    color: var(--text-main, #1e293b) !important;
 }
+
+:root[data-mode="dark"] .dataTables_wrapper,
+.dark .dataTables_wrapper {
+    background-color: #18181b !important;
+    border-color: #27272a !important;
+    color: #fafafa !important;
+}
+
+/* Paneles Fijos de Control Superior e Inferior (No sufren scroll horizontal) */
+.dt-header,
+.dt-footer {
+    width: 100% !important;
+    box-sizing: border-box !important;
+}
+
+/* Controles de Búsqueda y Selector de Registros */
 .dataTables_wrapper .dataTables_length select,
 .dataTables_wrapper .dataTables_filter input {
-    background-color: var(--bg-main) !important;
-    border: 1px solid var(--card-border) !important;
-    color: var(--text-title) !important;
-    border-radius: 8px;
-    padding: 5px 10px;
-    outline: none;
+    background-color: var(--card-bg, #ffffff) !important;
+    border: 1.5px solid var(--card-border, #cbd5e1) !important;
+    color: var(--text-title, #0f172a) !important;
+    border-radius: 10px !important;
+    padding: 6px 12px !important;
+    font-size: 0.825rem !important;
+    font-weight: 600 !important;
+    outline: none !important;
+    transition: all 0.2s ease !important;
 }
-.dataTables_wrapper .dataTables_info {
-    color: var(--text-muted) !important;
-    font-size: 0.8rem;
+
+:root[data-mode="dark"] .dataTables_wrapper .dataTables_length select,
+:root[data-mode="dark"] .dataTables_wrapper .dataTables_filter input,
+.dark .dataTables_wrapper .dataTables_length select,
+.dark .dataTables_wrapper .dataTables_filter input {
+    background-color: #27272a !important;
+    border-color: #3f3f46 !important;
+    color: #fafafa !important;
 }
-.dataTables_wrapper .dataTables_paginate .paginate_button {
-    color: var(--text-subtitle) !important;
-    border-radius: 8px !important;
+
+.dataTables_wrapper .dataTables_filter input {
+    min-width: 180px !important;
+    max-width: 260px !important;
+}
+
+/* Botones de Exportación */
+.dt-buttons {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+}
+
+.dt-buttons .dt-button,
+.dt-buttons .btn {
+    border-radius: 9999px !important;
+    font-weight: 700 !important;
+    font-size: 0.775rem !important;
+    padding: 6px 14px !important;
+    background-color: rgba(15, 118, 110, 0.08) !important;
+    color: var(--primary, #0f766e) !important;
     border: 1px solid transparent !important;
+    transition: all 0.2s ease !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
 }
+
+:root[data-mode="dark"] .dt-buttons .dt-button,
+:root[data-mode="dark"] .dt-buttons .btn,
+.dark .dt-buttons .dt-button,
+.dark .dt-buttons .btn {
+    background-color: rgba(255, 255, 255, 0.08) !important;
+    color: #fafafa !important;
+    border-color: #3f3f46 !important;
+}
+
+.dt-buttons .dt-button:hover,
+.dt-buttons .btn:hover {
+    background-color: var(--primary, #0f766e) !important;
+    color: #ffffff !important;
+    transform: translateY(-1px) !important;
+}
+
+/* Envoltorio Único de Scroll Horizontal Nativo Táctil */
+.table-responsive {
+    width: 100% !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    display: block !important;
+    margin: 0 !important;
+}
+
+/* Estructura de Tabla Interna Sólida (Ancho Mínimo Real Forzado) */
+table.dataTable,
+.table.dataTable,
+.table-responsive > table,
+.table-responsive .dataTables_wrapper table {
+    table-layout: auto !important;
+    border-collapse: collapse !important;
+    border-spacing: 0 !important;
+    width: max-content !important;
+    min-width: 850px !important;
+    margin: 0 !important;
+    background-color: var(--card-bg, #ffffff) !important;
+}
+
+:root[data-mode="dark"] table.dataTable,
+:root[data-mode="dark"] .table.dataTable,
+.dark table.dataTable,
+.dark .table.dataTable {
+    background-color: #18181b !important;
+}
+
+/* Cabeceras */
+table.dataTable thead th,
+.table > :not(caption) > * > th {
+    background-color: #f1f5f9 !important;
+    color: #0f172a !important;
+    font-weight: 800 !important;
+    font-size: 0.75rem !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.05em !important;
+    padding: 12px 16px !important;
+    border-bottom: 2px solid #cbd5e1 !important;
+    white-space: nowrap !important;
+}
+
+:root[data-mode="dark"] table.dataTable thead th,
+:root[data-mode="dark"] .table > :not(caption) > * > th,
+.dark table.dataTable thead th,
+.dark .table > :not(caption) > * > th {
+    background-color: #27272a !important;
+    color: #fafafa !important;
+    border-bottom: 2px solid #3f3f46 !important;
+}
+
+/* Celdas del Cuerpo */
+table.dataTable tbody td,
+.table > :not(caption) > * > td {
+    padding: 12px 16px !important;
+    font-size: 0.8125rem !important;
+    border-bottom: 1px solid var(--card-border, #e2e8f0) !important;
+    color: var(--text-main, #1e293b) !important;
+    vertical-align: middle !important;
+}
+
+:root[data-mode="dark"] table.dataTable tbody td,
+:root[data-mode="dark"] .table > :not(caption) > * > td,
+.dark table.dataTable tbody td,
+.dark .table > :not(caption) > * > td {
+    border-bottom-color: #27272a !important;
+    color: #fafafa !important;
+}
+
+table.dataTable tbody tr:hover {
+    background-color: rgba(15, 118, 110, 0.04) !important;
+}
+
+:root[data-mode="dark"] table.dataTable tbody tr:hover,
+.dark table.dataTable tbody tr:hover {
+    background-color: rgba(255, 255, 255, 0.05) !important;
+}
+
+/* Forzar preservación de textos compactos */
+.badge,
+.btn,
+.whitespace-nowrap,
+table.dataTable tbody td.whitespace-nowrap,
+table.dataTable thead th.whitespace-nowrap {
+    white-space: nowrap !important;
+    word-break: normal !important;
+}
+
+/* Paginador M3 */
+.dataTables_wrapper .dataTables_info {
+    color: var(--text-muted, #64748b) !important;
+    font-size: 0.8rem !important;
+    font-weight: 600 !important;
+}
+
+:root[data-mode="dark"] .dataTables_wrapper .dataTables_info,
+.dark .dataTables_wrapper .dataTables_info {
+    color: #a1a1aa !important;
+}
+
+.dataTables_wrapper .dataTables_paginate {
+    display: flex !important;
+    align-items: center !important;
+    gap: 4px !important;
+}
+
+.dataTables_wrapper .dataTables_paginate .paginate_button {
+    color: var(--text-subtitle, #334155) !important;
+    border-radius: 9999px !important;
+    border: 1px solid transparent !important;
+    padding: 5px 12px !important;
+    font-size: 0.775rem !important;
+    font-weight: 700 !important;
+    cursor: pointer !important;
+    transition: all 0.2s ease !important;
+}
+
+:root[data-mode="dark"] .dataTables_wrapper .dataTables_paginate .paginate_button,
+.dark .dataTables_wrapper .dataTables_paginate .paginate_button {
+    color: #d4d4d8 !important;
+}
+
 .dataTables_wrapper .dataTables_paginate .paginate_button.current,
 .dataTables_wrapper .dataTables_paginate .paginate_button.current:hover {
-    background: var(--primary) !important;
-    border-color: var(--primary) !important;
+    background: var(--primary, #0f766e) !important;
+    border-color: var(--primary, #0f766e) !important;
     color: #ffffff !important;
 }
-.dataTables_wrapper .dataTables_paginate .paginate_button:hover {
-    background: var(--primary-rgba) !important;
-    border-color: var(--primary-rgba) !important;
-    color: var(--primary) !important;
-}
-table.dataTable {
-    border-collapse: collapse !important;
-    border-color: var(--card-border) !important;
-    margin-top: 15px !important;
-    margin-bottom: 15px !important;
-}
-table.dataTable tbody tr {
-    background-color: transparent !important;
-}
-table.dataTable tbody td {
-    border-bottom: 1px solid var(--card-border) !important;
-}
-.dt-buttons {
-    margin-bottom: 15px;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
+
+.dataTables_wrapper .dataTables_paginate .paginate_button:hover:not(.current) {
+    background: rgba(15, 118, 110, 0.1) !important;
+    color: var(--primary, #0f766e) !important;
 }

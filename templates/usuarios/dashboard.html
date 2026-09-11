@@ -44,7 +44,7 @@
         <div class="p-5 rounded-2xl bg-card border border-card shadow-sm hover:-translate-y-1 transition-all duration-200 flex items-center justify-between">
             <div class="space-y-1">
                 <p class="text-xs font-bold uppercase tracking-wider text-muted-custom m-0">Cédula de Identidad</p>
-                <p class="text-xl font-black text-title-custom m-0 mt-1">{{ user.ci|default:"No registrada" }}</p>
+                <p class="text-xl font-black text-title-custom m-0 mt-1">{{ user.persona.get_documento_formateado|default:"No registrada" }}</p>
             </div>
             <div class="w-12 h-12 rounded-xl bg-rose-500/10 flex items-center justify-center text-rose-500">
                 <i class="fa-solid fa-id-card text-xl"></i>

@@ -1,0 +1,359 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Ficha de Usuario - {{ persona.get_nombre_completo }}{% endblock %}
+{% block breadcrumb %}Usuarios / Gestión de Cuentas / Detalle de Usuario{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+    #mapa-residencia {
+        z-index: 1 !important;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Header Hero Card -->
+    <div class="p-6 rounded-2xl bg-card border border-card shadow-sm flex flex-col md:flex-row items-center justify-between gap-6 transition-all duration-300">
+        <div class="flex flex-col sm:flex-row items-center gap-5 text-center sm:text-left">
+            {% if persona.foto_perfil %}
+                <img src="{{ persona.foto_perfil.url }}" alt="Foto Perfil" class="w-20 h-20 rounded-full object-cover border-2 border-primary/30 shadow-md">
+            {% else %}
+                <div class="w-20 h-20 rounded-full bg-primary-rgba text-primary flex items-center justify-center font-black text-2xl border-2 border-primary/20 shadow-sm">
+                    {{ persona.nombres|slice:":1"|upper }}
+                </div>
+            {% endif %}
+            
+            <div class="space-y-1.5">
+                <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                    <h2 class="text-2xl font-black text-title-custom m-0">{{ persona.get_nombre_completo }}</h2>
+                    <span class="badge bg-primary-rgba text-primary text-xs font-black px-3 py-1 rounded-full uppercase border border-primary/10">
+                        {{ persona.user.get_role_display }}
+                    </span>
+                    {% if persona.user.is_active %}
+                        <span class="badge bg-emerald-500/10 text-emerald-600 text-xs font-black px-3 py-1 rounded-full border border-emerald-500/20 uppercase">
+                            <i class="fa-solid fa-circle-check mr-1"></i> Cuenta Activa
+                        </span>
+                    {% else %}
+                        <span class="badge bg-rose-500/10 text-rose-600 text-xs font-black px-3 py-1 rounded-full border border-rose-500/20 uppercase">
+                            <i class="fa-solid fa-circle-xmark mr-1"></i> Cuenta Pausada
+                        </span>
+                    {% endif %}
+                </div>
+                <p class="text-xs text-subtitle-custom font-medium m-0 flex items-center justify-center sm:justify-start gap-2">
+                    <i class="fa-solid fa-envelope text-primary"></i> {{ persona.user.email }}
+                    {% if persona.telefono_principal %}
+                        <span class="text-slate-300 dark:text-slate-700">•</span>
+                        <i class="fa-solid fa-phone text-primary"></i> {{ persona.telefono_principal }}
+                    {% endif %}
+                </p>
+            </div>
+        </div>
+
+        <!-- Botones de Acción -->
+        <div class="flex flex-wrap items-center gap-3">
+            <a href="{% url 'registrar_personal' %}?edit={{ persona.id }}" class="btn btn-primary px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-sm flex items-center gap-2">
+                <i class="fa-solid fa-pen-to-square"></i> Editar Personal
+            </a>
+            <a href="{% url 'gestion_usuarios' %}" class="btn btn-outline-secondary px-4 py-2.5 rounded-xl text-xs font-bold uppercase border-slate-200 dark:border-slate-700 flex items-center gap-2">
+                <i class="fa-solid fa-arrow-left"></i> Volver al Listado
+            </a>
+        </div>
+    </div>
+
+    <!-- Grid de Información Principal -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        <!-- Columna Izquierda (2/3) - Datos Detallados -->
+        <div class="lg:col-span-2 space-y-6">
+            
+            <!-- Card 1: Datos Personales e Identificación -->
+            <div class="p-6 rounded-2xl bg-card border border-card shadow-sm space-y-4">
+                <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0 flex items-center gap-2 border-b border-card pb-3">
+                    <i class="fa-solid fa-id-card text-primary"></i> Datos Personales e Identificación
+                </h3>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                    <div class="p-3 bg-slate-500/5 rounded-xl border border-card space-y-1">
+                        <span class="text-[10px] text-muted-custom font-bold uppercase tracking-wider block">Nombres Completos</span>
+                        <span class="font-extrabold text-title-custom text-sm block">{{ persona.nombres }}</span>
+                    </div>
+
+                    <div class="p-3 bg-slate-500/5 rounded-xl border border-card space-y-1">
+                        <span class="text-[10px] text-muted-custom font-bold uppercase tracking-wider block">Apellidos</span>
+                        <span class="font-extrabold text-title-custom text-sm block">{{ persona.apellido_paterno }} {{ persona.apellido_materno|default:'' }}</span>
+                    </div>
+
+                    <div class="p-3 bg-slate-500/5 rounded-xl border border-card space-y-1">
+                        <span class="text-[10px] text-muted-custom font-bold uppercase tracking-wider block">Documento de Identidad</span>
+                        <span class="font-black text-primary text-sm block">{{ persona.get_documento_formateado }}</span>
+                    </div>
+
+                    <div class="p-3 bg-slate-500/5 rounded-xl border border-card space-y-1">
+                        <span class="text-[10px] text-muted-custom font-bold uppercase tracking-wider block">Sexo / Género</span>
+                        <span class="font-bold text-subtitle-custom block">{{ persona.get_genero_display }}</span>
+                    </div>
+
+                    <div class="p-3 bg-slate-500/5 rounded-xl border border-card space-y-1">
+                        <span class="text-[10px] text-muted-custom font-bold uppercase tracking-wider block">Fecha de Nacimiento</span>
+                        <span class="font-bold text-subtitle-custom block">
+                            {% if persona.fecha_nacimiento %}
+                                {{ persona.fecha_nacimiento|date:"d \d\e F \d\e Y" }}
+                            {% else %}
+                                <span class="text-muted-custom italic">No registrada</span>
+                            {% endif %}
+                        </span>
+                    </div>
+
+                    <div class="p-3 bg-slate-500/5 rounded-xl border border-card space-y-1">
+                        <span class="text-[10px] text-muted-custom font-bold uppercase tracking-wider block">Fecha de Alta en Sistema</span>
+                        <span class="font-bold text-subtitle-custom block">{{ persona.user.date_joined|date:"d/m/Y H:i" }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card 2: Dirección y Residencia -->
+            <div class="p-6 rounded-2xl bg-card border border-card shadow-sm space-y-4">
+                <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0 flex items-center gap-2 border-b border-card pb-3">
+                    <i class="fa-solid fa-location-dot text-primary"></i> Ubicación y Residencia
+                </h3>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                    <div class="p-3 bg-slate-500/5 rounded-xl border border-card space-y-1">
+                        <span class="text-[10px] text-muted-custom font-bold uppercase tracking-wider block">Departamento</span>
+                        <span class="font-bold text-title-custom block">{{ persona.departamento_residencia|default:"No especificado" }}</span>
+                    </div>
+
+                    <div class="p-3 bg-slate-500/5 rounded-xl border border-card space-y-1 sm:col-span-2">
+                        <span class="text-[10px] text-muted-custom font-bold uppercase tracking-wider block">Dirección de Residencia Completa</span>
+                        <span class="font-medium text-subtitle-custom block leading-relaxed">
+                            {% if persona.direccion_residencia %}
+                                {{ persona.direccion_residencia }}
+                            {% else %}
+                                <span class="text-muted-custom italic">No se ha registrado dirección de residencia.</span>
+                            {% endif %}
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Mapa Interactivo Leaflet / OpenStreetMap -->
+                <div class="space-y-2 pt-2 border-t border-card">
+                    <span class="text-[10px] text-muted-custom font-bold uppercase tracking-wider block flex items-center gap-1">
+                        <i class="fa-solid fa-map-location-dot text-primary"></i> Geolocalización de Residencia en el Mapa
+                    </span>
+                    <div id="mapa-residencia" class="w-full h-64 rounded-xl border border-card shadow-sm overflow-hidden bg-slate-100 dark:bg-slate-800"></div>
+                </div>
+            </div>
+
+            <!-- Card 3: Asignación Institucional y Seguridad -->
+            <div class="p-6 rounded-2xl bg-card border border-card shadow-sm space-y-4">
+                <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0 flex items-center gap-2 border-b border-card pb-3">
+                    <i class="fa-solid fa-hospital-user text-primary"></i> Asignación Institucional y Seguridad
+                </h3>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                    <div class="p-3 bg-slate-500/5 rounded-xl border border-card space-y-1">
+                        <span class="text-[10px] text-muted-custom font-bold uppercase tracking-wider block">Establecimiento / Sede Asignada</span>
+                        {% if persona.centro_medico %}
+                            <span class="font-black text-primary block">
+                                <i class="fa-solid fa-building mr-1"></i> {{ persona.centro_medico.nombre }}
+                            </span>
+                            <span class="text-[10px] font-bold text-muted-custom block">
+                                {% if persona.centro_medico.es_principal %}(Sede Principal){% else %}(Subsede){% endif %}
+                            </span>
+                        {% else %}
+                            <span class="font-bold text-muted-custom italic block">Sin Sede Asignada / Acceso Global</span>
+                        {% endif %}
+                    </div>
+
+                    <div class="p-3 bg-slate-500/5 rounded-xl border border-card space-y-1">
+                        <span class="text-[10px] text-muted-custom font-bold uppercase tracking-wider block">Acuerdo de Confidencialidad</span>
+                        {% if persona.fecha_aceptacion_confidencialidad %}
+                            <span class="font-black text-emerald-600 block flex items-center gap-1">
+                                <i class="fa-solid fa-signature"></i> Firmado Digitalmente
+                            </span>
+                            <span class="text-[10px] text-muted-custom font-medium block">El {{ persona.fecha_aceptacion_confidencialidad|date:"d/m/Y H:i" }}</span>
+                        {% else %}
+                            <span class="font-bold text-amber-500 block flex items-center gap-1">
+                                <i class="fa-solid fa-clock"></i> Pendiente de Firma
+                            </span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Columna Derecha (1/3) - Indicadores y Estado del Perfil -->
+        <div class="space-y-6">
+            
+            <!-- Card 4: Nivel de Completitud de Perfil -->
+            <div class="p-6 rounded-2xl bg-card border border-card shadow-sm space-y-4">
+                <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0 flex items-center gap-2 border-b border-card pb-3">
+                    <i class="fa-solid fa-chart-pie text-primary"></i> Completitud de Perfil
+                </h3>
+
+                <div class="text-center space-y-3 py-2">
+                    <div class="relative inline-flex items-center justify-center">
+                        <div class="text-3xl font-black text-title-custom">
+                            {{ persona.get_porcentaje_completitud }}%
+                        </div>
+                    </div>
+
+                    <div class="w-full bg-slate-200 dark:bg-slate-700 h-3 rounded-full overflow-hidden p-0.5 shadow-inner">
+                        <div class="h-full rounded-full transition-all duration-700 {% if persona.get_porcentaje_completitud >= 80 %}bg-emerald-500{% elif persona.get_porcentaje_completitud >= 50 %}bg-amber-500{% else %}bg-rose-500{% endif %}" style="width: {{ persona.get_porcentaje_completitud }}%;"></div>
+                    </div>
+
+                    <span class="text-xs font-bold block {% if persona.get_porcentaje_completitud >= 80 %}text-emerald-600{% elif persona.get_porcentaje_completitud >= 50 %}text-amber-500{% else %}text-rose-500{% endif %}">
+                        {% if persona.get_porcentaje_completitud >= 80 %}
+                            <i class="fa-solid fa-circle-check mr-1"></i> Perfil 100% Completo y Validado
+                        {% elif persona.get_porcentaje_completitud >= 50 %}
+                            <i class="fa-solid fa-circle-exclamation mr-1"></i> Perfil Parcial (Faltan Datos)
+                        {% else %}
+                            <i class="fa-solid fa-triangle-exclamation mr-1"></i> Perfil Incompleto
+                        {% endif %}
+                    </span>
+                </div>
+
+                <!-- Checklist de Estado de Datos -->
+                <div class="space-y-2 border-t border-card pt-4 text-xs font-semibold">
+                    <div class="flex items-center justify-between">
+                        <span class="text-subtitle-custom">Identificación & Nombres</span>
+                        {% if persona.nombres and persona.numero_documento %}
+                            <i class="fa-solid fa-circle-check text-emerald-500"></i>
+                        {% else %}
+                            <i class="fa-solid fa-circle-xmark text-slate-300"></i>
+                        {% endif %}
+                    </div>
+
+                    <div class="flex items-center justify-between">
+                        <span class="text-subtitle-custom">Teléfono de Contacto</span>
+                        {% if persona.telefono_principal or persona.user.phone %}
+                            <i class="fa-solid fa-circle-check text-emerald-500"></i>
+                        {% else %}
+                            <i class="fa-solid fa-circle-xmark text-slate-300"></i>
+                        {% endif %}
+                    </div>
+
+                    <div class="flex items-center justify-between">
+                        <span class="text-subtitle-custom">Dirección de Residencia</span>
+                        {% if persona.direccion_residencia %}
+                            <i class="fa-solid fa-circle-check text-emerald-500"></i>
+                        {% else %}
+                            <i class="fa-solid fa-circle-xmark text-slate-300"></i>
+                        {% endif %}
+                    </div>
+
+                    <div class="flex items-center justify-between">
+                        <span class="text-subtitle-custom">Establecimiento / Sede Asignada</span>
+                        {% if persona.centro_medico %}
+                            <i class="fa-solid fa-circle-check text-emerald-500"></i>
+                        {% else %}
+                            <i class="fa-solid fa-circle-xmark text-rose-500"></i>
+                        {% endif %}
+                    </div>
+
+                    <div class="flex items-center justify-between">
+                        <span class="text-subtitle-custom">Fotografía de Perfil</span>
+                        {% if persona.foto_perfil %}
+                            <i class="fa-solid fa-circle-check text-emerald-500"></i>
+                        {% else %}
+                            <i class="fa-solid fa-circle-xmark text-slate-300"></i>
+                        {% endif %}
+                    </div>
+
+                    <div class="flex items-center justify-between">
+                        <span class="text-subtitle-custom">Confidencialidad Firmada</span>
+                        {% if persona.fecha_aceptacion_confidencialidad or persona.firma_digital %}
+                            <i class="fa-solid fa-circle-check text-emerald-500"></i>
+                        {% else %}
+                            <i class="fa-solid fa-circle-xmark text-slate-300"></i>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card 5: Actividad Reciente del Usuario (Logs) -->
+            <div class="p-6 rounded-2xl bg-card border border-card shadow-sm space-y-4">
+                <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0 flex items-center gap-2 border-b border-card pb-3">
+                    <i class="fa-solid fa-clock-rotate-left text-primary"></i> Actividad Reciente
+                </h3>
+
+                <div class="space-y-3 text-xs">
+                    {% for log in logs_auditoria %}
+                        <div class="p-2.5 bg-slate-500/5 rounded-xl border border-card space-y-1">
+                            <div class="flex items-center justify-between">
+                                <span class="badge bg-primary-rgba text-primary text-[9px] font-black py-0.5 px-2 rounded-md uppercase">
+                                    {{ log.modulo }}
+                                </span>
+                                <span class="text-[10px] text-muted-custom font-semibold">{{ log.fecha_registro|date:"d/m H:i" }}</span>
+                            </div>
+                            <p class="text-[11px] font-medium text-subtitle-custom m-0 leading-tight">{{ log.descripcion }}</p>
+                        </div>
+                    {% empty %}
+                        <p class="text-xs text-muted-custom italic m-0 text-center py-2">Sin actividad reciente registrada en el log.</p>
+                    {% endfor %}
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        var rawLat = "{% firstof persona.latitud_residencia '-16.5000' %}".replace(',', '.');
+        var rawLng = "{% firstof persona.longitud_residencia '-68.1500' %}".replace(',', '.');
+        
+        var lat = parseFloat(rawLat) || -16.5000;
+        var lng = parseFloat(rawLng) || -68.1500;
+        
+        var hasCoords = {% if persona.latitud_residencia and persona.longitud_residencia %}true{% else %}false{% endif %};
+        
+        var deptCoords = {
+            'LP': [-16.5000, -68.1500],
+            'CB': [-17.3895, -66.1568],
+            'SC': [-17.7833, -63.1821],
+            'OR': [-17.9647, -67.1060],
+            'PT': [-19.5836, -65.7531],
+            'TJ': [-21.5355, -64.7296],
+            'CH': [-19.0333, -65.2627],
+            'BE': [-14.8333, -64.9000],
+            'PA': [-11.0267, -68.7692]
+        };
+        
+        var dept = "{{ persona.departamento_residencia|default:'LP'|escapejs }}";
+        if (!hasCoords && deptCoords[dept]) {
+            lat = deptCoords[dept][0];
+            lng = deptCoords[dept][1];
+        }
+
+        var mapContainer = document.getElementById('mapa-residencia');
+        if (mapContainer) {
+            var map = L.map('mapa-residencia', {
+                center: [lat, lng],
+                zoom: hasCoords ? 16 : 13
+            });
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '© OpenStreetMap'
+            }).addTo(map);
+
+            var marker = L.marker([lat, lng]).addTo(map);
+            var statusText = hasCoords ? "{{ persona.direccion_residencia|default:'Residencia'|escapejs }}" : "Ubicación Aproximada (" + dept + ")";
+            marker.bindPopup("<div class='p-1 text-center font-sans'><b class='text-xs font-black text-teal-800'>{{ persona.get_nombre_completo|escapejs }}</b><br><span class='text-[11px] text-slate-600'>" + statusText + "</span></div>").openPopup();
+
+            setTimeout(function() {
+                map.invalidateSize();
+            }, 300);
+        }
+    });
+</script>
+{% endblock %}

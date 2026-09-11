@@ -1,0 +1,177 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Auditoría y Huella Digital - Centro Médico{% endblock %}
+{% block breadcrumb %}Seguridad / Auditoría de Sistema{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'vendor/datatables/jquery.dataTables.min.css' %}">
+<link rel="stylesheet" href="{% static 'vendor/datatables/buttons.dataTables.min.css' %}">
+<link rel="stylesheet" href="{% static 'vendor/datatables/responsive.dataTables.min.css' %}">
+<link rel="stylesheet" href="{% static 'css/libs/datatables.css' %}?v=1.0.9">
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Header -->
+    <div class="p-6 rounded-2xl bg-card border border-card shadow-sm flex flex-col md:flex-row items-center justify-between gap-6 transition-all duration-300">
+        <div class="space-y-1">
+            <h2 class="text-xl font-black text-title-custom m-0">
+                <i class="fa-solid fa-fingerprint text-primary mr-2"></i> Auditoría y Huella Digital de Acciones
+            </h2>
+            <p class="text-xs text-muted-custom font-medium m-0">
+                Registro de trazabilidad y eventos de seguridad. Inspeccione IP, usuario, acción y metadatos técnicos.
+            </p>
+        </div>
+        <div class="flex items-center gap-3">
+            <span class="badge bg-emerald-500/10 text-emerald-600 text-xs font-bold py-2 px-4 rounded-xl border border-emerald-500/20">
+                <i class="fa-solid fa-shield-halved mr-1.5"></i> Monitoreo Activo en Tiempo Real
+            </span>
+        </div>
+    </div>
+
+    <!-- Tabla DataTables de Auditoría -->
+    <div class="p-6 rounded-2xl bg-card border border-card shadow-sm transition-all duration-300">
+        <table id="tabla-auditoria" class="table table-hover align-middle w-full" style="min-width: 850px !important;">
+                <thead>
+                    <tr class="border-b border-card">
+                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Fecha y Hora</th>
+                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Usuario Ejecutor</th>
+                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Acción Registrada</th>
+                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Módulo</th>
+                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Dirección IP</th>
+                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Descripción</th>
+                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3 text-end">Metadatos</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in logs %}
+                    <tr class="border-b border-card hover:bg-slate-500/5 transition-colors">
+                        <td class="py-3 text-xs font-bold text-title-custom whitespace-nowrap">
+                            <i class="fa-regular fa-clock text-primary mr-1"></i> {{ log.fecha_registro|date:"Y-m-d H:i:s" }}
+                        </td>
+                        <td class="py-3">
+                            <span class="text-xs font-extrabold text-title-custom block">
+                                {{ log.usuario.email|default:"Sistema / Anónimo" }}
+                            </span>
+                            {% if log.usuario %}
+                                <span class="text-[10px] text-muted-custom font-semibold">{{ log.usuario.get_role_display }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="py-3">
+                            {% if log.accion == 'CREACION' or log.accion == 'ACTIVACION' %}
+                                <span class="badge bg-emerald-500/10 text-emerald-600 text-[10px] font-black py-1 px-2.5 rounded-full border border-emerald-500/20 uppercase">
+                                    {{ log.get_accion_display }}
+                                </span>
+                            {% elif log.accion == 'MODIFICACION' %}
+                                <span class="badge bg-amber-500/10 text-amber-600 text-[10px] font-black py-1 px-2.5 rounded-full border border-amber-500/20 uppercase">
+                                    {{ log.get_accion_display }}
+                                </span>
+                            {% elif log.accion == 'DESACTIVACION' or log.accion == 'ELIMINACION' or log.accion == 'INTENTO_FALLIDO' %}
+                                <span class="badge bg-rose-500/10 text-rose-600 text-[10px] font-black py-1 px-2.5 rounded-full border border-rose-500/20 uppercase">
+                                    {{ log.get_accion_display }}
+                                </span>
+                            {% else %}
+                                <span class="badge bg-sky-500/10 text-sky-600 text-[10px] font-black py-1 px-2.5 rounded-full border border-sky-500/20 uppercase">
+                                    {{ log.get_accion_display }}
+                                </span>
+                            {% endif %}
+                        </td>
+                        <td class="py-3 text-xs font-bold text-subtitle-custom">
+                            {{ log.modulo }}
+                        </td>
+                        <td class="py-3 text-xs font-mono font-semibold text-muted-custom">
+                            {{ log.ip_address|default:"127.0.0.1" }}
+                        </td>
+                        <td class="py-3 text-xs font-medium text-title-custom whitespace-normal min-w-[220px] align-middle">
+                            {{ log.descripcion }}
+                        </td>
+                        <td class="py-3 px-4 text-end whitespace-nowrap">
+                            <button type="button" 
+                                    onclick="verMetadatosJSON({{ log.id }})" 
+                                    class="btn-action-icon btn-action-icon-indigo ml-auto" 
+                                    title="Ver Huella Digital y Metadatos JSON">
+                                <i class="fa-solid fa-code"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Visor de JSON de Huella Digital -->
+<div class="modal fade" id="modalMetadatosJSON" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content bg-card border border-card rounded-2xl shadow-2xl overflow-hidden">
+            <div class="modal-header border-b border-card px-6 py-4 flex items-center justify-between">
+                <h5 class="modal-title text-sm font-black text-title-custom uppercase tracking-wider flex items-center gap-2 m-0">
+                    <i class="fa-solid fa-code text-primary"></i> Huella Digital & Metadatos del Evento
+                </h5>
+                <button type="button" class="btn-close text-slate-400 hover:text-slate-600 border-0 bg-transparent text-lg focus:outline-none" data-bs-dismiss="modal" aria-label="Close">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="modal-body p-6 space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs font-medium bg-slate-500/10 p-4 rounded-xl border border-card">
+                    <div>
+                        <span class="font-bold text-muted-custom uppercase text-[10px] block">Evento ID:</span>
+                        <span id="json-log-id" class="font-mono font-black text-primary text-sm">#</span>
+                    </div>
+                    <div>
+                        <span class="font-bold text-muted-custom uppercase text-[10px] block">Fecha y Hora:</span>
+                        <span id="json-log-fecha" class="font-bold text-title-custom dark:text-slate-100"></span>
+                    </div>
+                    <div>
+                        <span class="font-bold text-muted-custom uppercase text-[10px] block">Usuario Ejecutor:</span>
+                        <span id="json-log-usuario" class="font-extrabold text-title-custom dark:text-slate-100"></span>
+                    </div>
+                    <div>
+                        <span class="font-bold text-muted-custom uppercase text-[10px] block">Dirección IP:</span>
+                        <span id="json-log-ip" class="font-mono font-bold text-title-custom dark:text-slate-100"></span>
+                    </div>
+                </div>
+                <div>
+                    <label class="text-xs font-black uppercase tracking-wider text-title-custom block mb-2">Metadatos Estructurados (JSON Pretty Print):</label>
+                    <pre id="json-viewer" class="p-4 rounded-xl bg-slate-950 text-emerald-400 text-xs font-mono overflow-x-auto max-h-80 border border-slate-800 shadow-inner leading-relaxed"></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'vendor/datatables/jquery.dataTables.min.js' %}"></script>
+<script src="{% static 'vendor/datatables/dataTables.buttons.min.js' %}"></script>
+<script src="{% static 'vendor/datatables/buttons.html5.min.js' %}"></script>
+<script src="{% static 'vendor/datatables/buttons.print.min.js' %}"></script>
+<script src="{% static 'vendor/datatables/dataTables.responsive.min.js' %}"></script>
+<script src="{% static 'vendor/datatables/jszip.min.js' %}"></script>
+<script src="{% static 'js/datatables-config.js' %}?v=5.0.0"></script>
+<script>
+    $(document).ready(function() {
+        $('#tabla-auditoria').DataTable({
+            order: [[0, 'desc']]
+        });
+    });
+
+    function verMetadatosJSON(logId) {
+        fetch(`/auditoria/log/${logId}/json/`)
+            .then(res => res.json())
+            .then(data => {
+                document.getElementById('json-log-id').innerText = '#' + data.id;
+                document.getElementById('json-log-fecha').innerText = data.fecha_registro;
+                document.getElementById('json-log-usuario').innerText = data.usuario;
+                document.getElementById('json-log-ip').innerText = data.ip_address;
+                document.getElementById('json-viewer').innerText = JSON.stringify(data.metadatos, null, 4);
+
+                const modal = new bootstrap.Modal(document.getElementById('modalMetadatosJSON'));
+                modal.show();
+            })
+            .catch(err => console.error(err));
+    }
+</script>
+{% endblock %}

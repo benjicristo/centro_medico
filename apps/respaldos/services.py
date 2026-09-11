@@ -1,0 +1,187 @@
+import os
+import json
+from django.core import serializers
+from django.core.files.base import ContentFile
+from django.core.serializers.json import DjangoJSONEncoder
+from django.db import transaction
+from django.utils import timezone
+from .models import RegistroBackup
+from apps.auditoria.services import registrar_log_auditoria
+from apps.usuarios.models import CustomUser, Persona, ContactoEmergencia
+from apps.clinica.models import CentroMedico, Consultorio
+from apps.auditoria.models import LogAuditoria
+
+def obtener_queryset_por_alcance(alcance):
+    """
+    Filtra y recopila los objetos de la base de datos respetando la jerarquía de dependencias (Padre -> Hijo).
+
+    Garantiza que las entidades padre (Centros Médicos, Usuarios) se serialicen antes que
+    las entidades dependientes o fijas (Personas, Consultorios, Logs de Auditoría).
+
+    Parámetros:
+        alcance (str): Ámbito de exportación ('FULL', 'USUARIOS', 'CLINICA', 'AUDITORIA').
+
+    Retorna:
+        list: Lista de diccionarios serializados listos para su exportación a JSON.
+    """
+    modelos = []
+    if alcance == 'USUARIOS':
+        modelos.extend(serializers.serialize('python', CustomUser.objects.all()))
+        modelos.extend(serializers.serialize('python', Persona.objects.all()))
+    elif alcance == 'CLINICA':
+        modelos.extend(serializers.serialize('python', CentroMedico.objects.all()))
+        modelos.extend(serializers.serialize('python', Consultorio.objects.all()))
+    elif alcance == 'AUDITORIA':
+        modelos.extend(serializers.serialize('python', LogAuditoria.objects.all()))
+    else:  # FULL (Sistema Completo)
+        # 1. Modelos Principales (Sin dependencias externas)
+        modelos.extend(serializers.serialize('python', CentroMedico.objects.all()))
+        modelos.extend(serializers.serialize('python', CustomUser.objects.all()))
+        # 2. Modelos Dependientes (Con llaves foráneas a CentroMedico o CustomUser)
+        modelos.extend(serializers.serialize('python', Consultorio.objects.all()))
+        modelos.extend(serializers.serialize('python', Persona.objects.all()))
+        modelos.extend(serializers.serialize('python', LogAuditoria.objects.all()))
+    return modelos
+
+
+def generar_backup(alcance='FULL', formato='JSON_PRETTY', user=None, request=None):
+    """
+    Genera una copia de seguridad física en formato JSON indentado (.json) y registra el evento en auditoría.
+
+    Flujo de ejecución:
+    1. Obtiene los registros serializados llamando a `obtener_queryset_por_alcance(alcance)`.
+    2. Construye un nombre único de archivo basado en timestamp UTC (`backup_<alcance>_YYYYMMDD_HHMMSS.json`).
+    3. Convierte el payload a JSON UTF-8 con formato legible de sangría (indentation=4).
+    4. Crea y almacena la instancia de `RegistroBackup` en la base de datos con su archivo adjunto.
+    5. Registra la acción en la bitácora de auditoría (`BACKUP_EXPORT`).
+
+    Parámetros:
+        alcance (str, opcional): Ámbito del respaldo ('FULL', 'USUARIOS', 'CLINICA', 'AUDITORIA'). Por defecto 'FULL'.
+        formato (str, opcional): Formato de salida. Por defecto 'JSON_PRETTY'.
+        user (CustomUser, opcional): Usuario que solicitó el respaldo.
+        request (HttpRequest, opcional): Petición HTTP para obtener metadatos de IP/User-Agent.
+
+    Retorna:
+        RegistroBackup: Objeto de respaldo guardado exitosamente.
+    """
+    datos = obtener_queryset_por_alcance(alcance)
+    timestamp_str = timezone.now().strftime('%Y%m%d_%H%M%S')
+    
+    filename = f"backup_{alcance.lower()}_{timestamp_str}.json"
+    contenido_str = json.dumps(datos, cls=DjangoJSONEncoder, indent=4, ensure_ascii=False)
+    contenido_bytes = contenido_str.encode('utf-8')
+    tamano = len(contenido_bytes)
+
+    # Guardar en almacenamiento de Django
+    file_content = ContentFile(contenido_bytes, name=filename)
+
+    registro = RegistroBackup.objects.create(
+        usuario=user,
+        nombre_archivo=filename,
+        formato='JSON_PRETTY',
+        alcance=alcance,
+        tamano_bytes=tamano,
+        archivo=file_content
+    )
+
+    # Registrar evento en auditoría
+    registrar_log_auditoria(
+        request=request,
+        accion=LogAuditoria.Acciones.BACKUP_EXPORT,
+        modulo='Respaldos y Restauración',
+        descripcion=f"Generación de copia de seguridad '{filename}' ({registro.get_tamano_formateado()})",
+        metadatos={'filename': filename, 'alcance': alcance, 'registros_respaldados': len(datos)},
+        user=user
+    )
+
+    return registro
+
+
+def restaurar_backup(archivo, request=None, user=None):
+    """
+    Ejecuta una restauración de estado limpio (Disaster Recovery) desde un archivo de respaldo .json.
+
+    Garantía de integridad referencial y atomicidad:
+    1. Lee y descompone el JSON importado en objetos Django deserializados.
+    2. Utiliza `DELETE_PRIORITY` (Hijo -> Padre) para purgar en orden inverso las tablas involucradas,
+       previniendo violaciones de IntegrityError por Foreign Keys.
+    3. Ordena la reinserción de los nuevos registros usando `MODEL_PRIORITY` (Padre -> Hijo).
+    4. Envuelve toda la operación dentro de `transaction.atomic()`: si ocurre cualquier falla o excepción,
+       se realiza un rollback completo manteniendo intacta la base de datos.
+    5. Asienta la acción en la bitácora de auditoría (`BACKUP_IMPORT`).
+
+    Parámetros:
+        archivo (File): Archivo JSON subido por el usuario.
+        request (HttpRequest, opcional): Petición HTTP que originó la restauración.
+        user (CustomUser, opcional): Administrador que autorizó la operación.
+
+    Retorna:
+        int: Número total de registros restaurados exitosamente en la base de datos.
+    """
+    nombre = getattr(archivo, 'name', 'backup.json')
+    contenido = archivo.read().decode('utf-8')
+    items = json.loads(contenido)
+
+    # Deserializar objetos Django omitiendo campos inexistentes por compatibilidad
+    json_reconstruido = json.dumps(items, cls=DjangoJSONEncoder)
+    objetos_deserializados = list(serializers.deserialize('json', json_reconstruido, ignorenonexistent=True))
+
+    # Prioridad de inserción (Padre -> Hijo) para evitar Foreign Key Violations
+    MODEL_PRIORITY = {
+        'clinica.centromedico': 1,
+        'usuarios.customuser': 2,
+        'clinica.consultorio': 3,
+        'usuarios.persona': 4,
+        'usuarios.contactoemergencia': 5,
+        'auditoria.logauditoria': 6,
+    }
+
+    # Prioridad de eliminación (Hijo -> Padre) para limpiar antes de restaurar
+    DELETE_PRIORITY = {
+        'auditoria.logauditoria': 1,
+        'usuarios.contactoemergencia': 2,
+        'usuarios.persona': 3,
+        'clinica.consultorio': 4,
+        'usuarios.customuser': 5,
+        'clinica.centromedico': 6,
+    }
+
+    def get_priority(deserialized_obj):
+        label = deserialized_obj.object._meta.label_lower
+        return MODEL_PRIORITY.get(label, 50)
+
+    # Ordenar los objetos jerárquicamente antes de guardar en la BD
+    objetos_ordenados = sorted(objetos_deserializados, key=get_priority)
+    total_objetos = len(objetos_ordenados)
+
+    # Identificar clases de modelos presentes en el respaldo para limpiarlas primero
+    modelos_presentes = set(item.object.__class__ for item in objetos_ordenados)
+
+    def get_delete_priority(model_cls):
+        label = model_cls._meta.label_lower
+        return DELETE_PRIORITY.get(label, 1)
+
+    modelos_a_limpiar = sorted(list(modelos_presentes), key=get_delete_priority)
+
+    # Transacción atómica: si algo falla, revierte todos los cambios y protege el sistema
+    with transaction.atomic():
+        # 1. Limpieza de estado previo para restaurar el estado exacto del respaldo (Disaster Recovery)
+        for model_cls in modelos_a_limpiar:
+            model_cls.objects.all().delete()
+
+        # 2. Inserción de los registros del respaldo en orden jerárquico
+        for deserialized_object in objetos_ordenados:
+            deserialized_object.save()
+
+    # Registrar evento en auditoría
+    registrar_log_auditoria(
+        request=request,
+        accion=LogAuditoria.Acciones.BACKUP_IMPORT,
+        modulo='Respaldos y Restauración',
+        descripcion=f"Restauración de estado limpio completada ({total_objetos} registros restaurados desde '{nombre}')",
+        metadatos={'filename': nombre, 'total_objetos': total_objetos},
+        user=user
+    )
+
+    return total_objetos
+

@@ -11,9 +11,15 @@
     </div>
 
     <!-- Right Section: Actions & Profile -->
-    <div class="flex items-center gap-4">
+    <div class="flex items-center gap-3">
+        <!-- PWA Install App Button (Estilo Teams / WhatsApp) -->
+        <button id="pwa-install-btn" type="button" class="hidden btn btn-sm bg-teal-600 hover:bg-teal-700 text-white rounded-xl px-3 py-1.5 text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-xs transition-all duration-300 hover:scale-105 border-0" title="Instalar Aplicación en este dispositivo">
+            <i class="fa-solid fa-mobile-screen-button text-sm animate-pulse"></i>
+            <span class="hidden md:inline">Instalar App</span>
+        </button>
+
         <!-- Theme Panel Trigger (Control Sidebar) -->
-        <button id="control-sidebar-trigger" class="p-2 rounded-lg text-slate-500 hover:text-primary hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus:outline-none" title="Personalización">
+        <button id="control-sidebar-trigger" class="p-2 rounded-lg text-slate-500 hover:text-primary hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus:outline-none" title="Personalización del Sistema">
             <i class="fa-solid fa-palette text-lg"></i>
         </button>
 

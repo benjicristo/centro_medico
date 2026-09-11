@@ -1,25 +1,334 @@
 {% extends 'base.html' %}
+{% load static %}
 
-{% block title %}Roles y Permisos - Centro Médico{% endblock %}
-{% block breadcrumb %}Usuarios / Roles y Permisos{% endblock %}
+{% block title %}Roles y Permisos de Usuarios - Centro Médico{% endblock %}
+{% block breadcrumb %}Usuarios / Roles y Permisos del Sistema{% endblock %}
+
+{% block extra_css %}
+<!-- DataTables CSS CDN -->
+<link rel="stylesheet" href="{% static 'vendor/datatables/jquery.dataTables.min.css' %}">
+<link rel="stylesheet" href="{% static 'vendor/datatables/buttons.dataTables.min.css' %}">
+<link rel="stylesheet" href="{% static 'vendor/datatables/responsive.dataTables.min.css' %}">
+<link rel="stylesheet" href="{% static 'css/libs/datatables.css' %}?v=1.0.9">
+{% endblock %}
 
 {% block content %}
 <div class="space-y-6">
-    <!-- Header info -->
+    <!-- Header de la Sección -->
     <div class="p-6 rounded-2xl bg-card border border-card shadow-sm flex flex-col md:flex-row items-center justify-between gap-6 transition-all duration-300">
         <div class="space-y-1">
-            <h2 class="text-xl font-black text-title-custom m-0">Roles y Permisos de Usuarios</h2>
+            <h2 class="text-xl font-black text-title-custom m-0 flex items-center gap-2">
+                <i class="fa-solid fa-user-shield text-primary"></i> Roles y Permisos de Usuarios
+            </h2>
             <p class="text-xs text-muted-custom font-medium m-0">
-                Configure los perfiles de seguridad para Administradores, Médicos, Recepcionistas y Pacientes.
+                Administración centralizada de seguridad: asignación de roles, activación/pausa de cuentas y control de accesos.
             </p>
+        </div>
+        <a href="{% url 'gestion_usuarios' %}" class="btn btn-outline-secondary px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-2">
+            <i class="fa-solid fa-users"></i> Gestión de Cuentas
+        </a>
+    </div>
+
+    <!-- DataTable M3 Estándar con Skeleton Loader -->
+    <div class="p-6 rounded-2xl bg-card border border-card shadow-sm space-y-4">
+        
+        <!-- Pestañas de Filtro Rápido por Sede Asignada -->
+        <div class="flex flex-wrap items-center gap-2 border-b border-card pb-4">
+            <a href="?sede=activa" class="px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center gap-2 border {% if filtro_actual == 'activa' %}bg-primary text-white border-primary shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-slate-200 dark:border-slate-800 hover:bg-primary/10 hover:text-primary{% endif %}">
+                <i class="fa-solid fa-hospital text-xs"></i>
+                <span>Sede Activa: {{ clinica_actual.nombre|default:"Sede Actual" }}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if filtro_actual == 'activa' %}bg-white/20 text-white{% else %}bg-primary/10 text-primary{% endif %}">{{ total_activa }}</span>
+            </a>
+
+            <a href="?sede=sin_asignar" class="px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center gap-2 border {% if filtro_actual == 'sin_asignar' %}bg-amber-500 text-white border-amber-500 shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-slate-200 dark:border-slate-800 hover:bg-amber-500/10 hover:text-amber-600{% endif %}">
+                <i class="fa-solid fa-triangle-exclamation text-xs"></i>
+                <span>Sin Asignar a Sede</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if filtro_actual == 'sin_asignar' %}bg-white/20 text-white{% else %}bg-amber-500/10 text-amber-600{% endif %}">{{ total_sin_asignar }}</span>
+            </a>
+
+            <a href="?sede=todas" class="px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center gap-2 border {% if filtro_actual == 'todas' %}bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900 border-slate-800 dark:border-slate-200 shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-slate-200 dark:border-slate-800 hover:bg-slate-500/10{% endif %}">
+                <i class="fa-solid fa-globe text-xs"></i>
+                <span>Todas las Sedes</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if filtro_actual == 'todas' %}bg-white/20 text-white dark:text-slate-900{% else %}bg-slate-500/20 text-title-custom{% endif %}">{{ total_todas }}</span>
+            </a>
+        </div>
+
+        <table id="tabla-roles" class="table table-hover align-middle w-full min-w-[900px]">
+                <thead>
+                    <tr class="border-b border-card">
+                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 whitespace-nowrap text-start">Personal / Usuario</th>
+                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 whitespace-nowrap text-start">Rol Asignado</th>
+                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 whitespace-nowrap text-start">Establecimiento</th>
+                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 whitespace-nowrap text-start">Estado</th>
+                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 text-end whitespace-nowrap">Acciones de Seguridad</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in usuarios %}
+                    <tr class="border-b border-card hover:bg-slate-500/5 transition-colors {% if not u.is_active %}opacity-70 bg-slate-500/5{% endif %}">
+                        <!-- 1. Usuario / Nombre (Nombre + Email Apilados) -->
+                        <td class="py-3 px-4 whitespace-nowrap">
+                            <div class="flex items-center gap-3.5">
+                                {% if u.persona and u.persona.foto_perfil %}
+                                    <img src="{{ u.persona.foto_perfil.url }}" alt="Foto" class="w-10 h-10 rounded-full object-cover border-2 border-primary/20 shadow-xs flex-shrink-0">
+                                {% else %}
+                                    <div class="w-10 h-10 rounded-full bg-primary-rgba text-primary flex items-center justify-center font-black text-xs border border-primary/10 flex-shrink-0">
+                                        {% if u.persona %}{{ u.persona.nombres|slice:":1"|upper }}{% else %}{{ u.email|slice:":1"|upper }}{% endif %}
+                                    </div>
+                                {% endif %}
+                                <div class="flex flex-col text-start">
+                                    <span class="text-xs font-extrabold text-title-custom leading-snug">
+                                        {% if u.persona %}{{ u.persona.get_nombre_completo }}{% else %}{{ u.email }}{% endif %}
+                                    </span>
+                                    <span class="text-[11px] font-medium text-subtitle-custom flex items-center gap-1 mt-0.5">
+                                        <i class="fa-regular fa-envelope text-[10px] text-primary/70"></i> {{ u.email }}
+                                    </span>
+                                </div>
+                            </div>
+                        </td>
+
+                        <!-- 2. Rol Asignado -->
+                        <td class="py-3 px-4 whitespace-nowrap">
+                            <span class="badge bg-primary-rgba text-primary text-[10px] font-black py-1.5 px-3 rounded-full border border-primary/10 uppercase whitespace-nowrap">
+                                {{ u.get_role_display }}
+                            </span>
+                        </td>
+
+                        <!-- 3. Establecimiento Asignado -->
+                        <td class="py-3 px-4 whitespace-nowrap">
+                            {% if u.persona and u.persona.centro_medico %}
+                                <span class="text-xs font-bold text-title-custom flex items-center gap-1 whitespace-nowrap">
+                                    <i class="fa-solid fa-building text-primary text-[10px]"></i> {{ u.persona.centro_medico.nombre }}
+                                </span>
+                            {% else %}
+                                <span class="text-xs font-semibold text-muted-custom block whitespace-nowrap">Sin Sede Fija</span>
+                            {% endif %}
+                        </td>
+
+                        <!-- 4. Estado de la Cuenta -->
+                        <td class="py-3 px-4 whitespace-nowrap">
+                            {% if u.is_active %}
+                                <span class="badge bg-emerald-500/10 text-emerald-600 text-[10px] font-black py-1.5 px-3 rounded-full border border-emerald-500/20 uppercase whitespace-nowrap">
+                                    <i class="fa-solid fa-circle-check mr-1"></i> Activa
+                                </span>
+                            {% else %}
+                                <span class="badge bg-rose-500/10 text-rose-600 text-[10px] font-black py-1.5 px-3 rounded-full border border-rose-500/20 uppercase whitespace-nowrap">
+                                    <i class="fa-solid fa-circle-xmark mr-1"></i> Pausada
+                                </span>
+                            {% endif %}
+                        </td>
+
+                        <!-- 5. Acciones de Seguridad -->
+                        <td class="py-3 px-4 text-end whitespace-nowrap">
+                            <div class="flex items-center justify-end gap-1.5">
+                                {% if u.persona %}
+                                <a href="{% url 'detalle_usuario' u.persona.id %}" 
+                                   class="btn-action-icon btn-action-icon-info" 
+                                   title="Ver Ficha Informativa">
+                                    <i class="fa-solid fa-eye"></i>
+                                </a>
+                                {% endif %}
+
+                                <!-- Cambiar Rol / Sede -->
+                                <button type="button" 
+                                        onclick="openModalCambiarRol({{ u.id }}, '{{ u.email }}', '{{ u.role }}', '{% if u.persona and u.persona.centro_medico %}{{ u.persona.centro_medico.id }}{% endif %}')" 
+                                        class="btn-action-icon btn-action-icon-teal" 
+                                        title="Cambiar Rol y Sede">
+                                    <i class="fa-solid fa-user-gear"></i>
+                                </button>
+
+                                <!-- Activar / Pausar -->
+                                <form action="{% url 'toggle_usuario_activo' u.id %}" method="POST" class="inline">
+                                    {% csrf_token %}
+                                    {% if u.is_active %}
+                                        <button type="submit" 
+                                                class="btn-action-icon btn-action-icon-warning" 
+                                                title="Pausar Cuenta">
+                                            <i class="fa-solid fa-power-off"></i>
+                                        </button>
+                                    {% else %}
+                                        <button type="submit" 
+                                                class="btn-action-icon btn-action-icon-success" 
+                                                title="Activar Cuenta">
+                                            <i class="fa-solid fa-circle-play"></i>
+                                        </button>
+                                    {% endif %}
+                                </form>
+
+                                <!-- Restablecer Password -->
+                                <button type="button" 
+                                        onclick="openModalResetPass({{ u.id }}, '{{ u.email }}')" 
+                                        class="btn-action-icon btn-action-icon-indigo" 
+                                        title="Restablecer Contraseña">
+                                    <i class="fa-solid fa-key"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
         </div>
     </div>
 
-    <!-- Info Card -->
-    <div class="p-6 rounded-2xl bg-card border border-card shadow-sm transition-all duration-300">
-        <p class="text-sm text-subtitle-custom">
-            Sección en desarrollo. Próximamente se integrará la matriz de permisos de Django.
-        </p>
+    <!-- Matriz Informativa de Privilegios por Rol -->
+    <div class="p-6 rounded-2xl bg-card border border-card shadow-sm space-y-4">
+        <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0 flex items-center gap-2">
+            <i class="fa-solid fa-list-check text-primary"></i> Matriz Institucional de Privilegios por Rol
+        </h3>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <!-- Admin Card -->
+            <div class="p-4 rounded-xl bg-purple-500/5 border border-purple-500/20 space-y-2">
+                <h4 class="text-xs font-black text-purple-600 dark:text-purple-400 uppercase tracking-wide m-0 flex items-center gap-2">
+                    <i class="fa-solid fa-user-gear"></i> Administrador
+                </h4>
+                <p class="text-xs text-muted-custom font-medium m-0 leading-relaxed">
+                    Control total del sistema: gestión de sedes, personal, matriz de roles, auditoría de huella digital y copias de respaldo JSON/JSONL.
+                </p>
+            </div>
+
+            <!-- Medico Card -->
+            <div class="p-4 rounded-xl bg-primary-rgba border border-primary/20 space-y-2">
+                <h4 class="text-xs font-black text-primary uppercase tracking-wide m-0 flex items-center gap-2">
+                    <i class="fa-solid fa-user-doctor"></i> Médico Especialista
+                </h4>
+                <p class="text-xs text-muted-custom font-medium m-0 leading-relaxed">
+                    Gestión de agenda médica, emisión de recetas, firma de historias clínicas y registro de evolución de pacientes.
+                </p>
+            </div>
+
+            <!-- Recepcion Card -->
+            <div class="p-4 rounded-xl bg-blue-500/5 border border-blue-500/20 space-y-2">
+                <h4 class="text-xs font-black text-blue-600 dark:text-blue-400 uppercase tracking-wide m-0 flex items-center gap-2">
+                    <i class="fa-solid fa-clipboard-user"></i> Recepcionista
+                </h4>
+                <p class="text-xs text-muted-custom font-medium m-0 leading-relaxed">
+                    Registro inicial de pacientes, agendamiento de citas médicas, cobranza básica y flujo de atención en salas de espera.
+                </p>
+            </div>
+        </div>
     </div>
 </div>
+
+<!-- ==================== MODAL 1: CAMBIAR ROL DE USUARIO ==================== -->
+<div class="modal fade" id="modalCambiarRol" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered max-w-md">
+        <div class="modal-content rounded-2xl bg-card border border-card shadow-2xl overflow-hidden">
+            <div class="p-5 border-b border-card flex items-center justify-between">
+                <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0 flex items-center gap-2">
+                    <i class="fa-solid fa-user-gear text-primary"></i> Cambiar Rol de Usuario
+                </h3>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="form-cambiar-rol" method="POST" action="" class="p-5 space-y-4">
+                {% csrf_token %}
+                <p class="text-xs text-muted-custom font-medium m-0">
+                    Cambiando el rol de la cuenta: <strong id="modal-email-display" class="text-title-custom"></strong>
+                </p>
+
+                <div class="space-y-1">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom">Seleccionar Nuevo Rol *</label>
+                    <select name="role" id="modal-select-role" class="form-select m3-input w-full" required>
+                        {% for code, label in roles_choices %}
+                            <option value="{{ code }}">{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="space-y-1">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom">Establecimiento / Sede Asignada</label>
+                    <select name="centro_medico" id="modal-select-sede" class="form-select m3-input w-full">
+                        <option value="">-- Sin Sede Fija / Acceso Global --</option>
+                        {% for s in sedes %}
+                            <option value="{{ s.id }}">{{ s.nombre }} {% if s.es_principal %}(Sede Principal){% endif %}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="pt-3 border-t border-card flex items-center justify-end gap-2">
+                    <button type="button" class="btn btn-outline-secondary px-4 py-2 rounded-xl text-xs font-bold" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary px-5 py-2 rounded-xl text-xs font-black uppercase shadow-md">
+                        <i class="fa-solid fa-floppy-disk mr-1"></i> Guardar Rol
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== MODAL 2: RESTABLECER CONTRASEÑA ==================== -->
+<div class="modal fade" id="modalResetPass" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered max-w-md">
+        <div class="modal-content rounded-2xl bg-card border border-card shadow-2xl overflow-hidden">
+            <div class="p-5 border-b border-card flex items-center justify-between">
+                <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0 flex items-center gap-2">
+                    <i class="fa-solid fa-key text-amber-500"></i> Restablecer Contraseña
+                </h3>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="form-reset-pass" method="POST" action="" class="p-5 space-y-4">
+                {% csrf_token %}
+                <p class="text-xs text-muted-custom font-medium m-0">
+                    Restableciendo contraseña para: <strong id="modal-reset-email" class="text-title-custom"></strong>
+                </p>
+
+                <div class="space-y-1">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom">Nueva Contraseña (Mínimo 6 caracteres) *</label>
+                    <input type="password" name="new_password" class="form-control m3-input w-full" placeholder="••••••••" required minlength="6">
+                </div>
+
+                <div class="pt-3 border-t border-card flex items-center justify-end gap-2">
+                    <button type="button" class="btn btn-outline-secondary px-4 py-2 rounded-xl text-xs font-bold" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-warning px-5 py-2 rounded-xl text-xs font-black uppercase text-white shadow-md">
+                        <i class="fa-solid fa-shield-halved mr-1"></i> Actualizar Password
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- DataTables JS CDN -->
+<script src="{% static 'vendor/datatables/jquery.dataTables.min.js' %}"></script>
+<script src="{% static 'vendor/datatables/dataTables.buttons.min.js' %}"></script>
+<script src="{% static 'vendor/datatables/jszip.min.js' %}"></script>
+<script src="{% static 'vendor/datatables/buttons.html5.min.js' %}"></script>
+<script src="{% static 'vendor/datatables/buttons.print.min.js' %}"></script>
+<script src="{% static 'vendor/datatables/dataTables.responsive.min.js' %}"></script>
+<script src="{% static 'js/datatables-config.js' %}?v=5.0.0"></script>
+
+<script>
+    $(document).ready(function() {
+        $('#tabla-roles').DataTable({
+            pageLength: 5,
+            order: [[0, 'asc']],
+            columnDefs: [
+                { orderable: false, targets: 4 }
+            ]
+        });
+    });
+
+    function openModalCambiarRol(userId, email, currentRole, currentSedeId) {
+        document.getElementById('modal-email-display').innerText = email;
+        document.getElementById('modal-select-role').value = currentRole;
+        document.getElementById('modal-select-sede').value = currentSedeId || '';
+        document.getElementById('form-cambiar-rol').action = `/usuarios/cambiar-rol/${userId}/`;
+        
+        const modalEl = document.getElementById('modalCambiarRol');
+        const modal = new bootstrap.Modal(modalEl);
+        modal.show();
+    }
+
+    function openModalResetPass(userId, email) {
+        document.getElementById('modal-reset-email').innerText = email;
+        document.getElementById('form-reset-pass').action = `/usuarios/reset-password/${userId}/`;
+        
+        const modalEl = document.getElementById('modalResetPass');
+        const modal = new bootstrap.Modal(modalEl);
+        modal.show();
+    }
+</script>
 {% endblock %}

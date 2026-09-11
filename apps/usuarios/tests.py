@@ -1,6 +1,7 @@
 from django.test import TestCase
 from django.db import IntegrityError
 from apps.usuarios.models import CustomUser
+from apps.usuarios.forms import PersonaForm
 
 class CustomUserModelTest(TestCase):
     def test_create_user_with_email(self):
@@ -26,17 +27,7 @@ class CustomUserModelTest(TestCase):
         with self.assertRaises(ValueError):
             CustomUser.objects.create_user(email='', password='password123')
 
-    def test_patient_provisional_email_with_ci(self):
-        # Si un paciente no tiene correo pero tiene CI, se genera paciente_{ci}@centroescobar.com
-        patient = CustomUser.objects.create(
-            role=CustomUser.Roles.PACIENTE,
-            ci='1234567',
-            phone='77777777'
-        )
-        self.assertEqual(patient.email, 'paciente_1234567@centroescobar.com')
-
-    def test_patient_provisional_email_without_ci(self):
-        # Si un paciente no tiene correo ni CI, se genera con un correlativo aleatorio unico
+    def test_patient_provisional_email_generation(self):
         patient = CustomUser.objects.create(
             role=CustomUser.Roles.PACIENTE,
             phone='66666666'
@@ -46,19 +37,16 @@ class CustomUserModelTest(TestCase):
         self.assertTrue(len(patient.email) > len('paciente_@centroescobar.com'))
 
     def test_non_patient_without_email_raises_integrity_error(self):
-        # Para roles que no sean PACIENTE, no tener correo debe dar un error de integridad
-        # por intentar guardar dos registros vacios (o un string vacio violando la restriccion unique).
-        # Primero creamos un medico sin email (guarda string vacio '')
         CustomUser.objects.create(
             role=CustomUser.Roles.MEDICO,
-            ci='9999998'
+            phone='70000001'
         )
-        # El segundo medico sin email fallara debido al constraint unique
         with self.assertRaises(IntegrityError):
             CustomUser.objects.create(
                 role=CustomUser.Roles.MEDICO,
-                ci='9999999'
+                phone='70000002'
             )
+
 
 class CustomUserViewsTest(TestCase):
     def setUp(self):
@@ -71,7 +59,7 @@ class CustomUserViewsTest(TestCase):
     def test_home_page_status(self):
         response = self.client.get('/')
         self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, 'index.html')
+        self.assertTemplateUsed(response, 'web/index.html')
 
     def test_login_page_status(self):
         response = self.client.get('/usuarios/login/')
@@ -110,7 +98,6 @@ class CustomUserViewsTest(TestCase):
         response = self.client.get('/usuarios/logout/')
         self.assertRedirects(response, '/usuarios/login/')
 
-from apps.usuarios.forms import PersonaForm
 
 class PersonaFormTest(TestCase):
     def test_form_validation_success(self):
@@ -118,7 +105,10 @@ class PersonaFormTest(TestCase):
             'nombres': 'María del Carmen',
             'apellido_paterno': 'Pérez',
             'apellido_materno': 'Gómez',
-            'ci': '9876543-1A',
+            'tipo_documento': 'CI',
+            'numero_documento': '9876543',
+            'expedido_pais': 'LP',
+            'complemento_doc': '1A',
             'fecha_nacimiento': '1990-05-15',
             'genero': 'F'
         }
@@ -130,7 +120,8 @@ class PersonaFormTest(TestCase):
             'nombres': 'Maria 123',  # Números inválidos
             'apellido_paterno': 'Pérez',
             'apellido_materno': 'Gómez',
-            'ci': '9876543',
+            'tipo_documento': 'CI',
+            'numero_documento': '9876543',
             'fecha_nacimiento': '1990-05-15',
             'genero': 'F'
         }
@@ -144,7 +135,8 @@ class PersonaFormTest(TestCase):
             'nombres': 'Maria',
             'apellido_paterno': 'Pérez@',  # Caracter especial inválido
             'apellido_materno': 'Gómez',
-            'ci': '9876543',
+            'tipo_documento': 'CI',
+            'numero_documento': '9876543',
             'fecha_nacimiento': '1990-05-15',
             'genero': 'F'
         }

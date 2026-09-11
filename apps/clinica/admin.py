@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import CentroMedico, Consultorio
+from .models import CentroMedico, Consultorio, ReportHeaderConfig
 
 @admin.register(CentroMedico)
 class CentroMedicoAdmin(admin.ModelAdmin):
@@ -14,3 +14,8 @@ class ConsultorioAdmin(admin.ModelAdmin):
     list_filter = ('centro_medico', 'tipo', 'activo', 'piso')
     search_fields = ('nombre', 'centro_medico__nombre')
     ordering = ('centro_medico', 'piso', 'nombre')
+
+@admin.register(ReportHeaderConfig)
+class ReportHeaderConfigAdmin(admin.ModelAdmin):
+    list_display = ('titulo', 'subtitulo', 'mostrar_logo', 'mostrar_sede', 'mostrar_fecha')
+

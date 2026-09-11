@@ -21,64 +21,129 @@
                 Lista de todos los usuarios registrados con acceso al sistema médico. Usa los botones superiores para exportar.
             </p>
         </div>
-        <div>
-            <a href="/usuarios/registrar-persona/" class="btn btn-primary px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider shadow-sm flex items-center gap-2">
-                <i class="fa-solid fa-user-plus text-sm"></i> Registrar Persona
+        <div class="flex flex-wrap items-center gap-3">
+            
+            <a href="{% url 'registrar_personal' %}" class="btn btn-primary px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-sm flex items-center gap-2">
+                <i class="fa-solid fa-user-plus text-sm"></i> Registrar Personal de Clínica
             </a>
         </div>
     </div>
 
     <!-- Data Table Card -->
-    <div class="p-6 rounded-2xl bg-card border border-card shadow-sm transition-all duration-300">
-        <div class="table-responsive">
-            <table id="tabla-usuarios" class="table table-hover align-middle w-full">
+    <div class="p-6 rounded-2xl bg-card border border-card shadow-sm transition-all duration-300 space-y-4">
+        
+        <!-- Pestañas de Filtro Rápido por Sede Asignada -->
+        <div class="flex flex-wrap items-center gap-2 border-b border-card pb-4">
+            <a href="?sede=activa" class="px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center gap-2 border {% if filtro_actual == 'activa' %}bg-primary text-white border-primary shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-slate-200 dark:border-slate-800 hover:bg-primary/10 hover:text-primary{% endif %}">
+                <i class="fa-solid fa-hospital text-xs"></i>
+                <span>Sede Activa: {{ clinica_actual.nombre|default:"Sede Actual" }}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if filtro_actual == 'activa' %}bg-white/20 text-white{% else %}bg-primary/10 text-primary{% endif %}">{{ total_activa }}</span>
+            </a>
+
+            <a href="?sede=sin_asignar" class="px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center gap-2 border {% if filtro_actual == 'sin_asignar' %}bg-amber-500 text-white border-amber-500 shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-slate-200 dark:border-slate-800 hover:bg-amber-500/10 hover:text-amber-600{% endif %}">
+                <i class="fa-solid fa-triangle-exclamation text-xs"></i>
+                <span>Sin Asignar a Sede</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if filtro_actual == 'sin_asignar' %}bg-white/20 text-white{% else %}bg-amber-500/10 text-amber-600{% endif %}">{{ total_sin_asignar }}</span>
+            </a>
+
+            <a href="?sede=todas" class="px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center gap-2 border {% if filtro_actual == 'todas' %}bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900 border-slate-800 dark:border-slate-200 shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-slate-200 dark:border-slate-800 hover:bg-slate-500/10{% endif %}">
+                <i class="fa-solid fa-globe text-xs"></i>
+                <span>Todas las Sedes</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if filtro_actual == 'todas' %}bg-white/20 text-white dark:text-slate-900{% else %}bg-slate-500/20 text-title-custom{% endif %}">{{ total_todas }}</span>
+            </a>
+        </div>
+
+            <table id="tabla-usuarios" class="table table-hover align-middle w-full min-w-[900px]">
                 <thead>
                     <tr class="border-b border-card">
-                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Email</th>
-                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Rol</th>
-                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Cédula</th>
-                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Teléfono</th>
-                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Estado</th>
-                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3 text-end">Acciones</th>
+                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 whitespace-nowrap text-start">Personal / Usuario</th>
+                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 whitespace-nowrap text-start">Rol</th>
+                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 whitespace-nowrap text-start">Sede Asignada</th>
+                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 whitespace-nowrap text-start">Documento (CI)</th>
+                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 whitespace-nowrap text-start">Teléfono</th>
+                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 whitespace-nowrap text-start">Estado</th>
+                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 text-end whitespace-nowrap">Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
-                    {% for u in usuarios %}
-                    <tr class="border-b border-card hover:bg-slate-500/5 transition-colors">
-                        <td class="py-3">
-                            <div class="flex items-center gap-3">
-                                <div class="w-9 h-9 rounded-full bg-primary-rgba text-primary flex items-center justify-center font-black text-sm border border-primary/10">
-                                    {{ u.email|slice:":1"|upper }}
+                    {% for p in personas %}
+                    <tr class="border-b border-card hover:bg-slate-500/5 transition-colors {% if not p.user.is_active %}opacity-70 bg-slate-500/5{% endif %}">
+                        <!-- 1. Personal / Usuario (Nombre + Email Apilados) -->
+                        <td class="py-3 px-4 whitespace-nowrap">
+                            <div class="flex items-center gap-3.5">
+                                {% if p.foto_perfil %}
+                                    <img src="{{ p.foto_perfil.url }}" alt="Foto" class="w-10 h-10 rounded-full object-cover border-2 border-primary/20 shadow-xs flex-shrink-0">
+                                {% else %}
+                                    <div class="w-10 h-10 rounded-full bg-primary-rgba text-primary flex items-center justify-center font-black text-xs border border-primary/10 flex-shrink-0">
+                                        {{ p.nombres|slice:":1"|upper }}
+                                    </div>
+                                {% endif %}
+                                <div class="flex flex-col text-start">
+                                    <span class="text-xs font-extrabold text-title-custom leading-snug">{{ p.get_nombre_completo }}</span>
+                                    <span class="text-[11px] font-medium text-subtitle-custom flex items-center gap-1 mt-0.5">
+                                        <i class="fa-regular fa-envelope text-[10px] text-primary/70"></i> {{ p.user.email }}
+                                    </span>
                                 </div>
-                                <span class="text-sm font-semibold text-title-custom">{{ u.email }}</span>
                             </div>
                         </td>
-                        <td class="py-3">
-                            <span class="badge bg-primary-rgba text-primary text-[10px] font-bold py-1.5 px-3 rounded-full border border-primary/5">
-                                {{ u.get_role_display }}
+
+                        <!-- 2. Rol -->
+                        <td class="py-3 px-4 whitespace-nowrap">
+                            <span class="badge bg-primary-rgba text-primary text-[10px] font-black py-1.5 px-3 rounded-full border border-primary/10 uppercase whitespace-nowrap">
+                                {{ p.user.get_role_display }}
                             </span>
                         </td>
-                        <td class="py-3 text-sm font-semibold text-subtitle-custom">
-                            {{ u.ci|default:"-" }}
-                        </td>
-                        <td class="py-3 text-sm font-medium text-muted-custom">
-                            {{ u.phone|default:"-" }}
-                        </td>
-                        <td class="py-3">
-                            {% if u.is_active %}
-                            <span class="badge bg-emerald-500/10 text-emerald-600 text-[10px] font-bold py-1.5 px-3 rounded-full border border-emerald-500/5">
-                                Activo
+
+                        <!-- 3. Sede Asignada -->
+                        <td class="py-3 px-4 whitespace-nowrap">
+                            {% if p.centro_medico %}
+                            <span class="badge bg-teal-500/10 text-teal-600 dark:text-teal-400 text-[10px] font-black py-1.5 px-3 rounded-full border border-teal-500/20 uppercase whitespace-nowrap">
+                                <i class="fa-solid fa-hospital mr-1"></i> {{ p.centro_medico.nombre }}
                             </span>
                             {% else %}
-                            <span class="badge bg-rose-500/10 text-rose-600 text-[10px] font-bold py-1.5 px-3 rounded-full border border-rose-500/5">
-                                Inactivo
+                            <span class="badge bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-black py-1.5 px-3 rounded-full border border-amber-500/20 uppercase whitespace-nowrap">
+                                <i class="fa-solid fa-triangle-exclamation mr-1"></i> Sin Asignar
                             </span>
                             {% endif %}
                         </td>
-                        <td class="py-3 text-end">
-                            <button class="btn btn-sm btn-outline-secondary rounded-lg text-xs font-bold px-3 py-1.5 inline-flex items-center gap-1 border-slate-200 dark:border-slate-700 text-subtitle-custom hover:bg-slate-500/5 transition-colors" title="Editar cuenta">
-                                <i class="fa-solid fa-pen-to-square"></i> Editar
-                            </button>
+
+                        <!-- 4. Documento -->
+                        <td class="py-3 px-4 whitespace-nowrap">
+                            <span class="text-xs font-bold text-title-custom block whitespace-nowrap">{{ p.get_documento_formateado }}</span>
+                        </td>
+
+                        <!-- 5. Teléfono -->
+                        <td class="py-3 px-4 whitespace-nowrap">
+                            <span class="text-xs font-semibold text-subtitle-custom block whitespace-nowrap"><i class="fa-solid fa-phone text-primary text-[10px] mr-1"></i> {{ p.telefono_principal|default:p.user.phone|default:"-" }}</span>
+                        </td>
+
+                        <!-- 6. Estado -->
+                        <td class="py-3 px-4 whitespace-nowrap">
+                            {% if p.user.is_active %}
+                            <span class="badge bg-emerald-500/10 text-emerald-600 text-[10px] font-black py-1.5 px-3 rounded-full border border-emerald-500/20 uppercase whitespace-nowrap">
+                                <i class="fa-solid fa-circle-check mr-1"></i> Activo
+                            </span>
+                            {% else %}
+                            <span class="badge bg-rose-500/10 text-rose-600 text-[10px] font-black py-1.5 px-3 rounded-full border border-rose-500/20 uppercase whitespace-nowrap">
+                                <i class="fa-solid fa-circle-xmark mr-1"></i> Pausado
+                            </span>
+                            {% endif %}
+                        </td>
+
+                        <!-- 7. Acciones -->
+                        <td class="py-3 px-4 text-end whitespace-nowrap">
+                            <div class="flex items-center justify-end gap-1.5">
+                                <a href="{% url 'detalle_usuario' p.id %}" 
+                                   class="btn-action-icon btn-action-icon-info" 
+                                   title="Ver Ficha Informativa Completa">
+                                    <i class="fa-solid fa-eye"></i>
+                                </a>
+                                <a href="{% url 'registrar_personal' %}?edit={{ p.id }}" 
+                                   class="btn-action-icon btn-action-icon-warning" 
+                                   title="Editar Personal">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                </a>
+                            </div>
                         </td>
                     </tr>
                     {% endfor %}
@@ -97,20 +162,17 @@
 <script src="{% static 'vendor/datatables/buttons.print.min.js' %}"></script>
 <script src="{% static 'vendor/datatables/dataTables.responsive.min.js' %}"></script>
 <script src="{% static 'vendor/datatables/jszip.min.js' %}"></script>
-<script src="{% static 'vendor/datatables/pdfmake.min.js' %}"></script>
-<script src="{% static 'vendor/datatables/vfs_fonts.js' %}"></script>
 
 <!-- Configurador Global del Sistema -->
-<script src="{% static 'js/datatables-config.js' %}?v=1.0.7"></script>
+<script src="{% static 'js/datatables-config.js' %}?v=5.0.0"></script>
 
 <script>
     $(document).ready(function() {
-        // Inicializar la tabla aplicando la configuración por defecto
         $('#tabla-usuarios').DataTable({
-            responsive: true,
+            pageLength: 5,
             order: [[0, 'asc']],
             columnDefs: [
-                { orderable: false, targets: 5 } // Desactiva ordenamiento en la columna de Acciones
+                { orderable: false, targets: 6 }
             ]
         });
     });

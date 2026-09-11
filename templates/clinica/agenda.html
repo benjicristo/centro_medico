@@ -78,6 +78,13 @@
         var calendar = new FullCalendar.Calendar(calendarEl, {
             initialView: 'dayGridMonth',
             locale: 'es',
+            buttonText: {
+                today:    'Hoy',
+                month:    'Mes',
+                week:     'Semana',
+                day:      'Día',
+                list:     'Lista'
+            },
             firstDay: 1, // Lunes como primer día
             headerToolbar: {
                 left: 'prev,next today',

@@ -1,0 +1,634 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Diseño y Personalización - Centro Médico Escóbar{% endblock %}
+
+{% block breadcrumb %}Configuración / Diseño y Personalización{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* ANIMACIÓN ASTRONÓMICA MINIMALISTA DÍA ☀️ (Izquierda) <-> NOCHE 🌙 (Derecha) */
+    .sky-layer, .stars-layer, .hill-layer {
+        transition: all 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .celestial-sun, .celestial-moon {
+        transition: transform 0.8s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.7s ease;
+        transform-box: fill-box;
+        transform-origin: center;
+    }
+
+    /* Estado Modo Día (Light Mode): Sol Activo a la Izquierda */
+    :root:not(.dark) .sky-day-layer { opacity: 1; }
+    :root:not(.dark) .sky-night-layer { opacity: 0; }
+    :root:not(.dark) .stars-layer { opacity: 0; }
+
+    :root:not(.dark) .celestial-sun {
+        transform: translate(0, 0) scale(1);
+        opacity: 1;
+    }
+
+    :root:not(.dark) .celestial-moon {
+        transform: translate(180px, 90px) scale(0.3);
+        opacity: 0;
+    }
+
+    :root:not(.dark) .hill-back { fill: #14b8a6; opacity: 0.65; }
+    :root:not(.dark) .hill-mid { fill: #0f766e; opacity: 0.85; }
+    :root:not(.dark) .hill-front { fill: #042f2e; opacity: 1; }
+
+    /* Estado Modo Noche (Dark Mode): Luna Activa a la Derecha */
+    :root.dark .sky-day-layer { opacity: 0; }
+    :root.dark .sky-night-layer { opacity: 1; }
+    :root.dark .stars-layer { opacity: 1; }
+
+    :root.dark .celestial-sun {
+        transform: translate(-180px, 90px) scale(0.3);
+        opacity: 0;
+    }
+
+    :root.dark .celestial-moon {
+        transform: translate(0, 0) scale(1);
+        opacity: 1;
+    }
+
+    :root.dark .hill-back { fill: #0d9488; opacity: 0.35; }
+    :root.dark .hill-mid { fill: #0f766e; opacity: 0.55; }
+    :root.dark .hill-front { fill: #021a19; opacity: 1; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Header Banner Astronómico Cinemático (Sol ☀️ Izquierda <-> Luna 🌙 Derecha) -->
+    <div class="relative w-full h-48 sm:h-56 rounded-3xl overflow-hidden border border-card shadow-lg bg-slate-900">
+        <!-- SVG Canvas Astronómico -->
+        <svg viewBox="0 0 800 320" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
+            <defs>
+                <!-- Gradiente Cielo Día -->
+                <linearGradient id="day-sky-grad-cfg" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#38bdf8"/>
+                    <stop offset="50%" stop-color="#5eead4"/>
+                    <stop offset="100%" stop-color="#e0f2fe"/>
+                </linearGradient>
+
+                <!-- Gradiente Cielo Noche -->
+                <linearGradient id="night-sky-grad-cfg" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#020617"/>
+                    <stop offset="50%" stop-color="#0f172a"/>
+                    <stop offset="100%" stop-color="#064e3b"/>
+                </linearGradient>
+
+                <!-- Glow del Sol -->
+                <radialGradient id="sun-aura-cfg" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stop-color="#ffffff" stop-opacity="1"/>
+                    <stop offset="45%" stop-color="#fef08a" stop-opacity="0.8"/>
+                    <stop offset="100%" stop-color="#fef08a" stop-opacity="0"/>
+                </radialGradient>
+
+                <!-- Glow de la Luna -->
+                <radialGradient id="moon-aura-cfg" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stop-color="#ffffff" stop-opacity="1"/>
+                    <stop offset="45%" stop-color="#e0f2fe" stop-opacity="0.6"/>
+                    <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+                </radialGradient>
+            </defs>
+
+            <!-- Capas del Cielo -->
+            <rect width="800" height="320" fill="url(#day-sky-grad-cfg)" class="sky-layer sky-day-layer"/>
+            <rect width="800" height="320" fill="url(#night-sky-grad-cfg)" class="sky-layer sky-night-layer"/>
+
+            <!-- Estrellas (Visibles en Modo Noche) -->
+            <g class="stars-layer">
+                <circle cx="120" cy="50" r="1.5" fill="#ffffff" opacity="0.9"/>
+                <circle cx="240" cy="80" r="1.2" fill="#7dd3fc" opacity="0.8"/>
+                <circle cx="380" cy="40" r="1.8" fill="#ffffff" opacity="0.95"/>
+                <circle cx="480" cy="70" r="1.2" fill="#ffffff" opacity="0.7"/>
+                <circle cx="650" cy="45" r="1.5" fill="#fef08a" opacity="0.85"/>
+                <circle cx="720" cy="90" r="1.2" fill="#ffffff" opacity="0.8"/>
+                <circle cx="80" cy="110" r="1.4" fill="#ffffff" opacity="0.75"/>
+                <circle cx="300" cy="120" r="1.2" fill="#5eead4" opacity="0.8"/>
+            </g>
+
+            <!-- SOL ☀️ (Ubicado a la Izquierda) -->
+            <g class="celestial-sun">
+                <circle cx="220" cy="100" r="75" fill="url(#sun-aura-cfg)"/>
+                <circle cx="220" cy="100" r="32" fill="#ffffff"/>
+            </g>
+
+            <!-- LUNA 🌙 (Ubicada a la Derecha) -->
+            <g class="celestial-moon">
+                <circle cx="580" cy="100" r="80" fill="url(#moon-aura-cfg)"/>
+                <circle cx="580" cy="100" r="32" fill="#fffbeb"/>
+                <circle cx="568" cy="90" r="6" fill="#fef3c7" opacity="0.6"/>
+                <circle cx="592" cy="112" r="8" fill="#fef3c7" opacity="0.5"/>
+            </g>
+
+            <!-- Ondas de Montañas Minimalistas -->
+            <path d="M-50,320 L-50,180 Q150,120 350,170 T750,150 L850,160 L850,320 Z" class="hill-layer hill-back"/>
+            <path d="M-50,320 L-50,210 Q200,160 420,210 T850,190 L850,320 Z" class="hill-layer hill-mid"/>
+            <path d="M-50,320 L-50,240 Q180,210 400,250 T850,220 L850,320 Z" class="hill-layer hill-front"/>
+        </svg>
+
+        <!-- Capa Flotante de Texto e Identidad sobre el Banner -->
+        <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent flex flex-col md:flex-row items-start md:items-end justify-between p-6 text-white z-10 gap-4">
+            <div class="flex items-center gap-4">
+                <div class="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center text-xl font-black text-white shrink-0 shadow-inner">
+                    <i class="fa-solid fa-paintbrush"></i>
+                </div>
+                <div>
+                    <h2 class="text-base sm:text-lg font-black tracking-wide text-white m-0 uppercase leading-tight drop-shadow-md">
+                        Diseño y Personalización Visual
+                    </h2>
+                    <p class="text-xs text-teal-200 font-medium m-0 mt-0.5 drop-shadow">Ajusta la apariencia cromática, la atmósfera Día/Noche y la densidad visual.</p>
+                </div>
+            </div>
+            <div class="self-stretch md:self-auto flex items-center gap-2">
+                <button type="button" onclick="restablecerTemaPredeterminado()" class="btn btn-sm bg-white/10 hover:bg-white/20 text-white backdrop-blur-md border border-white/20 px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all">
+                    <i class="fa-solid fa-rotate-left"></i> Restablecer Valores
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Rejilla Principal de Personalización -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+        <!-- Columna Izquierda & Central: Paneles de Control (2 columnas) -->
+        <div class="lg:col-span-2 space-y-6">
+
+            <!-- PANEL 1: MODO DE APARIENCIA DE PANTALLA -->
+            <div class="p-6 rounded-3xl bg-card border border-card shadow-sm space-y-4">
+                <div class="flex items-center justify-between border-b border-card pb-3">
+                    <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0 flex items-center gap-2">
+                        <i class="fa-solid fa-circle-half-stroke text-primary"></i> Modo de Apariencia de Pantalla
+                    </h3>
+                    <span class="text-[10px] font-bold text-muted-custom uppercase">Apariencia Global</span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <!-- Opción Modo Claro -->
+                    <button type="button" onclick="setSystemMode('light')" class="mode-card-btn p-4 rounded-2xl border-2 transition-all duration-200 text-left relative flex flex-col justify-between h-32 group focus:outline-none" data-mode="light">
+                        <div class="flex items-center justify-between w-full">
+                            <span class="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-950/50 text-amber-500 flex items-center justify-center text-base">
+                                <i class="fa-solid fa-sun"></i>
+                            </span>
+                            <span class="mode-check-badge w-5 h-5 rounded-full bg-primary text-white flex items-center justify-center text-[10px] opacity-0 transition-opacity">
+                                <i class="fa-solid fa-check"></i>
+                            </span>
+                        </div>
+                        <div>
+                            <h4 class="text-xs font-black text-title-custom uppercase m-0">Modo Claro</h4>
+                            <p class="text-[11px] text-muted-custom font-medium m-0 mt-0.5">Sol radiante y fondo luminoso para el día.</p>
+                        </div>
+                    </button>
+
+                    <!-- Opción Modo Oscuro -->
+                    <button type="button" onclick="setSystemMode('dark')" class="mode-card-btn p-4 rounded-2xl border-2 transition-all duration-200 text-left relative flex flex-col justify-between h-32 group focus:outline-none" data-mode="dark">
+                        <div class="flex items-center justify-between w-full">
+                            <span class="w-8 h-8 rounded-xl bg-indigo-100 dark:bg-indigo-950/50 text-indigo-400 flex items-center justify-center text-base">
+                                <i class="fa-solid fa-moon"></i>
+                            </span>
+                            <span class="mode-check-badge w-5 h-5 rounded-full bg-primary text-white flex items-center justify-center text-[10px] opacity-0 transition-opacity">
+                                <i class="fa-solid fa-check"></i>
+                            </span>
+                        </div>
+                        <div>
+                            <h4 class="text-xs font-black text-title-custom uppercase m-0">Modo Noche</h4>
+                            <p class="text-[11px] text-muted-custom font-medium m-0 mt-0.5">Luna llena y cielo oscuro para descanso visual.</p>
+                        </div>
+                    </button>
+
+                    <!-- Opción Sincronizado con Dispositivo -->
+                    <button type="button" onclick="setSystemMode('device')" class="mode-card-btn p-4 rounded-2xl border-2 transition-all duration-200 text-left relative flex flex-col justify-between h-32 group focus:outline-none" data-mode="device">
+                        <div class="flex items-center justify-between w-full">
+                            <span class="w-8 h-8 rounded-xl bg-teal-100 dark:bg-teal-950/50 text-teal-500 flex items-center justify-center text-base">
+                                <i class="fa-solid fa-display"></i>
+                            </span>
+                            <span class="mode-check-badge w-5 h-5 rounded-full bg-primary text-white flex items-center justify-center text-[10px] opacity-0 transition-opacity">
+                                <i class="fa-solid fa-check"></i>
+                            </span>
+                        </div>
+                        <div>
+                            <h4 class="text-xs font-black text-title-custom uppercase m-0">Dispositivo</h4>
+                            <p class="text-[11px] text-muted-custom font-medium m-0 mt-0.5">Sincroniza la atmósfera según tu equipo.</p>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- PANEL 2: PALETAS DE COLORES INSTITUCIONALES -->
+            <div class="p-6 rounded-3xl bg-card border border-card shadow-sm space-y-4">
+                <div class="flex items-center justify-between border-b border-card pb-3">
+                    <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0 flex items-center gap-2">
+                        <i class="fa-solid fa-palette text-primary"></i> Temas de Color Institucional
+                    </h3>
+                    <span class="text-[10px] font-bold text-muted-custom uppercase">15 Paletas Disponibles</span>
+                </div>
+
+                <div class="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-8 gap-3">
+                    <!-- Turquesa / Teal -->
+                    <button type="button" onclick="setSystemTheme('teal')" class="theme-card-btn p-3 rounded-2xl border flex flex-col items-center gap-2 transition-all hover:scale-105" data-theme="teal" title="Turquesa / Teal">
+                        <span class="w-8 h-8 rounded-full bg-[#0f766e] shadow-sm flex items-center justify-center text-white text-xs">
+                            <i class="fa-solid fa-check theme-icon-check opacity-0"></i>
+                        </span>
+                        <span class="text-[10px] font-bold text-title-custom truncate w-full text-center">Teal</span>
+                    </button>
+
+                    <!-- Esmeralda -->
+                    <button type="button" onclick="setSystemTheme('emerald')" class="theme-card-btn p-3 rounded-2xl border flex flex-col items-center gap-2 transition-all hover:scale-105" data-theme="emerald" title="Esmeralda">
+                        <span class="w-8 h-8 rounded-full bg-[#059669] shadow-sm flex items-center justify-center text-white text-xs">
+                            <i class="fa-solid fa-check theme-icon-check opacity-0"></i>
+                        </span>
+                        <span class="text-[10px] font-bold text-title-custom truncate w-full text-center">Esmeralda</span>
+                    </button>
+
+                    <!-- Azul -->
+                    <button type="button" onclick="setSystemTheme('blue')" class="theme-card-btn p-3 rounded-2xl border flex flex-col items-center gap-2 transition-all hover:scale-105" data-theme="blue" title="Azul">
+                        <span class="w-8 h-8 rounded-full bg-[#1d4ed8] shadow-sm flex items-center justify-center text-white text-xs">
+                            <i class="fa-solid fa-check theme-icon-check opacity-0"></i>
+                        </span>
+                        <span class="text-[10px] font-bold text-title-custom truncate w-full text-center">Azul</span>
+                    </button>
+
+                    <!-- Índigo -->
+                    <button type="button" onclick="setSystemTheme('indigo')" class="theme-card-btn p-3 rounded-2xl border flex flex-col items-center gap-2 transition-all hover:scale-105" data-theme="indigo" title="Índigo">
+                        <span class="w-8 h-8 rounded-full bg-[#4f46e5] shadow-sm flex items-center justify-center text-white text-xs">
+                            <i class="fa-solid fa-check theme-icon-check opacity-0"></i>
+                        </span>
+                        <span class="text-[10px] font-bold text-title-custom truncate w-full text-center">Índigo</span>
+                    </button>
+
+                    <!-- Cian -->
+                    <button type="button" onclick="setSystemTheme('cyan')" class="theme-card-btn p-3 rounded-2xl border flex flex-col items-center gap-2 transition-all hover:scale-105" data-theme="cyan" title="Cian">
+                        <span class="w-8 h-8 rounded-full bg-[#0891b2] shadow-sm flex items-center justify-center text-white text-xs">
+                            <i class="fa-solid fa-check theme-icon-check opacity-0"></i>
+                        </span>
+                        <span class="text-[10px] font-bold text-title-custom truncate w-full text-center">Cian</span>
+                    </button>
+
+                    <!-- Violeta -->
+                    <button type="button" onclick="setSystemTheme('violet')" class="theme-card-btn p-3 rounded-2xl border flex flex-col items-center gap-2 transition-all hover:scale-105" data-theme="violet" title="Violeta">
+                        <span class="w-8 h-8 rounded-full bg-[#6d28d9] shadow-sm flex items-center justify-center text-white text-xs">
+                            <i class="fa-solid fa-check theme-icon-check opacity-0"></i>
+                        </span>
+                        <span class="text-[10px] font-bold text-title-custom truncate w-full text-center">Violeta</span>
+                    </button>
+
+                    <!-- Púrpura -->
+                    <button type="button" onclick="setSystemTheme('purple')" class="theme-card-btn p-3 rounded-2xl border flex flex-col items-center gap-2 transition-all hover:scale-105" data-theme="purple" title="Púrpura">
+                        <span class="w-8 h-8 rounded-full bg-[#7c3aed] shadow-sm flex items-center justify-center text-white text-xs">
+                            <i class="fa-solid fa-check theme-icon-check opacity-0"></i>
+                        </span>
+                        <span class="text-[10px] font-bold text-title-custom truncate w-full text-center">Púrpura</span>
+                    </button>
+
+                    <!-- Rosa Fresa -->
+                    <button type="button" onclick="setSystemTheme('rose')" class="theme-card-btn p-3 rounded-2xl border flex flex-col items-center gap-2 transition-all hover:scale-105" data-theme="rose" title="Rosa Fresa">
+                        <span class="w-8 h-8 rounded-full bg-[#e11d48] shadow-sm flex items-center justify-center text-white text-xs">
+                            <i class="fa-solid fa-check theme-icon-check opacity-0"></i>
+                        </span>
+                        <span class="text-[10px] font-bold text-title-custom truncate w-full text-center">Rosa Fresa</span>
+                    </button>
+
+                    <!-- Rosa Chicle -->
+                    <button type="button" onclick="setSystemTheme('pink')" class="theme-card-btn p-3 rounded-2xl border flex flex-col items-center gap-2 transition-all hover:scale-105" data-theme="pink" title="Rosa Chicle">
+                        <span class="w-8 h-8 rounded-full bg-[#db2777] shadow-sm flex items-center justify-center text-white text-xs">
+                            <i class="fa-solid fa-check theme-icon-check opacity-0"></i>
+                        </span>
+                        <span class="text-[10px] font-bold text-title-custom truncate w-full text-center">Rosa Chicle</span>
+                    </button>
+
+                    <!-- Rojo -->
+                    <button type="button" onclick="setSystemTheme('red')" class="theme-card-btn p-3 rounded-2xl border flex flex-col items-center gap-2 transition-all hover:scale-105" data-theme="red" title="Rojo">
+                        <span class="w-8 h-8 rounded-full bg-[#dc2626] shadow-sm flex items-center justify-center text-white text-xs">
+                            <i class="fa-solid fa-check theme-icon-check opacity-0"></i>
+                        </span>
+                        <span class="text-[10px] font-bold text-title-custom truncate w-full text-center">Rojo</span>
+                    </button>
+
+                    <!-- Naranja -->
+                    <button type="button" onclick="setSystemTheme('orange')" class="theme-card-btn p-3 rounded-2xl border flex flex-col items-center gap-2 transition-all hover:scale-105" data-theme="orange" title="Naranja">
+                        <span class="w-8 h-8 rounded-full bg-[#ea580c] shadow-sm flex items-center justify-center text-white text-xs">
+                            <i class="fa-solid fa-check theme-icon-check opacity-0"></i>
+                        </span>
+                        <span class="text-[10px] font-bold text-title-custom truncate w-full text-center">Naranja</span>
+                    </button>
+
+                    <!-- Amarillo -->
+                    <button type="button" onclick="setSystemTheme('yellow')" class="theme-card-btn p-3 rounded-2xl border flex flex-col items-center gap-2 transition-all hover:scale-105" data-theme="yellow" title="Amarillo">
+                        <span class="w-8 h-8 rounded-full bg-[#ca8a04] shadow-sm flex items-center justify-center text-white text-xs">
+                            <i class="fa-solid fa-check theme-icon-check opacity-0"></i>
+                        </span>
+                        <span class="text-[10px] font-bold text-title-custom truncate w-full text-center">Amarillo</span>
+                    </button>
+
+                    <!-- Verde -->
+                    <button type="button" onclick="setSystemTheme('green')" class="theme-card-btn p-3 rounded-2xl border flex flex-col items-center gap-2 transition-all hover:scale-105" data-theme="green" title="Verde">
+                        <span class="w-8 h-8 rounded-full bg-[#16a34a] shadow-sm flex items-center justify-center text-white text-xs">
+                            <i class="fa-solid fa-check theme-icon-check opacity-0"></i>
+                        </span>
+                        <span class="text-[10px] font-bold text-title-custom truncate w-full text-center">Verde</span>
+                    </button>
+
+                    <!-- Marrón -->
+                    <button type="button" onclick="setSystemTheme('brown')" class="theme-card-btn p-3 rounded-2xl border flex flex-col items-center gap-2 transition-all hover:scale-105" data-theme="brown" title="Marrón">
+                        <span class="w-8 h-8 rounded-full bg-[#78350f] shadow-sm flex items-center justify-center text-white text-xs">
+                            <i class="fa-solid fa-check theme-icon-check opacity-0"></i>
+                        </span>
+                        <span class="text-[10px] font-bold text-title-custom truncate w-full text-center">Marrón</span>
+                    </button>
+
+                    <!-- Gris Pizarra -->
+                    <button type="button" onclick="setSystemTheme('slate')" class="theme-card-btn p-3 rounded-2xl border flex flex-col items-center gap-2 transition-all hover:scale-105" data-theme="slate" title="Gris Pizarra">
+                        <span class="w-8 h-8 rounded-full bg-[#475569] shadow-sm flex items-center justify-center text-white text-xs">
+                            <i class="fa-solid fa-check theme-icon-check opacity-0"></i>
+                        </span>
+                        <span class="text-[10px] font-bold text-title-custom truncate w-full text-center">Pizarra</span>
+                    </button>
+
+                    <!-- Color Personalizado Hex -->
+                    <div class="p-3 rounded-2xl border border-dashed border-primary/40 flex flex-col items-center gap-2 relative bg-primary/5 hover:scale-105 transition-all">
+                        <input type="color" id="custom-page-color-picker" onchange="applyCustomHexColor(this.value)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20">
+                        <span id="custom-color-preview-circle" class="w-8 h-8 rounded-full bg-[#2e7d32] shadow-sm flex items-center justify-center text-white text-xs">
+                            <i class="fa-solid fa-eye-dropper"></i>
+                        </span>
+                        <span class="text-[10px] font-bold text-primary truncate w-full text-center">Personalizado</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PANEL 3: ESCALAMIENTO TIPOGRÁFICO Y DENSIDAD -->
+            <div class="p-6 rounded-3xl bg-card border border-card shadow-sm space-y-5">
+                <div class="flex items-center justify-between border-b border-card pb-3">
+                    <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0 flex items-center gap-2">
+                        <i class="fa-solid fa-font text-primary"></i> Escala Tipográfica & Densidad de Pantalla
+                    </h3>
+                    <span id="page-font-badge" class="px-3 py-1 rounded-full text-xs font-black bg-primary/10 text-primary border border-primary/20">100%</span>
+                </div>
+
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-subtitle-custom uppercase mb-2">Ajuste Continuo de Tamaño de Letra (80% - 130%)</label>
+                        <div class="flex items-center gap-4">
+                            <button type="button" onclick="stepFontSize(-5)" class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-title-custom font-black text-sm hover:bg-primary hover:text-white transition-all flex items-center justify-center border-0">
+                                A-
+                            </button>
+                            <input type="range" id="page-font-slider" min="80" max="130" step="1" value="100" oninput="onPageFontSliderChange(this.value)" class="flex-1 accent-primary cursor-pointer h-2 bg-slate-200 dark:bg-slate-700 rounded-lg">
+                            <button type="button" onclick="stepFontSize(5)" class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-title-custom font-black text-sm hover:bg-primary hover:text-white transition-all flex items-center justify-center border-0">
+                                A+
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Presets Rápidos por Dispositivo -->
+                    <div>
+                        <label class="block text-xs font-bold text-subtitle-custom uppercase mb-2">Preajuste Sugerido por Tipo de Pantalla</label>
+                        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                            <button type="button" onclick="setDevicePreset('mobile')" class="device-card-btn p-3 rounded-2xl border flex flex-col items-center gap-1.5 transition-all text-center" data-device="mobile">
+                                <i class="fa-solid fa-mobile-screen-button text-lg text-primary mb-1"></i>
+                                <span class="text-xs font-bold text-title-custom">Móvil</span>
+                                <span class="text-[10px] text-muted-custom font-medium">87.5%</span>
+                            </button>
+
+                            <button type="button" onclick="setDevicePreset('tablet')" class="device-card-btn p-3 rounded-2xl border flex flex-col items-center gap-1.5 transition-all text-center" data-device="tablet">
+                                <i class="fa-solid fa-tablet-screen-button text-lg text-primary mb-1"></i>
+                                <span class="text-xs font-bold text-title-custom">Tablet</span>
+                                <span class="text-[10px] text-muted-custom font-medium">93.8%</span>
+                            </button>
+
+                            <button type="button" onclick="setDevicePreset('laptop')" class="device-card-btn p-3 rounded-2xl border flex flex-col items-center gap-1.5 transition-all text-center" data-device="laptop">
+                                <i class="fa-solid fa-laptop text-lg text-primary mb-1"></i>
+                                <span class="text-xs font-bold text-title-custom">Laptop</span>
+                                <span class="text-[10px] text-muted-custom font-medium">100%</span>
+                            </button>
+
+                            <button type="button" onclick="setDevicePreset('desktop')" class="device-card-btn p-3 rounded-2xl border flex flex-col items-center gap-1.5 transition-all text-center" data-device="desktop">
+                                <i class="fa-solid fa-desktop text-lg text-primary mb-1"></i>
+                                <span class="text-xs font-bold text-title-custom">PC Desktop</span>
+                                <span class="text-[10px] text-muted-custom font-medium">106.3%</span>
+                            </button>
+
+                            <button type="button" onclick="setDevicePreset('tv')" class="device-card-btn p-3 rounded-2xl border flex flex-col items-center gap-1.5 transition-all text-center" data-device="tv">
+                                <i class="fa-solid fa-tv text-lg text-primary mb-1"></i>
+                                <span class="text-xs font-bold text-title-custom">TV Grande</span>
+                                <span class="text-[10px] text-muted-custom font-medium">118.8%</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Columna Derecha: SIMULADOR DE INTERFAZ EN TIEMPO REAL (1 columna) -->
+        <div class="space-y-6">
+            <div class="p-6 rounded-3xl bg-card border border-card shadow-sm space-y-4 sticky top-6">
+                <div class="flex items-center justify-between border-b border-card pb-3">
+                    <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0 flex items-center gap-2">
+                        <i class="fa-solid fa-eye text-primary"></i> Previsualización en Vivo
+                    </h3>
+                    <span class="text-[10px] font-bold text-emerald-500 uppercase flex items-center gap-1">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span> Vivo
+                    </span>
+                </div>
+
+                <!-- Tarjeta Interactiva Simulador de Sistema -->
+                <div class="p-4 rounded-2xl bg-slate-500/5 border border-slate-200/60 dark:border-slate-800 space-y-4">
+                    
+                    <!-- Barra de Navegación Simulada -->
+                    <div class="p-3 rounded-xl bg-card border border-card shadow-xs flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <div class="w-6 h-6 rounded bg-primary/20 text-primary flex items-center justify-center text-xs">
+                                <i class="fa-solid fa-hospital"></i>
+                            </div>
+                            <span class="text-xs font-bold text-title-custom">{{ clinica_actual.nombre|default:"Centro Médico" }}</span>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-full text-[9px] font-black bg-primary text-white">ADMIN</span>
+                    </div>
+
+                    <!-- Tarjetas Muestra de Métricas -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="p-3 rounded-xl bg-card border border-card shadow-xs space-y-1">
+                            <span class="text-[9px] font-bold uppercase text-muted-custom block">Consultas</span>
+                            <span class="text-lg font-black text-primary block">142</span>
+                        </div>
+                        <div class="p-3 rounded-xl bg-card border border-card shadow-xs space-y-1">
+                            <span class="text-[9px] font-bold uppercase text-muted-custom block">Pacientes</span>
+                            <span class="text-lg font-black text-title-custom block">1,280</span>
+                        </div>
+                    </div>
+
+                    <!-- Botones de Muestra con Tema Activo -->
+                    <div class="space-y-2">
+                        <button type="button" class="btn btn-primary w-full py-2.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-xs flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-circle-check"></i> Botón Principal
+                        </button>
+
+                        <button type="button" class="btn btn-outline-secondary w-full py-2 rounded-xl text-xs font-bold uppercase tracking-wider border-slate-200 dark:border-slate-700 flex items-center justify-center gap-2 text-subtitle-custom">
+                            <i class="fa-solid fa-arrow-left"></i> Botón Secundario
+                        </button>
+                    </div>
+
+                    <!-- Estado Actual en Vivo -->
+                    <div class="p-3 rounded-xl bg-card border border-card text-[11px] space-y-1">
+                        <div class="flex justify-between">
+                            <span class="font-bold text-muted-custom">Modo Pantalla:</span>
+                            <span id="preview-mode-text" class="font-black text-primary uppercase">Claro</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="font-bold text-muted-custom">Tema Activo:</span>
+                            <span id="preview-theme-text" class="font-black text-primary uppercase">Teal</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="font-bold text-muted-custom">Escala Letra:</span>
+                            <span id="preview-scale-text" class="font-black text-primary uppercase">100%</span>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Sincronización en tiempo real del estado en la pantalla de configuración
+    function syncDisenoPageUI() {
+        const currentMode = localStorage.getItem('cm-mode') || 'light';
+        const currentTheme = localStorage.getItem('cm-theme') || 'teal';
+        const currentFontScale = localStorage.getItem('cm-font-scale') || '100';
+        const currentDevice = localStorage.getItem('cm-device-preset') || 'laptop';
+
+        // 1. Marcar Tarjeta de Modo de Apariencia
+        document.querySelectorAll('.mode-card-btn').forEach(btn => {
+            const mode = btn.getAttribute('data-mode');
+            const badge = btn.querySelector('.mode-check-badge');
+            if (mode === currentMode) {
+                btn.classList.add('border-primary', 'bg-primary/5');
+                btn.classList.remove('border-transparent', 'border-slate-200', 'dark:border-slate-800');
+                if (badge) badge.classList.remove('opacity-0');
+            } else {
+                btn.classList.remove('border-primary', 'bg-primary/5');
+                btn.classList.add('border-slate-200', 'dark:border-slate-800');
+                if (badge) badge.classList.add('opacity-0');
+            }
+        });
+
+        // 2. Marcar Tarjeta de Tema de Color
+        document.querySelectorAll('.theme-card-btn').forEach(btn => {
+            const theme = btn.getAttribute('data-theme');
+            const iconCheck = btn.querySelector('.theme-icon-check');
+            if (theme === currentTheme) {
+                btn.classList.add('border-primary', 'ring-2', 'ring-primary/30', 'bg-primary/5');
+                if (iconCheck) iconCheck.classList.remove('opacity-0');
+            } else {
+                btn.classList.remove('border-primary', 'ring-2', 'ring-primary/30', 'bg-primary/5');
+                if (iconCheck) iconCheck.classList.add('opacity-0');
+            }
+        });
+
+        // 3. Marcar Presets de Dispositivo
+        document.querySelectorAll('.device-card-btn').forEach(btn => {
+            const dev = btn.getAttribute('data-device');
+            if (dev === currentDevice) {
+                btn.classList.add('border-primary', 'bg-primary/10');
+            } else {
+                btn.classList.remove('border-primary', 'bg-primary/10');
+            }
+        });
+
+        // 4. Actualizar Slider y Badges
+        const slider = document.getElementById('page-font-slider');
+        const badge = document.getElementById('page-font-badge');
+        if (slider) slider.value = currentFontScale;
+        if (badge) badge.textContent = `${Math.round(currentFontScale)}%`;
+
+        // 5. Actualizar Texto de la Tarjeta de Simulador
+        const modeText = document.getElementById('preview-mode-text');
+        const themeText = document.getElementById('preview-theme-text');
+        const scaleText = document.getElementById('preview-scale-text');
+        if (modeText) modeText.textContent = currentMode;
+        if (themeText) themeText.textContent = currentTheme;
+        if (scaleText) scaleText.textContent = `${Math.round(currentFontScale)}%`;
+    }
+
+    function setSystemMode(mode) {
+        localStorage.setItem('cm-mode', mode);
+        let isDark = false;
+        if (mode === 'device') {
+            isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            document.documentElement.setAttribute('data-mode', isDark ? 'dark' : 'light');
+        } else {
+            isDark = (mode === 'dark');
+            document.documentElement.setAttribute('data-mode', mode);
+        }
+        
+        if (isDark) {
+            document.documentElement.classList.add('dark');
+        } else {
+            document.documentElement.classList.remove('dark');
+        }
+        syncDisenoPageUI();
+    }
+
+    function setSystemTheme(theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        localStorage.setItem('cm-theme', theme);
+        document.cookie = `cm-theme=${theme}; path=/; max-age=31536000; SameSite=Lax`;
+        syncDisenoPageUI();
+    }
+
+    function applyCustomHexColor(hexColor) {
+        localStorage.setItem('cm-custom-color', hexColor);
+        localStorage.setItem('cm-theme', 'custom');
+        setSystemTheme('custom');
+    }
+
+    function onPageFontSliderChange(val) {
+        document.documentElement.style.setProperty('--app-font-scale', (val / 100).toFixed(4));
+        localStorage.setItem('cm-font-scale', val);
+        syncDisenoPageUI();
+    }
+
+    function stepFontSize(delta) {
+        const slider = document.getElementById('page-font-slider');
+        if (slider) {
+            let newVal = parseInt(slider.value) + delta;
+            if (newVal < 80) newVal = 80;
+            if (newVal > 130) newVal = 130;
+            slider.value = newVal;
+            onPageFontSliderChange(newVal);
+        }
+    }
+
+    function setDevicePreset(preset) {
+        const scales = {
+            'mobile': 87.5,
+            'tablet': 93.75,
+            'laptop': 100,
+            'desktop': 106.25,
+            'tv': 118.75
+        };
+        if (scales[preset]) {
+            localStorage.setItem('cm-device-preset', preset);
+            onPageFontSliderChange(scales[preset]);
+        }
+    }
+
+    function restablecerTemaPredeterminado() {
+        setSystemMode('light');
+        setSystemTheme('teal');
+        setDevicePreset('laptop');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        syncDisenoPageUI();
+    });
+</script>
+{% endblock %}

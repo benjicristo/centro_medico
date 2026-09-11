@@ -11,6 +11,7 @@
     
     <!-- CSS de Terceros -->
     <link href="{% static 'vendor/bootstrap/css/bootstrap.min.css' %}" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
     <link href="{% static 'vendor/fontawesome/css/all.min.css' %}" rel="stylesheet">
     
     <!-- Tailwind CSS dynamic configuration -->
@@ -23,52 +24,75 @@
     <!-- Tailwind CSS dynamic engine -->
     <script src="{% static 'vendor/tailwind/tailwind.min.js' %}"></script>
     
-    <!-- CSS del Sistema Modular -->
-    <link href="{% static 'css/base.css' %}?v=1.1.0" rel="stylesheet">
-    <link href="{% static 'css/themes.css' %}?v=1.1.0" rel="stylesheet">
+    <!-- CSS del Sistema Modular y Material Design 3 -->
+    <link href="{% static 'css/base.css' %}?v=3.1.0" rel="stylesheet">
+    <link href="{% static 'css/themes.css' %}?v=3.1.0" rel="stylesheet">
+    <link href="{% static 'css/material-m3.css' %}?v=1.0.0" rel="stylesheet">
     <!-- SweetAlert2 CSS y Anulaciones Locales -->
-    <link href="https://cdn.jsdelivr.net/npm/sweetalert2@11.10.1/dist/sweetalert2.min.css" rel="stylesheet">
+    <link href="{% static 'vendor/sweetalert2/sweetalert2.min.css' %}" rel="stylesheet">
     <link href="{% static 'css/libs/sweetalert.css' %}?v=1.1.0" rel="stylesheet">
     
     {% block extra_css %}{% endblock %}
     
     <script>
-        const savedMode = localStorage.getItem('cm-mode') || 'light';
-        const savedColor = localStorage.getItem('cm-theme') || 'teal';
-        
-        let effectiveMode = savedMode;
-        if (savedMode === 'device') {
-            effectiveMode = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-        }
-        
-        document.documentElement.setAttribute('data-mode', savedMode);
-        document.documentElement.setAttribute('data-theme', savedColor);
-        
-        if (effectiveMode === 'dark') {
-            document.documentElement.classList.add('dark');
-            const metaScheme = document.querySelector('meta[name="color-scheme"]');
-            if (metaScheme) metaScheme.setAttribute('content', 'dark');
-        } else {
-            document.documentElement.classList.remove('dark');
-            const metaScheme = document.querySelector('meta[name="color-scheme"]');
-            if (metaScheme) metaScheme.setAttribute('content', 'light');
-        }
+        (function() {
+            const savedMode = localStorage.getItem('cm-mode') || 'light';
+            const savedColor = localStorage.getItem('cm-theme') || 'teal';
+            const savedFontScale = localStorage.getItem('cm-font-scale') || '100';
+            const savedDevicePreset = localStorage.getItem('cm-device-preset') || 'laptop';
+            
+            let effectiveMode = savedMode;
+            if (savedMode === 'device') {
+                effectiveMode = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+            }
+            
+            document.documentElement.setAttribute('data-mode', effectiveMode);
+            document.documentElement.setAttribute('data-theme', savedColor);
+            document.documentElement.setAttribute('data-device-preset', savedDevicePreset);
+            document.documentElement.style.setProperty('--app-font-scale', (parseFloat(savedFontScale) / 100).toString());
+            
+            if (effectiveMode === 'dark') {
+                document.documentElement.classList.add('dark');
+                const metaScheme = document.querySelector('meta[name="color-scheme"]');
+                if (metaScheme) metaScheme.setAttribute('content', 'dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+                const metaScheme = document.querySelector('meta[name="color-scheme"]');
+                if (metaScheme) metaScheme.setAttribute('content', 'light');
+            }
+        })();
     </script>
 </head>
-<body class="bg-main text-main">
-    <!-- Ambient Glow Blobs -->
+<body class="bg-main text-slate-800 dark:text-slate-100 antialiased font-sans system-layout">
+
+    <!-- Efecto de Luces y Difuminados de Fondo (Estilo Antigravity Ambient Glow) -->
     <div class="glow-blob glow-blob-1 no-print"></div>
     <div class="glow-blob glow-blob-2 no-print"></div>
 
     {% if user.is_authenticated %}
+        <!-- Datos de Configuración de Reportes (para Datatables) -->
+        <div id="report-config-data" class="hidden"
+             data-title="{{ report_config.titulo|default:'CENTRO MÉDICO' }}"
+             data-subtitle="{{ report_config.subtitulo|default:'Gestión de Salud Integral de Excelencia' }}"
+             data-logo="{% if report_config.logo %}{{ report_config.logo.url }}{% elif clinica_actual.logo %}{{ clinica_actual.logo.url }}{% endif %}"
+             data-mostrar-logo="{% if report_config.mostrar_logo %}true{% else %}false{% endif %}"
+             data-mostrar-sede="{% if report_config.mostrar_sede %}true{% else %}false{% endif %}"
+             data-mostrar-fecha="{% if report_config.mostrar_fecha %}true{% else %}false{% endif %}"
+             data-nit="{% if report_config.nit %}{{ report_config.nit }}{% elif clinica_actual.nit %}{{ clinica_actual.nit }}{% endif %}"
+             data-telefono="{% if report_config.telefono %}{{ report_config.telefono }}{% elif clinica_actual.telefono %}{{ clinica_actual.telefono }}{% endif %}"
+             data-direccion="{% if report_config.direccion %}{{ report_config.direccion }}{% elif clinica_actual.direccion %}{{ clinica_actual.direccion }}{% endif %}"
+             data-sede-nombre="{{ clinica_actual.nombre }}"
+             data-es-principal="{% if clinica_actual.es_principal %}true{% else %}false{% endif %}"
+             data-usar-color-tema="{% if report_config.usar_color_tema %}true{% else %}false{% endif %}">
+        </div>
         <!-- Contenedor principal de Flexbox sin scroll global en el body -->
-        <div class="flex h-screen overflow-hidden">
+        <div class="flex layout-wrapper overflow-hidden">
             
             <!-- Menú Lateral Izquierdo (sticky/h-screen independiente) -->
             {% include 'layouts/sidebar.html' %}
             
             <!-- Contenedor del Navbar y el Contenido Dinámico -->
-            <div class="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
+            <div class="flex-1 flex flex-col min-w-0 layout-wrapper overflow-hidden">
                 <!-- Barra de Navegación Superior (fija arriba) -->
                 {% include 'layouts/topbar.html' %}
                 
@@ -81,10 +105,7 @@
             <!-- Panel Lateral Derecho (Deslizante sobre el contenido) -->
             {% include 'layouts/control_sidebar.html' %}
             
-            <!-- Botón flotante de personalización (lápiz) estilo Chrome -->
-            <button id="floating-theme-trigger" class="fixed bottom-6 right-6 w-12 h-12 rounded-full shadow-lg flex items-center justify-center text-white transition-all duration-300 hover:scale-110 z-50 bg-primary border-0" title="Personalizar Tema">
-                <i class="fa-solid fa-pen text-base"></i>
-            </button>
+
         </div>
     {% else %}
         {% block public_content %}{% endblock %}
@@ -92,11 +113,11 @@
 
     <!-- Scripts Base -->
     <script src="{% static 'vendor/jquery/jquery.min.js' %}"></script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="{% static 'js/theme-engine.js' %}?v=1.1.1"></script>
+    <script src="{% static 'vendor/bootstrap/js/bootstrap.bundle.min.js' %}"></script>
+    <script src="{% static 'js/theme-engine.js' %}?v=1.3.0"></script>
     
     <!-- SweetAlert2 JS Library -->
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.10.1/dist/sweetalert2.all.min.js"></script>
+    <script src="{% static 'vendor/sweetalert2/sweetalert2.all.min.js' %}"></script>
     
     {% if messages %}
     <script>
@@ -121,6 +142,7 @@
             navigator.serviceWorker.register('/sw.js', { scope: '/' });
         }
     </script>
+    <script src="{% static 'js/pwa-install.js' %}?v=1.0.0"></script>
     {% block extra_js %}{% endblock %}
 </body>
 </html>

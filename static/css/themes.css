@@ -1,8 +1,23 @@
 /* ==========================================================================
-   SISTEMA DE TEMAS Y MODOS DE COLOR (ESTILO GOOGLE CHROME)
+   SISTEMA DE DISEÑO VISUAL - MOTOR DE TEMAS Y TOKENS CROMÁTICOS
    ========================================================================== */
 
-/* Modos de Color */
+/* --------------------------------------------------------------------------
+   1. TIPOGRAFÍA Y ESCALADO DINÁMICO GLOBAL
+   -------------------------------------------------------------------------- */
+:root {
+    --app-font-scale: 1;
+    --app-base-font-size: 16px;
+}
+
+html {
+    font-size: calc(var(--app-base-font-size, 16px) * var(--app-font-scale, 1)) !important;
+}
+
+/* --------------------------------------------------------------------------
+   2. TOKENS DE MODO CLARO Y OSCURO (Material Design 3 / Material You)
+   -------------------------------------------------------------------------- */
+/* Modo Claro (Light Mode) */
 :root[data-mode="light"] {
     --bg-main: #f8fafc;
     --text-main: #1e293b;
@@ -11,35 +26,73 @@
     --sidebar-bg: #ffffff;
     --topbar-bg: rgba(255, 255, 255, 0.85);
     
-    /* Variables de texto explícitas para evitar fallos de contraste */
+    /* Variables de contraste de texto */
     --text-title: #0f172a;       /* Gris carbón muy oscuro */
     --text-subtitle: #334155;    /* Gris slate intermedio */
     --text-muted: #64748b;       /* Gris slate suave */
     
-    /* Variables generales */
+    /* Tokens M3 */
+    --md-sys-color-surface: #ffffff;
+    --md-sys-color-surface-container: #ffffff;
+    --md-sys-color-surface-hover: rgba(15, 118, 110, 0.08);
+    --md-sys-color-on-surface: #0f172a;
+    --md-sys-color-on-surface-variant: #475569;
+    --md-sys-color-outline: #cbd5e1;
+    --md-sys-color-outline-variant: #e2e8f0;
+    --md-elevation-1: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+    --md-elevation-2: 0 4px 12px rgba(0,0,0,0.08);
+
+    /* Formas y Bordes */
+    --md-shape-corner-small: 12px;
+    --md-shape-corner-medium: 16px;
+    --md-shape-corner-large: 24px;
+    --md-shape-corner-full: 9999px;
+    
+    /* Sombras elevadas */
     --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
     --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
 }
 
+/* Modo Noche (Dark Mode) */
 :root[data-mode="dark"] {
-    --bg-main: #09090b; /* Zinc 950 - Jet Black neutro */
+    --bg-main: #09090b;          /* Zinc 950 - Jet Black neutro */
     --text-main: #fafafa;
-    --card-bg: #18181b; /* Zinc 900 */
-    --card-border: #27272a; /* Zinc 800 */
-    --sidebar-bg: #09090b; /* Fondo lateral coordinado */
-    --topbar-bg: rgba(24, 24, 27, 0.85); /* Translúcido neutro */
+    --card-bg: #18181b;          /* Zinc 900 */
+    --card-border: #27272a;      /* Zinc 800 */
+    --sidebar-bg: #09090b;       /* Fondo lateral coordinado */
+    --topbar-bg: rgba(24, 24, 27, 0.85);
     
-    /* Variables de texto explícitas para evitar fallos de contraste */
+    /* Variables de contraste de texto */
     --text-title: #fafafa;       /* Blanco puro */
     --text-subtitle: #d4d4d8;    /* Zinc claro */
     --text-muted: #a1a1aa;       /* Zinc intermedio */
+
+    /* Tokens M3 */
+    --md-sys-color-surface: #18181b;
+    --md-sys-color-surface-container: #18181b;
+    --md-sys-color-surface-hover: rgba(255, 255, 255, 0.08);
+    --md-sys-color-on-surface: #fafafa;
+    --md-sys-color-on-surface-variant: #a1a1aa;
+    --md-sys-color-outline: #3f3f46;
+    --md-sys-color-outline-variant: #27272a;
+    --md-elevation-1: 0 1px 3px rgba(0,0,0,0.5);
+    --md-elevation-2: 0 4px 12px rgba(0,0,0,0.6);
+
+    /* Formas y Bordes */
+    --md-shape-corner-small: 12px;
+    --md-shape-corner-medium: 16px;
+    --md-shape-corner-large: 24px;
+    --md-shape-corner-full: 9999px;
     
-    /* Variables generales */
+    /* Sombras elevadas */
     --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.5);
     --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.6), 0 2px 4px -1px rgba(0, 0, 0, 0.4);
 }
 
-/* Temas de Énfasis */
+/* --------------------------------------------------------------------------
+   3. PALETAS CROMÁTICAS INSTITUCIONALES (15 TEMAS DE ÉNFASIS)
+   -------------------------------------------------------------------------- */
+/* Turquesa / Teal (Predeterminado) */
 :root[data-theme="teal"] {
     --primary: #0f766e;
     --primary-light: #0d9488;
@@ -49,6 +102,7 @@
 :root[data-mode="light"][data-theme="teal"] { --bg-main: #f0faf8; --sidebar-panel-bg: #e6f7f4; }
 :root[data-mode="dark"][data-theme="teal"] { --bg-main: #050e0d; --sidebar-panel-bg: #071716; }
 
+/* Azul */
 :root[data-theme="blue"] {
     --primary: #1d4ed8;
     --primary-light: #3b82f6;
@@ -58,6 +112,7 @@
 :root[data-mode="light"][data-theme="blue"] { --bg-main: #f3f7fd; --sidebar-panel-bg: #e9f0fc; }
 :root[data-mode="dark"][data-theme="blue"] { --bg-main: #050a14; --sidebar-panel-bg: #091020; }
 
+/* Rosa Fresa */
 :root[data-theme="rose"] {
     --primary: #e11d48;
     --primary-light: #f43f5e;
@@ -67,6 +122,7 @@
 :root[data-mode="light"][data-theme="rose"] { --bg-main: #fff5f6; --sidebar-panel-bg: #ffebed; }
 :root[data-mode="dark"][data-theme="rose"] { --bg-main: #0c0406; --sidebar-panel-bg: #14070a; }
 
+/* Púrpura */
 :root[data-theme="purple"] {
     --primary: #7c3aed;
     --primary-light: #a78bfa;
@@ -76,6 +132,7 @@
 :root[data-mode="light"][data-theme="purple"] { --bg-main: #f9f5ff; --sidebar-panel-bg: #f3ebfe; }
 :root[data-mode="dark"][data-theme="purple"] { --bg-main: #08040d; --sidebar-panel-bg: #10081a; }
 
+/* Verde */
 :root[data-theme="green"] {
     --primary: #16a34a;
     --primary-light: #22c55e;
@@ -85,6 +142,7 @@
 :root[data-mode="light"][data-theme="green"] { --bg-main: #f3faf5; --sidebar-panel-bg: #e7f7ec; }
 :root[data-mode="dark"][data-theme="green"] { --bg-main: #030c05; --sidebar-panel-bg: #06170a; }
 
+/* Naranja */
 :root[data-theme="orange"] {
     --primary: #ea580c;
     --primary-light: #f97316;
@@ -94,6 +152,7 @@
 :root[data-mode="light"][data-theme="orange"] { --bg-main: #fffaf6; --sidebar-panel-bg: #ffefe3; }
 :root[data-mode="dark"][data-theme="orange"] { --bg-main: #0c0603; --sidebar-panel-bg: #140a05; }
 
+/* Amarillo */
 :root[data-theme="yellow"] {
     --primary: #ca8a04;
     --primary-light: #eab308;
@@ -103,42 +162,103 @@
 :root[data-mode="light"][data-theme="yellow"] { --bg-main: #fffdf2; --sidebar-panel-bg: #fffbe3; }
 :root[data-mode="dark"][data-theme="yellow"] { --bg-main: #0c0b03; --sidebar-panel-bg: #141205; }
 
-/* ==========================================================================
-   ACOPLAMIENTO DE VARIABLE PRIMARIA A UTILITIES DE TAILWIND & BOOTSTRAP
-   ========================================================================== */
+/* Gris Pizarra */
+:root[data-theme="slate"] {
+    --primary: #475569;
+    --primary-light: #94a3b8;
+    --primary-dark: #1e293b;
+    --primary-rgba: rgba(71, 85, 105, 0.1);
+}
+:root[data-mode="light"][data-theme="slate"] { --bg-main: #f8fafc; --sidebar-panel-bg: #f1f5f9; }
+:root[data-mode="dark"][data-theme="slate"] { --bg-main: #0b0f19; --sidebar-panel-bg: #111827; }
 
-/* Fondos y textos base */
-.bg-main {
-    background-color: var(--bg-main) !important;
+/* Índigo */
+:root[data-theme="indigo"] {
+    --primary: #4f46e5;
+    --primary-light: #818cf8;
+    --primary-dark: #312e81;
+    --primary-rgba: rgba(79, 70, 229, 0.1);
 }
-.text-main {
-    color: var(--text-main) !important;
-}
-.bg-card {
-    background-color: var(--card-bg) !important;
-}
-.border-card {
-    border-color: var(--card-border) !important;
-}
+:root[data-mode="light"][data-theme="indigo"] { --bg-main: #f5f3ff; --sidebar-panel-bg: #ece9fe; }
+:root[data-mode="dark"][data-theme="indigo"] { --bg-main: #06040d; --sidebar-panel-bg: #0b081a; }
 
-/* Overrides de color primario en Tailwind */
-.bg-primary {
-    background-color: var(--primary) !important;
+/* Rojo */
+:root[data-theme="red"] {
+    --primary: #dc2626;
+    --primary-light: #f87171;
+    --primary-dark: #7f1d1d;
+    --primary-rgba: rgba(220, 38, 38, 0.1);
 }
-.text-primary {
-    color: var(--primary) !important;
-}
-.border-primary {
-    border-color: var(--primary) !important;
-}
-.hover\:bg-primary-dark:hover {
-    background-color: var(--primary-dark) !important;
-}
-.hover\:text-primary-light:hover {
-    color: var(--primary-light) !important;
-}
+:root[data-mode="light"][data-theme="red"] { --bg-main: #fff5f5; --sidebar-panel-bg: #ffe3e3; }
+:root[data-mode="dark"][data-theme="red"] { --bg-main: #0c0202; --sidebar-panel-bg: #150505; }
 
-/* Overrides en Bootstrap Elements */
+/* Cian */
+:root[data-theme="cyan"] {
+    --primary: #0891b2;
+    --primary-light: #67e8f9;
+    --primary-dark: #164e63;
+    --primary-rgba: rgba(8, 145, 178, 0.1);
+}
+:root[data-mode="light"][data-theme="cyan"] { --bg-main: #ecfeff; --sidebar-panel-bg: #cffafe; }
+:root[data-mode="dark"][data-theme="cyan"] { --bg-main: #020b0e; --sidebar-panel-bg: #04161c; }
+
+/* Esmeralda */
+:root[data-theme="emerald"] {
+    --primary: #059669;
+    --primary-light: #34d399;
+    --primary-dark: #064e3b;
+    --primary-rgba: rgba(5, 150, 105, 0.1);
+}
+:root[data-mode="light"][data-theme="emerald"] { --bg-main: #ecfdf5; --sidebar-panel-bg: #d1fae5; }
+:root[data-mode="dark"][data-theme="emerald"] { --bg-main: #010c08; --sidebar-panel-bg: #031810; }
+
+/* Violeta */
+:root[data-theme="violet"] {
+    --primary: #7c3aed;
+    --primary-light: #a78bfa;
+    --primary-dark: #4c1d95;
+    --primary-rgba: rgba(124, 58, 237, 0.1);
+}
+:root[data-mode="light"][data-theme="violet"] { --bg-main: #f9f5ff; --sidebar-panel-bg: #f3ebfe; }
+:root[data-mode="dark"][data-theme="violet"] { --bg-main: #08040d; --sidebar-panel-bg: #10081a; }
+
+/* Marrón */
+:root[data-theme="brown"] {
+    --primary: #78350f;
+    --primary-light: #b45309;
+    --primary-dark: #451a03;
+    --primary-rgba: rgba(120, 53, 15, 0.1);
+}
+:root[data-mode="light"][data-theme="brown"] { --bg-main: #fffbeb; --sidebar-panel-bg: #fef3c7; }
+:root[data-mode="dark"][data-theme="brown"] { --bg-main: #0c0502; --sidebar-panel-bg: #140903; }
+
+/* Rosa Chicle */
+:root[data-theme="pink"] {
+    --primary: #db2777;
+    --primary-light: #f472b6;
+    --primary-dark: #831843;
+    --primary-rgba: rgba(219, 39, 119, 0.1);
+}
+:root[data-mode="light"][data-theme="pink"] { --bg-main: #fdf2f8; --sidebar-panel-bg: #fce7f3; }
+:root[data-mode="dark"][data-theme="pink"] { --bg-main: #0c0207; --sidebar-panel-bg: #15040c; }
+
+/* --------------------------------------------------------------------------
+   4. VINCULACIÓN DINÁMICA DE CLASES UTILITY (TAILWIND & BOOTSTRAP OVERRIDES)
+   -------------------------------------------------------------------------- */
+/* Fondos y superficies */
+.bg-main { background-color: var(--bg-main) !important; }
+.text-main { color: var(--text-main) !important; }
+.bg-card { background-color: var(--card-bg) !important; }
+.border-card { border-color: var(--card-border) !important; }
+
+/* Vinculación de color primario */
+.bg-primary { background-color: var(--primary) !important; }
+.text-primary { color: var(--primary) !important; }
+.border-primary { border-color: var(--primary) !important; }
+.hover\:bg-primary-dark:hover { background-color: var(--primary-dark) !important; }
+.hover\:text-primary-light:hover { color: var(--primary-light) !important; }
+
+/* Sobrescritura de botones Bootstrap */
 .btn-primary {
     background-color: var(--primary) !important;
     border-color: var(--primary) !important;
@@ -149,20 +269,20 @@
     border-color: var(--primary-dark) !important;
 }
 
-.text-teal-600, .text-teal-400 {
-    color: var(--primary) !important;
-}
-.bg-teal-600 {
-    background-color: var(--primary) !important;
-}
+.text-teal-600, .text-teal-400 { color: var(--primary) !important; }
+.bg-teal-600 { background-color: var(--primary) !important; }
 
-/* Clases de Tipografía Personalizadas para contrarrestar forzados de navegador */
-.text-title-custom {
-    color: var(--text-title) !important;
-}
-.text-subtitle-custom {
-    color: var(--text-subtitle) !important;
-}
-.text-muted-custom {
-    color: var(--text-muted) !important;
+/* Tipografía explícita */
+.text-title-custom { color: var(--text-title) !important; }
+.text-subtitle-custom { color: var(--text-subtitle) !important; }
+.text-muted-custom { color: var(--text-muted) !important; }
+
+/* Bindings Dinámicos M3 */
+:root {
+    --md-sys-color-primary: var(--primary, #0f766e);
+    --md-sys-color-primary-hover: var(--primary-light, #0d9488);
+    --md-sys-color-on-primary: #ffffff;
+    --md-sys-color-primary-container: var(--primary-rgba, rgba(15, 118, 110, 0.12));
+    --md-sys-color-on-primary-container: var(--primary, #0f766e);
+    --md-sys-color-primary-rgba: var(--primary-rgba, rgba(15, 118, 110, 0.15));
 }

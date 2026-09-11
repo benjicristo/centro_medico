@@ -1,0 +1,198 @@
+/* ==========================================================================
+   MATERIAL DESIGN 3 / MATERIAL YOU (MATERIAL WEB) DESIGN SYSTEM TOKENS
+   ========================================================================== */
+
+/* 1. COMPONENTES M3: TARJETAS (CARDS) */
+.m3-card,
+.card {
+    background-color: var(--md-sys-color-surface-container, var(--card-bg, #ffffff)) !important;
+    color: var(--md-sys-color-on-surface, var(--text-main, #1e293b)) !important;
+    border-radius: var(--md-shape-corner-large, 20px) !important;
+    border: 1px solid var(--md-sys-color-outline-variant, var(--card-border, #e2e8f0)) !important;
+    box-shadow: var(--md-elevation-1, 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04)) !important;
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+.m3-card-elevated,
+.card-elevated {
+    box-shadow: var(--md-elevation-2, 0 3px 6px rgba(0,0,0,0.08), 0 2px 4px rgba(0,0,0,0.05)) !important;
+}
+
+.m3-card:hover,
+.card:hover {
+    box-shadow: var(--md-elevation-2, 0 4px 12px rgba(0,0,0,0.12)) !important;
+    border-color: var(--md-sys-color-outline, var(--primary, #0f766e)) !important;
+}
+
+/* 2. COMPONENTES M3: BOTONES (BUTTONS) */
+/* Filled Button (Primary) */
+.m3-btn-filled,
+.btn-primary,
+.swal2-confirm {
+    background-color: var(--md-sys-color-primary, var(--primary, #0f766e)) !important;
+    color: var(--md-sys-color-on-primary, #ffffff) !important;
+    border: none !important;
+    border-radius: var(--md-shape-corner-full, 9999px) !important;
+    padding: 10px 24px !important;
+    font-weight: 700 !important;
+    font-size: 0.875rem !important;
+    letter-spacing: 0.01em !important;
+    box-shadow: var(--md-elevation-1, 0 2px 4px rgba(0,0,0,0.1)) !important;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 8px !important;
+}
+
+.m3-btn-filled:hover,
+.btn-primary:hover,
+.swal2-confirm:hover {
+    background-color: var(--md-sys-color-primary-hover, var(--primary-light, #0d9488)) !important;
+    box-shadow: var(--md-elevation-2, 0 4px 8px rgba(0,0,0,0.18)) !important;
+    transform: translateY(-1px) !important;
+}
+
+/* Tonal Button (Secondary Action) */
+.m3-btn-tonal,
+.btn-secondary {
+    background-color: var(--md-sys-color-primary-container, rgba(15, 118, 110, 0.12)) !important;
+    color: var(--md-sys-color-on-primary-container, var(--primary, #0f766e)) !important;
+    border: 1px solid var(--md-sys-color-outline-variant, transparent) !important;
+    border-radius: var(--md-shape-corner-full, 9999px) !important;
+    padding: 10px 20px !important;
+    font-weight: 700 !important;
+    font-size: 0.875rem !important;
+    transition: all 0.2s ease !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 8px !important;
+}
+
+.m3-btn-tonal:hover,
+.btn-secondary:hover {
+    background-color: var(--md-sys-color-primary-container-hover, rgba(15, 118, 110, 0.2)) !important;
+    transform: translateY(-1px) !important;
+}
+
+/* Outlined Button */
+.m3-btn-outlined,
+.btn-outline-secondary {
+    background-color: transparent !important;
+    color: var(--md-sys-color-on-surface, var(--text-main, #1e293b)) !important;
+    border: 1.5px solid var(--md-sys-color-outline, #cbd5e1) !important;
+    border-radius: var(--md-shape-corner-full, 9999px) !important;
+    padding: 10px 20px !important;
+    font-weight: 700 !important;
+    font-size: 0.875rem !important;
+    transition: all 0.2s ease !important;
+}
+
+.m3-btn-outlined:hover,
+.btn-outline-secondary:hover {
+    background-color: var(--md-sys-color-primary-container, rgba(15, 118, 110, 0.08)) !important;
+    color: var(--md-sys-color-primary, var(--primary, #0f766e)) !important;
+    border-color: var(--md-sys-color-primary, var(--primary, #0f766e)) !important;
+}
+
+/* 3. COMPONENTES M3: INPUTS Y FORMULARIOS (TEXT FIELDS) */
+.m3-input,
+.form-control,
+.form-select {
+    background-color: var(--md-sys-color-surface-container, var(--card-bg, #ffffff)) !important;
+    color: var(--md-sys-color-on-surface, var(--text-main, #1e293b)) !important;
+    border: 1.5px solid var(--md-sys-color-outline-variant, #cbd5e1) !important;
+    border-radius: var(--md-shape-corner-small, 12px) !important;
+    padding: 12px 16px !important;
+    font-size: 0.875rem !important;
+    font-weight: 600 !important;
+    transition: all 0.2s ease !important;
+}
+
+.m3-input:focus,
+.form-control:focus,
+.form-select:focus {
+    border-color: var(--md-sys-color-primary, var(--primary, #0f766e)) !important;
+    box-shadow: 0 0 0 3px var(--md-sys-color-primary-rgba, rgba(15, 118, 110, 0.15)) !important;
+    outline: none !important;
+}
+
+/* 4. NAVIGATION DRAWER (SIDEBAR ESTILO MATERIAL DESIGN 3) */
+.m3-nav-item,
+.sidebar-link {
+    display: flex !important;
+    align-items: center !important;
+    gap: 12px !important;
+    padding: 12px 20px !important;
+    border-radius: var(--md-shape-corner-full, 9999px) !important;
+    color: var(--md-sys-color-on-surface-variant, var(--text-muted, #64748b)) !important;
+    font-weight: 700 !important;
+    font-size: 0.875rem !important;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    text-decoration: none !important;
+    margin-bottom: 4px !important;
+}
+
+.m3-nav-item:hover,
+.sidebar-link:hover {
+    background-color: var(--md-sys-color-surface-hover, rgba(15, 118, 110, 0.08)) !important;
+    color: var(--md-sys-color-primary, var(--primary, #0f766e)) !important;
+}
+
+.m3-nav-item.active,
+.sidebar-link.active {
+    background-color: var(--md-sys-color-primary-container, rgba(15, 118, 110, 0.15)) !important;
+    color: var(--md-sys-color-on-primary-container, var(--primary, #0f766e)) !important;
+    font-weight: 800 !important;
+}
+
+/* 5. M3 CHIPS & BADGES */
+.m3-chip,
+.badge {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    padding: 6px 14px !important;
+    border-radius: var(--md-shape-corner-full, 9999px) !important;
+    font-size: 0.75rem !important;
+    font-weight: 800 !important;
+    background-color: var(--md-sys-color-primary-container, rgba(15, 118, 110, 0.1)) !important;
+    color: var(--md-sys-color-on-primary-container, var(--primary, #0f766e)) !important;
+    border: 1px solid var(--md-sys-color-outline-variant, rgba(15, 118, 110, 0.2)) !important;
+}
+
+/* 6. M3 TOP APP BAR */
+.topbar,
+.navbar-system {
+    background-color: var(--md-sys-color-surface, var(--topbar-bg, #ffffff)) !important;
+    border-bottom: 1px solid var(--md-sys-color-outline-variant, var(--card-border, #e2e8f0)) !important;
+    box-shadow: var(--md-elevation-1, 0 1px 3px rgba(0,0,0,0.05)) !important;
+    backdrop-filter: blur(12px) !important;
+}
+
+/* 7. DATATABLES ESTILIZADO M3 */
+.dataTables_wrapper .dataTables_paginate .paginate_button.current {
+    background: var(--md-sys-color-primary, var(--primary, #0f766e)) !important;
+    color: #ffffff !important;
+    border-radius: 9999px !important;
+    border: none !important;
+    font-weight: 800 !important;
+}
+
+.dataTables_wrapper .dataTables_paginate .paginate_button:hover {
+    background: var(--md-sys-color-primary-container, rgba(15, 118, 110, 0.15)) !important;
+    color: var(--md-sys-color-primary, var(--primary, #0f766e)) !important;
+    border-radius: 9999px !important;
+    border: none !important;
+}
+
+table.dataTable thead,
+table.dataTable thead tr,
+table.dataTable thead th {
+    background-color: var(--md-sys-color-surface-container, #f1f5f9) !important;
+    background: var(--md-sys-color-surface-container, #f1f5f9) !important;
+    color: var(--md-sys-color-on-surface, var(--text-title, #0f172a)) !important;
+    font-weight: 800 !important;
+    border-bottom: 2px solid var(--md-sys-color-outline-variant, #cbd5e1) !important;
+}

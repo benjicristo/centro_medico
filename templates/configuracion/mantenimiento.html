@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Mantenimiento y Caché del Sistema - Centro Médico Escóbar{% endblock %}
+
+{% block breadcrumb %}Configuración / Mantenimiento y Caché{% endblock %}
+
+{% block content %}
+<div class="w-full max-w-7xl mx-auto space-y-6 sm:space-y-8 px-1 sm:px-2 lg:px-4">
+
+    <!-- Header Principal Membretado y Responsivo -->
+    <div class="p-5 sm:p-6 rounded-2xl sm:rounded-3xl bg-card border border-card shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4 transition-all duration-300">
+        <div class="space-y-1.5 max-w-2xl">
+            <div class="flex items-center gap-2 flex-wrap">
+                <span class="badge bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-black py-1 px-3 rounded-full border border-amber-500/20 uppercase tracking-wider">
+                    <i class="fa-solid fa-screwdriver-wrench mr-1"></i> Mantenimiento de Sistema
+                </span>
+                <span class="badge bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-black py-1 px-3 rounded-full border border-emerald-500/20 uppercase tracking-wider">
+                    <i class="fa-solid fa-shield-check mr-1"></i> Estado Óptimo
+                </span>
+            </div>
+            <h2 class="text-lg sm:text-xl font-black text-title-custom m-0 tracking-tight">
+                Mantenimiento, Caché y Rendimiento del Sistema
+            </h2>
+            <p class="text-xs text-muted-custom font-medium m-0 leading-relaxed">
+                Herramientas dedicadas para purgar la memoria del servidor, desregistrar cachés locales del navegador (PWA) y forzar la actualización instantánea de cambios sin perder tu sesión activa.
+            </p>
+        </div>
+
+        <div class="w-full md:w-auto flex flex-col sm:flex-row items-center gap-2.5 shrink-0">
+            <button type="button" onclick="purgarCacheYSistema()" class="w-full sm:w-auto btn btn-warning px-5 py-3 rounded-xl sm:rounded-2xl text-xs font-black uppercase tracking-wider text-white shadow-md flex items-center justify-center gap-2 border-0 hover:bg-amber-600 transition-all">
+                <i class="fa-solid fa-broom text-sm"></i>
+                <span>Purgar Caché y Refrescar</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Malla de Módulos de Mantenimiento (100% Responsivo: 1 col móvil, 2 col tablet, 3 col pc) -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+
+        <!-- Card 1: Caché del Servidor Django -->
+        <div class="p-5 sm:p-6 rounded-2xl sm:rounded-3xl bg-card border border-card shadow-sm flex flex-col justify-between space-y-4 hover:border-teal-500/40 transition-all duration-300">
+            <div class="space-y-3">
+                <div class="w-12 h-12 rounded-2xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center text-xl font-black shrink-0">
+                    <i class="fa-solid fa-server"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm sm:text-base font-extrabold text-title-custom m-0">
+                        Caché del Servidor Backend
+                    </h3>
+                    <p class="text-xs text-muted-custom font-medium mt-1 leading-relaxed">
+                        Limpia las consultas de base de datos en memoria y las vistas renderizadas en el servidor Django (<code class="text-[11px] font-mono text-teal-600">cache.clear()</code>).
+                    </p>
+                </div>
+            </div>
+            
+            <div class="pt-3 border-t border-card flex items-center justify-between text-xs">
+                <span class="font-bold text-muted-custom">Estado Servidor:</span>
+                <span class="font-black text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                    <i class="fa-solid fa-circle text-[8px]"></i> Activo (Memory DB)
+                </span>
+            </div>
+        </div>
+
+        <!-- Card 2: Caché Local PWA & Service Worker -->
+        <div class="p-5 sm:p-6 rounded-2xl sm:rounded-3xl bg-card border border-card shadow-sm flex flex-col justify-between space-y-4 hover:border-indigo-500/40 transition-all duration-300">
+            <div class="space-y-3">
+                <div class="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-xl font-black shrink-0">
+                    <i class="fa-solid fa-microchip"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm sm:text-base font-extrabold text-title-custom m-0">
+                        Service Worker y PWA Offline
+                    </h3>
+                    <p class="text-xs text-muted-custom font-medium mt-1 leading-relaxed">
+                        Desregistra los workers en segundo plano y elimina los archivos estáticos HTML/JS/CSS almacenados localmente en la Cache Storage API.
+                    </p>
+                </div>
+            </div>
+
+            <div class="pt-3 border-t border-card flex items-center justify-between text-xs">
+                <span class="font-bold text-muted-custom">PWA Storage:</span>
+                <span class="font-black text-indigo-600 dark:text-indigo-400 flex items-center gap-1">
+                    <i class="fa-solid fa-check text-[10px]"></i> Sincronizado
+                </span>
+            </div>
+        </div>
+
+        <!-- Card 3: Recarga Dura Inteligente Bypass -->
+        <div class="p-5 sm:p-6 rounded-2xl sm:rounded-3xl bg-card border border-card shadow-sm flex flex-col justify-between space-y-4 hover:border-amber-500/40 transition-all duration-300 md:col-span-2 lg:col-span-1">
+            <div class="space-y-3">
+                <div class="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center text-xl font-black shrink-0">
+                    <i class="fa-solid fa-arrows-rotate"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm sm:text-base font-extrabold text-title-custom m-0">
+                        Recarga Inteligente sin Perder Sesión
+                    </h3>
+                    <p class="text-xs text-muted-custom font-medium mt-1 leading-relaxed">
+                        Fuerza al navegador a solicitar todos los recursos con un parámetro de tiempo único (<code class="text-[11px] font-mono text-amber-600">?_v=timestamp</code>) manteniendo tu sesión abierta.
+                    </p>
+                </div>
+            </div>
+
+            <div class="pt-3 border-t border-card flex items-center justify-between text-xs">
+                <span class="font-bold text-muted-custom">Sesión Activa:</span>
+                <span class="font-black text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                    <i class="fa-solid fa-lock text-[10px]"></i> Protegida (Cookies OK)
+                </span>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Panel de Diagnóstico e Información del Sistema -->
+    <div class="p-5 sm:p-6 rounded-2xl sm:rounded-3xl bg-card border border-card shadow-sm space-y-5">
+        <div class="flex items-center justify-between border-b border-card pb-4">
+            <h3 class="text-sm sm:text-base font-black text-title-custom uppercase tracking-wider m-0 flex items-center gap-2">
+                <i class="fa-solid fa-gauge-high text-primary"></i> Diagnóstico de Recursos del Navegador
+            </h3>
+            <span class="text-[10px] font-extrabold text-primary uppercase tracking-wider bg-primary/10 px-2.5 py-1 rounded-full">
+                Tiempo Real
+            </span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="p-4 rounded-2xl bg-slate-500/5 border border-card space-y-1">
+                <span class="text-[10px] font-bold text-muted-custom uppercase block">Navegador Activo</span>
+                <span id="diag-browser" class="text-xs font-black text-title-custom block truncate">Detectando...</span>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-slate-500/5 border border-card space-y-1">
+                <span class="text-[10px] font-bold text-muted-custom uppercase block">Plataforma / SO</span>
+                <span id="diag-os" class="text-xs font-black text-title-custom block truncate">Detectando...</span>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-slate-500/5 border border-card space-y-1">
+                <span class="text-[10px] font-bold text-muted-custom uppercase block">Estado de Red</span>
+                <span id="diag-online" class="text-xs font-black text-emerald-600 dark:text-emerald-400 block flex items-center gap-1">
+                    <i class="fa-solid fa-wifi text-[10px]"></i> Online (Conectado)
+                </span>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-slate-500/5 border border-card space-y-1">
+                <span class="text-[10px] font-bold text-muted-custom uppercase block">Sede Asignada</span>
+                <span class="text-xs font-black text-primary block truncate">
+                    {{ clinica_actual.nombre|default:"Centro Médico Principal" }}
+                </span>
+            </div>
+        </div>
+
+        <div class="pt-4 border-t border-card flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+            <span class="text-muted-custom font-medium text-center sm:text-left">
+                <i class="fa-solid fa-circle-info text-primary mr-1"></i> Si realiza cambios en el código o estilos CSS, use el botón superior para ver los cambios al instante.
+            </span>
+            <button type="button" onclick="purgarCacheYSistema()" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-slate-500/10 hover:bg-amber-500 hover:text-white text-title-custom font-bold transition-all text-xs border border-card flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-broom"></i> Ejecutar Limpieza Ahora
+            </button>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        // Diagnóstico en vivo del navegador
+        const ua = navigator.userAgent;
+        let browserName = "Navegador Web";
+        if (ua.includes("Chrome")) browserName = "Google Chrome";
+        else if (ua.includes("Firefox")) browserName = "Mozilla Firefox";
+        else if (ua.includes("Safari")) browserName = "Apple Safari";
+        else if (ua.includes("Edg")) browserName = "Microsoft Edge";
+
+        const browserEl = document.getElementById('diag-browser');
+        const osEl = document.getElementById('diag-os');
+        const onlineEl = document.getElementById('diag-online');
+
+        if (browserEl) browserEl.textContent = browserName;
+        if (osEl) osEl.textContent = navigator.platform || "Sistema Operativo";
+        if (onlineEl) {
+            if (navigator.onLine) {
+                onlineEl.innerHTML = '<i class="fa-solid fa-wifi text-[10px]"></i> En Línea (Online)';
+                onlineEl.className = 'text-xs font-black text-emerald-600 dark:text-emerald-400 block';
+            } else {
+                onlineEl.innerHTML = '<i class="fa-solid fa-wifi-slash text-[10px]"></i> Sin Conexión (Offline)';
+                onlineEl.className = 'text-xs font-black text-rose-600 dark:text-rose-400 block';
+            }
+        }
+    });
+</script>
+{% endblock %}

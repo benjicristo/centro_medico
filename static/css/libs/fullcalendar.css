@@ -1,44 +1,94 @@
-/* Overrides de FullCalendar para integrarse con el diseño dinámico */
+/* ==========================================================================
+   FULLCALENDAR ESTILO MATERIAL DESIGN 3 / MATERIAL YOU (ESPAÑOL)
+   ========================================================================== */
+
+/* Botones Principales M3 (Píldoras) */
 .fc .fc-button-primary {
-    background-color: var(--primary) !important;
-    border-color: var(--primary) !important;
-    text-transform: capitalize;
+    background-color: var(--md-sys-color-primary, var(--primary, #0f766e)) !important;
+    border-color: var(--md-sys-color-primary, var(--primary, #0f766e)) !important;
+    color: var(--md-sys-color-on-primary, #ffffff) !important;
+    border-radius: var(--md-shape-corner-full, 9999px) !important;
+    padding: 8px 18px !important;
+    font-weight: 700 !important;
+    font-size: 0.825rem !important;
+    text-transform: capitalize !important;
+    box-shadow: var(--md-elevation-1, 0 1px 3px rgba(0,0,0,0.1)) !important;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
 }
 
 .fc .fc-button-primary:hover, 
 .fc .fc-button-primary:active,
 .fc .fc-button-primary:focus {
-    background-color: var(--primary-dark) !important;
-    border-color: var(--primary-dark) !important;
-    box-shadow: none !important;
+    background-color: var(--md-sys-color-primary-hover, var(--primary-light, #0d9488)) !important;
+    border-color: var(--md-sys-color-primary-hover, var(--primary-light, #0d9488)) !important;
+    box-shadow: var(--md-elevation-2, 0 4px 8px rgba(0,0,0,0.15)) !important;
+    transform: translateY(-1px) !important;
 }
 
 .fc .fc-button-primary:disabled {
-    background-color: var(--card-border) !important;
-    border-color: var(--card-border) !important;
-    color: var(--text-main) !important;
-    opacity: 0.6;
+    background-color: var(--md-sys-color-surface-container, var(--card-border, #e2e8f0)) !important;
+    border-color: var(--md-sys-color-outline-variant, var(--card-border, #e2e8f0)) !important;
+    color: var(--md-sys-color-on-surface-variant, var(--text-muted, #64748b)) !important;
+    opacity: 0.6 !important;
+    box-shadow: none !important;
 }
 
+/* Título Principal del Calendario */
+.fc .fc-toolbar-title {
+    font-size: 1.25rem !important;
+    font-weight: 900 !important;
+    color: var(--md-sys-color-on-surface, var(--text-title, #0f172a)) !important;
+    letter-spacing: -0.01em !important;
+}
+
+/* Día Actual Destacado (Hoy) */
 .fc .fc-daygrid-day.fc-day-today {
-    background-color: var(--primary-rgba) !important;
+    background-color: var(--md-sys-color-primary-container, rgba(15, 118, 110, 0.12)) !important;
 }
 
-.fc td, .fc th {
-    border-color: var(--card-border) !important;
+.fc .fc-daygrid-day.fc-day-today .fc-daygrid-day-number {
+    background-color: var(--md-sys-color-primary, var(--primary, #0f766e)) !important;
+    color: #ffffff !important;
+    border-radius: 9999px !important;
+    padding: 2px 8px !important;
+    font-weight: 800 !important;
 }
 
+/* Bordes y Estructura M3 */
+.fc td, .fc th,
 .fc .fc-theme-standard td, 
 .fc .fc-theme-standard th {
-    border-color: var(--card-border) !important;
+    border-color: var(--md-sys-color-outline-variant, var(--card-border, #e2e8f0)) !important;
 }
 
+/* Cabecera de Días de la Semana */
 .fc-col-header-cell {
-    background-color: var(--bg-main) !important;
-    color: var(--text-main) !important;
-    padding: 8px 0 !important;
+    background-color: var(--md-sys-color-surface-container, #f8fafc) !important;
+    color: var(--md-sys-color-on-surface, var(--text-title, #0f172a)) !important;
+    padding: 12px 0 !important;
+    font-weight: 800 !important;
+    font-size: 0.8rem !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.05em !important;
 }
 
+/* Tarjetas de Evento M3 */
+.fc-event {
+    border-radius: var(--md-shape-corner-small, 8px) !important;
+    padding: 3px 6px !important;
+    font-size: 0.8rem !important;
+    font-weight: 700 !important;
+    box-shadow: var(--md-elevation-1, 0 1px 2px rgba(0,0,0,0.1)) !important;
+    border: none !important;
+    transition: transform 0.15s ease !important;
+}
+
+.fc-event:hover {
+    transform: scale(1.02) !important;
+    box-shadow: var(--md-elevation-2, 0 3px 6px rgba(0,0,0,0.15)) !important;
+}
+
+/* Hover en Filas de Vista Lista */
 .fc .fc-list-event:hover td {
-    background-color: var(--primary-rgba) !important;
+    background-color: var(--md-sys-color-primary-container, rgba(15, 118, 110, 0.1)) !important;
 }

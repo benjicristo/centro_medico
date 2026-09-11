@@ -1,0 +1,199 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Respaldos y Restauración - Centro Médico Escóbar{% endblock %}
+{% block breadcrumb %}Configuración / Copias de Seguridad{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'vendor/datatables/jquery.dataTables.min.css' %}">
+<link rel="stylesheet" href="{% static 'vendor/datatables/buttons.dataTables.min.css' %}">
+<link rel="stylesheet" href="{% static 'vendor/datatables/responsive.dataTables.min.css' %}">
+<link rel="stylesheet" href="{% static 'css/libs/datatables.css' %}?v=1.0.9">
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Header Principal -->
+    <div class="p-6 rounded-3xl bg-card border border-card shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div class="flex items-center gap-4">
+            <div class="w-14 h-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center text-2xl font-black shadow-inner shrink-0">
+                <i class="fa-solid fa-database"></i>
+            </div>
+            <div>
+                <h2 class="text-lg font-black text-title-custom uppercase tracking-wider m-0">Respaldos y Copias de Seguridad</h2>
+                <p class="text-xs text-muted-custom font-medium mt-1 m-0">Genera copias de seguridad de la base de datos o restaura información previamente respaldada.</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2">
+            <span class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 flex items-center gap-1.5">
+                <i class="fa-solid fa-shield-halved"></i> Protección de Datos
+            </span>
+        </div>
+    </div>
+
+    <!-- Rejilla de Acciones Principales -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        
+        <!-- Tarjeta 1: Generar Copia de Seguridad -->
+        <div class="p-6 rounded-3xl bg-card border border-card shadow-sm space-y-5">
+            <div class="flex items-center gap-3 border-b border-card pb-4">
+                <div class="w-10 h-10 rounded-2xl bg-primary/10 text-primary flex items-center justify-center text-lg font-black shrink-0">
+                    <i class="fa-solid fa-cloud-arrow-down"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0">Generar Copia de Seguridad</h3>
+                    <p class="text-xs text-muted-custom font-medium m-0 mt-0.5">Crea un archivo descargable con los datos seleccionados.</p>
+                </div>
+            </div>
+
+            <form method="POST" action="{% url 'panel_respaldos' %}" class="space-y-4">
+                {% csrf_token %}
+                <input type="hidden" name="accion_type" value="generar">
+
+                <div>
+                    <label class="block text-xs font-bold text-subtitle-custom uppercase mb-2">Información a Respaldar</label>
+                    <select name="alcance" class="form-select m3-input w-full">
+                        <option value="FULL">Sistema Completo (Todos los Datos)</option>
+                        <option value="USUARIOS">Personal y Cuentas de Usuario</option>
+                        <option value="CLINICA">Centros Médicos, Sedes y Consultorios</option>
+                        <option value="AUDITORIA">Historial de Auditoría y Actividad</option>
+                    </select>
+                </div>
+
+                <div class="p-3 rounded-2xl bg-slate-500/5 border border-slate-200/60 dark:border-slate-800 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-file-code text-primary text-sm"></i>
+                        <span class="text-xs font-bold text-title-custom">Formato del Archivo:</span>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full text-[11px] font-black bg-primary/10 text-primary border border-primary/20">.JSON Legible</span>
+                </div>
+
+                <button type="submit" class="btn btn-primary w-full py-3 rounded-xl text-xs font-black uppercase tracking-wider shadow-sm flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-download"></i> Crear y Descargar Respaldo
+                </button>
+            </form>
+        </div>
+
+        <!-- Tarjeta 2: Restaurar Información -->
+        <div class="p-6 rounded-3xl bg-card border border-card shadow-sm space-y-5">
+            <div class="flex items-center gap-3 border-b border-card pb-4">
+                <div class="w-10 h-10 rounded-2xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center text-lg font-black shrink-0">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0">Restaurar Información</h3>
+                    <p class="text-xs text-muted-custom font-medium m-0 mt-0.5">Sube un archivo de respaldo para recuperar datos.</p>
+                </div>
+            </div>
+
+            <form method="POST" action="{% url 'panel_respaldos' %}" enctype="multipart/form-data" class="space-y-4" onsubmit="return confirm('¿Confirma que desea restaurar este respaldo en el sistema? Se importarán los registros contenidos.');">
+                {% csrf_token %}
+                <input type="hidden" name="accion_type" value="restaurar">
+
+                <div>
+                    <label class="block text-xs font-bold text-subtitle-custom uppercase mb-2">Seleccionar Archivo de Respaldo (.json)</label>
+                    <input type="file" name="archivo_backup" accept=".json, .jsonl" required class="form-input m3-input w-full file:mr-4 file:py-1.5 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-emerald-600 file:text-white cursor-pointer text-xs">
+                </div>
+
+                <div class="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-700 dark:text-amber-300 font-medium flex items-center gap-2">
+                    <i class="fa-solid fa-triangle-exclamation text-base text-amber-500 shrink-0"></i>
+                    <span><strong>Nota:</strong> Los datos contenidos en el archivo se importarán y actualizarán de forma segura en la base de datos.</span>
+                </div>
+
+                <button type="submit" class="btn btn-success w-full py-3 rounded-xl text-xs font-black uppercase tracking-wider shadow-sm bg-emerald-600 hover:bg-emerald-700 text-white border-0 flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-rotate-left"></i> Iniciar Restauración de Datos
+                </button>
+            </form>
+        </div>
+
+    </div>
+
+    <!-- Tabla Historial de Copias de Seguridad -->
+    <div class="p-6 rounded-3xl bg-card border border-card shadow-sm space-y-4">
+        <div class="flex items-center justify-between border-b border-card pb-3">
+            <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0 flex items-center gap-2">
+                <i class="fa-solid fa-clock-rotate-left text-primary"></i> Copias de Seguridad Generadas
+            </h3>
+            <span class="text-[10px] font-bold text-muted-custom uppercase">Historial Reciente</span>
+        </div>
+
+        <table id="tabla-respaldos" class="table table-hover align-middle w-full" style="min-width: 820px !important;">
+            <thead>
+                <tr class="border-b border-card">
+                    <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Fecha y Hora</th>
+                    <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Nombre del Archivo</th>
+                    <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Alcance</th>
+                    <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Tamaño</th>
+                    <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Generado por</th>
+                    <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3 text-end">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for b in backups %}
+                <tr class="border-b border-card hover:bg-slate-500/5 transition-colors">
+                    <td class="py-3 text-xs font-bold text-title-custom whitespace-nowrap">
+                        <i class="fa-regular fa-calendar text-primary mr-1"></i> {{ b.fecha_creacion|date:"d/m/Y H:i:s" }}
+                    </td>
+                    <td class="py-3 text-xs font-mono font-bold text-title-custom whitespace-nowrap">
+                        {{ b.nombre_archivo }}
+                    </td>
+                    <td class="py-3 text-xs font-semibold text-subtitle-custom whitespace-nowrap">
+                        {{ b.get_alcance_display }}
+                    </td>
+                    <td class="py-3 text-xs font-mono font-extrabold text-emerald-600 whitespace-nowrap">
+                        {{ b.get_tamano_formateado }}
+                    </td>
+                    <td class="py-3 text-xs font-medium text-muted-custom whitespace-nowrap">
+                        {{ b.usuario.email|default:"Sistema" }}
+                    </td>
+                    <td class="py-3 px-4 text-end whitespace-nowrap">
+                        <div class="flex items-center justify-end gap-1.5">
+                            <a href="{% url 'descargar_backup' b.id %}" 
+                               class="btn-action-icon btn-action-icon-teal" 
+                               title="Descargar Respaldo JSON">
+                                <i class="fa-solid fa-download"></i>
+                            </a>
+                            <form action="{% url 'eliminar_backup' b.id %}" method="POST" class="inline" onsubmit="return confirm('¿Desea eliminar permanentemente este archivo de respaldo?');">
+                                {% csrf_token %}
+                                <button type="submit" 
+                                        class="btn-action-icon btn-action-icon-danger" 
+                                        title="Eliminar Respaldo Permanentemente">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="text-center py-6 text-xs font-bold text-muted-custom">
+                        No se han generado copias de seguridad aún. Utilice el formulario superior para crear la primera.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'vendor/datatables/jquery.dataTables.min.js' %}"></script>
+<script src="{% static 'vendor/datatables/dataTables.buttons.min.js' %}"></script>
+<script src="{% static 'vendor/datatables/buttons.html5.min.js' %}"></script>
+<script src="{% static 'vendor/datatables/buttons.print.min.js' %}"></script>
+<script src="{% static 'vendor/datatables/jszip.min.js' %}"></script>
+<script src="{% static 'js/datatables-config.js' %}?v=5.0.0"></script>
+<script>
+    $(document).ready(function() {
+        $('#tabla-respaldos').DataTable({
+            pageLength: 5,
+            order: [[0, 'desc']],
+            columnDefs: [
+                { orderable: false, targets: 5 }
+            ]
+        });
+    });
+</script>
+{% endblock %}

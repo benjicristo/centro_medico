@@ -2,12 +2,34 @@
    ESTRUCTURA DE SCROLL INDEPENDIENTE (ANTI-DESPLAZAMIENTO GLOBAL)
    ========================================================================== */
 
-/* Evita que el body completo escrolee */
+/* Estilos globales para el body y tipografía unificada Chrome UI Style v1.2 */
+html, body, button, input, select, textarea, table, th, td {
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* Excepción explícita para preservar los iconos vectoriales de FontAwesome */
+.fa, .fas, .far, .fab, .fa-solid, .fa-regular, .fa-brands, [class^="fa-"], [class*=" fa-"] {
+    font-family: "Font Awesome 6 Free" !important;
+}
+.fa-brands, .fab {
+    font-family: "Font Awesome 6 Brands" !important;
+}
+
 body {
+    min-height: 100vh;
+    transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+/* Solo el layout del sistema médico interno fija el alto y bloquea el scroll del body */
+body.system-layout {
     height: 100vh;
     overflow: hidden;
-    font-family: 'Inter', sans-serif;
-    transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+/* Altura dinámica para el layout principal */
+.layout-wrapper {
+    height: 100vh;
+    height: 100dvh;
 }
 
 /* Sidebar colapsable y autoejecutable en altura completa */
@@ -15,14 +37,14 @@ body {
     width: 18rem;
     min-width: 18rem;
     height: 100vh;
+    height: 100dvh;
     display: flex;
     flex-direction: column;
     background-color: var(--sidebar-bg, #ffffff);
     border-right: 1px solid var(--card-border, #e2e8f0);
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     flex-shrink: 0;
-    overflow-y: auto;
-    overflow-x: hidden;
+    overflow: hidden;
 }
 
 /* Control de diseño y tamaño del Logo */
@@ -51,11 +73,32 @@ body {
 
 /* Adaptabilidad total para móviles y tablets (< 1024px) */
 @media (max-width: 1023px) {
+    html, body {
+        height: auto !important;
+        min-height: 100% !important;
+        overflow-x: hidden !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch !important;
+    }
+
+    .layout-wrapper {
+        height: auto !important;
+        min-height: 100% !important;
+        overflow: visible !important;
+    }
+
+    #main-content-scrollable {
+        height: auto !important;
+        overflow-y: visible !important;
+        -webkit-overflow-scrolling: touch !important;
+    }
+
     #sidebar {
         position: fixed !important;
         top: 0;
+        bottom: 0;
+        height: auto !important;
         left: -18rem;
-        height: 100vh;
         z-index: 1040;
         box-shadow: 4px 0 15px rgba(0, 0, 0, 0.1);
         transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -82,6 +125,9 @@ body {
 /* Área de contenido que sí maneja el scroll del navegador */
 #main-content-scrollable {
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    touch-action: pan-y;
     background-color: var(--bg-main, #f8fafc);
 }
 
@@ -89,9 +135,10 @@ body {
 .control-sidebar {
     position: fixed;
     top: 0;
+    bottom: 0;
     right: -320px; /* Oculto por defecto */
     width: 320px;
-    height: 100vh;
+    height: auto;
     background-color: var(--sidebar-panel-bg, #ffffff);
     border-left: 1px solid var(--card-border, #e2e8f0);
     box-shadow: -4px 0 15px rgba(0, 0, 0, 0.05);
@@ -102,6 +149,26 @@ body {
 /* Open state for the control sidebar */
 .control-sidebar.open {
     right: 0;
+}
+
+/* Adaptabilidad extrema en teléfonos pequeños (< 480px) */
+@media (max-width: 480px) {
+    #sidebar {
+        width: 85vw !important;
+        min-width: 85vw !important;
+        left: -85vw !important;
+    }
+    #sidebar.mobile-open {
+        transform: translateX(85vw) !important;
+    }
+    
+    .control-sidebar {
+        width: 85vw !important;
+        right: -85vw !important;
+    }
+    .control-sidebar.open {
+        right: 0 !important;
+    }
 }
 
 /* Segmented Control (Pills) for Mode Selector */
@@ -125,9 +192,13 @@ body {
 }
 
 .mode-select-btn.active {
-    background-color: var(--card-bg) !important;
+    background-color: var(--primary-rgba) !important;
     color: var(--primary) !important;
-    box-shadow: var(--shadow-sm) !important;
+    box-shadow: none !important;
+}
+
+.mode-select-btn.active .check-icon {
+    display: inline !important;
 }
 
 /* Preview Card custom style */
@@ -138,8 +209,12 @@ body {
 }
 
 /* Bicolored circle theme items */
+.theme-select-btn.active {
+    border-color: var(--primary) !important;
+    background-color: var(--primary-rgba) !important;
+}
+
 .theme-select-btn.active .inner-circle {
-    box-shadow: 0 0 0 2px var(--sidebar-panel-bg), 0 0 0 4px var(--primary);
     transform: scale(1.05);
 }
 
@@ -211,36 +286,36 @@ body {
     background: rgba(0,0,0,0.15);
 }
 
-/* Efecto de Luces y Difuminados de Fondo (Estilo Antigravity Ambient Glow) */
+/* Efecto de Luces y Difuminados de Fondo (Estilo Antigravity Ambient Glow Multicolor) */
 .glow-blob {
     position: fixed;
     border-radius: 50%;
-    filter: blur(130px);
-    opacity: 0.04; /* Ultra sutil en modo claro para evitar saturación */
+    filter: blur(120px);
+    opacity: 0.14; /* Nivel óptimo de visibilidad sin saturar */
     pointer-events: none;
     z-index: 0;
     transition: all 0.6s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 :root[data-mode="dark"] .glow-blob {
-    opacity: 0.08; /* Un poco más visible en modo oscuro */
-    filter: blur(150px);
+    opacity: 0.20; /* Mayor visibilidad en modo oscuro */
+    filter: blur(140px);
 }
 
 .glow-blob-1 {
-    top: -15%;
-    left: -10%;
-    width: 35vw;
-    height: 35vw;
-    background-color: var(--primary);
+    top: -10%;
+    left: -8%;
+    width: 40vw;
+    height: 40vw;
+    background: radial-gradient(circle, rgba(15, 118, 110, 0.4) 0%, rgba(20, 184, 166, 0.1) 100%);
 }
 
 .glow-blob-2 {
-    bottom: -15%;
-    right: -10%;
-    width: 40vw;
-    height: 40vw;
-    background-color: var(--primary-light);
+    bottom: -12%;
+    right: -8%;
+    width: 45vw;
+    height: 45vw;
+    background: radial-gradient(circle, rgba(79, 70, 229, 0.35) 0%, rgba(234, 88, 12, 0.15) 100%);
 }
 
 /* Asegurar que el contenido principal deje ver el fondo con los destellos */
@@ -256,3 +331,633 @@ body {
 .collapse {
     visibility: visible !important;
 }
+
+/* ==========================================================================
+   DISEÑO UNIFICADO PREMIUM: ESTILO CHROME UI (CARD & CAPSULE AESTHETICS)
+   ========================================================================== */
+
+/* 1. Tarjetas (Cards) */
+.card, .card-custom {
+    background-color: var(--card-bg) !important;
+    border: 1px solid var(--card-border) !important;
+    border-radius: 20px !important; /* Bordes premium amplios */
+    box-shadow: var(--shadow-sm) !important;
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+.card:hover, .card-custom:hover {
+    box-shadow: var(--shadow-md) !important;
+    transform: none !important;
+}
+
+/* 2. Botones (Buttons) */
+.btn {
+    border-radius: 12px !important; /* Bordes suaves redondeados-xl */
+    font-weight: 700 !important;
+    font-size: 0.8125rem !important; /* 13px escalable */
+    padding: 8px 16px !important;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    border-width: 1px !important;
+}
+.btn-pill, .btn-rounded {
+    border-radius: 9999px !important; /* Botón cápsula completo */
+}
+.btn-primary {
+    background-color: var(--primary) !important;
+    border-color: var(--primary) !important;
+    color: #ffffff !important;
+}
+.btn-primary:hover, .btn-primary:focus {
+    background-color: var(--primary-dark) !important;
+    border-color: var(--primary-dark) !important;
+    box-shadow: 0 0 0 3px var(--primary-rgba) !important;
+}
+.btn-light {
+    background-color: var(--bg-main) !important;
+    border-color: var(--card-border) !important;
+    color: var(--text-main) !important;
+}
+.btn-light:hover {
+    background-color: var(--primary-rgba) !important;
+    color: var(--primary) !important;
+    border-color: var(--primary) !important;
+}
+
+/* 3. Inputs y Formularios */
+.form-control, .form-select, input[type="text"], input[type="email"], input[type="password"], input[type="number"], input[type="date"], select, textarea {
+    border-radius: 12px !important; /* Redondeado-xl */
+    border: 1px solid var(--card-border) !important;
+    background-color: var(--bg-main) !important;
+    color: var(--text-main) !important;
+    padding: 10px 14px !important;
+    font-size: 0.8125rem !important; /* 13px escalable */
+    font-weight: 500 !important;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease !important;
+}
+.form-control:focus, .form-select:focus, input:focus, select:focus, textarea:focus {
+    border-color: var(--primary) !important;
+    box-shadow: 0 0 0 3px var(--primary-rgba) !important;
+    outline: none !important;
+    background-color: var(--card-bg) !important;
+}
+
+/* 4. Tablas (Tables) */
+.table-container, .table-responsive {
+    border-radius: 18px !important;
+    border: 1px solid var(--card-border) !important;
+    overflow-x: auto !important;
+    background-color: var(--card-bg) !important;
+    box-shadow: var(--shadow-sm) !important;
+}
+.table {
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+    width: 100% !important;
+    background-color: transparent !important;
+    margin: 0 !important;
+}
+.table th {
+    background-color: var(--bg-main) !important;
+    color: var(--text-muted) !important;
+    font-weight: 800 !important;
+    font-size: 0.6875rem !important; /* 11px escalable */
+    text-transform: uppercase !important;
+    letter-spacing: 0.06em !important;
+    border-bottom: 1px solid var(--card-border) !important;
+    padding: 14px 18px !important;
+}
+.table td {
+    padding: 14px 18px !important;
+    border-bottom: 1px solid var(--card-border) !important;
+    color: var(--text-main) !important;
+    font-size: 0.8125rem !important; /* 13px escalable */
+    font-weight: 500 !important;
+    vertical-align: middle !important;
+    background-color: transparent !important;
+}
+.table tr:last-child td {
+    border-bottom: 0 !important;
+}
+.table tr:hover td {
+    background-color: var(--primary-rgba) !important;
+}
+
+/* Envoltorio Responsivo Universal de Tablas */
+.table-responsive {
+    width: 100% !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    display: block !important;
+}
+
+/* 5. Etiquetas e Indicadores (Badges) */
+.badge {
+    border-radius: 8px !important;
+    padding: 6px 12px !important;
+    font-weight: 700 !important;
+    font-size: 0.625rem !important; /* 10px escalable */
+    letter-spacing: 0.02em !important;
+    border: 0 !important;
+}
+.bg-success-subtle, .badge-success {
+    background-color: rgba(22, 163, 74, 0.1) !important;
+    color: #16a34a !important;
+}
+.bg-danger-subtle, .badge-danger {
+    background-color: rgba(220, 38, 38, 0.1) !important;
+    color: #dc2626 !important;
+}
+.bg-warning-subtle, .badge-warning {
+    background-color: rgba(202, 138, 4, 0.1) !important;
+    color: #ca8a04 !important;
+}
+.bg-primary-subtle, .badge-primary {
+    background-color: var(--primary-rgba) !important;
+    color: var(--primary) !important;
+}
+
+/* 6. Ventanas Modales */
+.modal-content {
+    border-radius: 24px !important; /* Diálogos redondeados tipo Chrome */
+    background-color: var(--card-bg) !important;
+    border: 1px solid var(--card-border) !important;
+    box-shadow: var(--shadow-md) !important;
+    overflow: hidden;
+}
+.modal-header {
+    border-bottom: 1px solid var(--card-border) !important;
+    background-color: var(--bg-main) !important;
+    padding: 20px 24px !important;
+}
+.modal-footer {
+    border-top: 1px solid var(--card-border) !important;
+    background-color: var(--bg-main) !important;
+    padding: 16px 24px !important;
+}
+
+/* 7. Scrollbars del Navegador */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+::-webkit-scrollbar-thumb {
+    background: rgba(0, 0, 0, 0.12);
+    border-radius: 9999px;
+}
+.dark::-webkit-scrollbar-thumb, [data-mode="dark"] ::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.12);
+}
+::-webkit-scrollbar-thumb:hover {
+    background: var(--primary);
+}
+
+/* ==========================================================================
+   8. BONEYARD UI - REPLICA SKELETON FRAMEWORK
+   ========================================================================== */
+@keyframes boneyard-shimmer {
+    0% {
+        transform: translateX(-100%);
+    }
+    100% {
+        transform: translateX(100%);
+    }
+}
+
+.boneyard,
+.boneyard-box {
+    position: relative;
+    overflow: hidden;
+    background-color: #e2e8f0;
+    border-radius: 12px;
+    will-change: transform;
+}
+
+.dark .boneyard,
+.dark .boneyard-box,
+[data-mode="dark"] .boneyard,
+[data-mode="dark"] .boneyard-box {
+    background-color: #334155;
+}
+
+.boneyard::after,
+.boneyard-box::after {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    transform: translateX(-100%);
+    background-image: linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0) 0,
+        rgba(255, 255, 255, 0.45) 20%,
+        rgba(255, 255, 255, 0.6) 60%,
+        rgba(255, 255, 255, 0)
+    );
+    animation: boneyard-shimmer 1.6s infinite;
+    content: '';
+}
+
+.dark .boneyard::after,
+.dark .boneyard-box::after,
+[data-mode="dark"] .boneyard::after,
+[data-mode="dark"] .boneyard-box::after {
+    background-image: linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0) 0,
+        rgba(255, 255, 255, 0.08) 20%,
+        rgba(255, 255, 255, 0.15) 60%,
+        rgba(255, 255, 255, 0)
+    );
+}
+
+.boneyard-text {
+    height: 14px;
+    border-radius: 6px;
+    margin-bottom: 8px;
+}
+
+.boneyard-title {
+    height: 22px;
+    border-radius: 8px;
+    margin-bottom: 12px;
+    width: 60%;
+}
+
+.boneyard-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 9999px;
+    flex-shrink: 0;
+}
+
+.boneyard-pill {
+    height: 26px;
+    width: 80px;
+    border-radius: 9999px;
+}
+
+.boneyard-card {
+    padding: 24px;
+    border-radius: 20px;
+    background-color: var(--card-bg, #ffffff);
+    border: 1px solid var(--card-border, #e2e8f0);
+}
+
+.boneyard-table-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--card-border, #e2e8f0);
+    gap: 16px;
+}
+
+/* ==========================================================================
+   9. DATATABLES M3 CONTROLS & DARK MODE ADAPTABILITY (CHROME UI STYLE v1.2)
+   ========================================================================== */
+.dataTables_wrapper .dataTables_length,
+.dataTables_wrapper .dataTables_filter {
+    margin-bottom: 1rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--text-muted, #64748b);
+}
+
+.dataTables_wrapper .dataTables_length select {
+    padding: 0.375rem 2rem 0.375rem 0.75rem !important;
+    font-size: 0.75rem !important;
+    font-weight: 700 !important;
+    border-radius: 0.75rem !important;
+    border: 1px solid var(--card-border, #cbd5e1) !important;
+    background-color: var(--card-bg, #ffffff) !important;
+    color: var(--text-main, #1e293b) !important;
+    margin: 0 0.25rem !important;
+    outline: none !important;
+}
+
+.dataTables_wrapper .dataTables_filter input {
+    padding: 0.375rem 0.75rem !important;
+    font-size: 0.75rem !important;
+    border-radius: 0.75rem !important;
+    border: 1px solid var(--card-border, #cbd5e1) !important;
+    background-color: var(--card-bg, #ffffff) !important;
+    color: var(--text-main, #1e293b) !important;
+    margin-left: 0.5rem !important;
+    outline: none !important;
+}
+
+.dataTables_wrapper .dataTables_info {
+    font-size: 0.75rem !important;
+    font-weight: 600 !important;
+    color: var(--text-muted, #64748b) !important;
+    padding-top: 0.75rem !important;
+}
+
+.dataTables_wrapper .dataTables_paginate {
+    padding-top: 0.75rem !important;
+}
+
+.dataTables_wrapper .dataTables_paginate .paginate_button {
+    border-radius: 0.75rem !important;
+    font-size: 0.75rem !important;
+    font-weight: 700 !important;
+    padding: 0.35rem 0.75rem !important;
+    margin: 0 2px !important;
+    border: 1px solid var(--card-border, #cbd5e1) !important;
+    background: var(--card-bg, #ffffff) !important;
+    color: var(--text-main, #1e293b) !important;
+}
+
+.dataTables_wrapper .dataTables_paginate .paginate_button.current,
+.dataTables_wrapper .dataTables_paginate .paginate_button.current:hover {
+    background: var(--primary, #0f766e) !important;
+    color: #ffffff !important;
+    border-color: var(--primary, #0f766e) !important;
+}
+
+.dataTables_wrapper .dataTables_paginate .paginate_button:hover {
+    background: var(--primary-rgba, rgba(15, 118, 110, 0.1)) !important;
+    color: var(--primary, #0f766e) !important;
+    border-color: var(--primary, #0f766e) !important;
+}
+
+/* Reglas de Adaptación Total a Modo Oscuro (Chrome UI Style v1.2) */
+.dark .dataTables_wrapper,
+[data-mode="dark"] .dataTables_wrapper {
+    color: var(--text-muted, #a1a1aa) !important;
+}
+
+.dark .dataTables_wrapper .dataTables_length select,
+[data-mode="dark"] .dataTables_wrapper .dataTables_length select,
+.dark .dataTables_wrapper .dataTables_filter input,
+[data-mode="dark"] .dataTables_wrapper .dataTables_filter input {
+    background-color: var(--card-bg, #18181b) !important;
+    color: var(--text-main, #fafafa) !important;
+    border-color: var(--card-border, #27272a) !important;
+}
+
+.dark .dataTables_wrapper .dataTables_info,
+[data-mode="dark"] .dataTables_wrapper .dataTables_info {
+    color: var(--text-muted, #a1a1aa) !important;
+}
+
+.dark .dataTables_wrapper .dataTables_paginate .paginate_button,
+[data-mode="dark"] .dataTables_wrapper .dataTables_paginate .paginate_button {
+    background-color: var(--card-bg, #18181b) !important;
+    color: var(--text-main, #fafafa) !important;
+    border-color: var(--card-border, #27272a) !important;
+}
+
+.dark .table,
+[data-mode="dark"] .table {
+    color: var(--text-main, #fafafa) !important;
+    border-color: var(--card-border, #27272a) !important;
+}
+
+.dark .table th,
+[data-mode="dark"] .table th {
+    background-color: var(--bg-main, #09090b) !important;
+    color: var(--text-title, #fafafa) !important;
+    border-color: var(--card-border, #27272a) !important;
+}
+
+.dark .table td,
+[data-mode="dark"] .table td {
+    border-color: var(--card-border, #27272a) !important;
+    color: var(--text-main, #fafafa) !important;
+}
+
+.dark .table-hover tbody tr:hover,
+[data-mode="dark"] .table-hover tbody tr:hover {
+    background-color: rgba(255, 255, 255, 0.04) !important;
+}
+
+/* ==========================================================================
+   10. ESTILOS ADAPTATIVOS POR DISPOSITIVO Y CONTROLES DE TIPOGRAFÍA
+   ========================================================================== */
+
+/* Botones Activos de Vista de Dispositivo */
+.device-preset-btn {
+    transition: all 0.2s ease-in-out;
+}
+
+.device-preset-btn:hover {
+    color: var(--primary) !important;
+    background-color: var(--primary-rgba) !important;
+}
+
+.device-preset-btn.active {
+    background-color: var(--primary-rgba) !important;
+    color: var(--primary) !important;
+    border-color: var(--primary) !important;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+.device-preset-btn.active i {
+    transform: scale(1.15);
+}
+
+/* Botones Activos de Presets Rápidos de Fuente */
+.font-size-preset-btn:hover {
+    color: var(--primary) !important;
+    border-color: var(--primary) !important;
+}
+
+.font-size-preset-btn.active {
+    background-color: var(--primary-rgba) !important;
+    color: var(--primary) !important;
+    border-color: var(--primary) !important;
+    font-weight: 800 !important;
+}
+
+/* Reglas Específicas para Preset TV / Pantalla Grande */
+:root[data-device-preset="tv"] body {
+    font-weight: 500;
+}
+
+:root[data-device-preset="tv"] .btn {
+    padding-top: 10px !important;
+    padding-bottom: 10px !important;
+    min-height: 44px;
+}
+
+:root[data-device-preset="tv"] .form-control,
+:root[data-device-preset="tv"] .form-select {
+    padding-top: 12px !important;
+    padding-bottom: 12px !important;
+    min-height: 46px;
+}
+
+:root[data-device-preset="tv"] .table th,
+:root[data-device-preset="tv"] .table td {
+    padding: 16px 20px !important;
+}
+
+/* Reglas Específicas para Preset Móvil / Compacto */
+:root[data-device-preset="mobile"] .table th,
+:root[data-device-preset="mobile"] .table td {
+    padding: 10px 12px !important;
+}
+/* ==========================================================================
+   BOTONES DE ACCIÓN COMPACTOS ICON-ONLY (MODO CLARO Y MODO OSCURO)
+   ========================================================================== */
+.btn-action-icon {
+    width: 2.1rem;
+    height: 2.1rem;
+    min-width: 2.1rem;
+    min-height: 2.1rem;
+    border-radius: 0.75rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8rem;
+    transition: all 0.2s ease-in-out;
+    border: 1px solid transparent;
+    cursor: pointer;
+    text-decoration: none !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+/* 1. Variante Info / Vista / Ver (Azul Sky) */
+.btn-action-icon-info {
+    background-color: rgba(240, 249, 255, 0.9);
+    border-color: #bae6fd;
+    color: #0284c7;
+}
+.btn-action-icon-info:hover {
+    background-color: #0284c7;
+    border-color: #0284c7;
+    color: #ffffff !important;
+    box-shadow: 0 4px 10px rgba(2, 132, 199, 0.3);
+}
+:root[data-mode="dark"] .btn-action-icon-info {
+    background-color: rgba(8, 47, 73, 0.6);
+    border-color: rgba(3, 105, 161, 0.6);
+    color: #38bdf8;
+}
+:root[data-mode="dark"] .btn-action-icon-info:hover {
+    background-color: #0284c7;
+    border-color: #0284c7;
+    color: #ffffff !important;
+}
+
+/* 2. Variante Editar / Modificar (Ámbar) */
+.btn-action-icon-warning {
+    background-color: rgba(254, 243, 199, 0.9);
+    border-color: #fde68a;
+    color: #d97706;
+}
+.btn-action-icon-warning:hover {
+    background-color: #d97706;
+    border-color: #d97706;
+    color: #ffffff !important;
+    box-shadow: 0 4px 10px rgba(217, 119, 6, 0.3);
+}
+:root[data-mode="dark"] .btn-action-icon-warning {
+    background-color: rgba(69, 26, 3, 0.6);
+    border-color: rgba(180, 83, 9, 0.6);
+    color: #fbbf24;
+}
+:root[data-mode="dark"] .btn-action-icon-warning:hover {
+    background-color: #d97706;
+    border-color: #d97706;
+    color: #ffffff !important;
+}
+
+/* 3. Variante Éxito / Activar (Verde Emerald) */
+.btn-action-icon-success {
+    background-color: rgba(236, 253, 245, 0.9);
+    border-color: #a7f3d0;
+    color: #059669;
+}
+.btn-action-icon-success:hover {
+    background-color: #059669;
+    border-color: #059669;
+    color: #ffffff !important;
+    box-shadow: 0 4px 10px rgba(5, 150, 105, 0.3);
+}
+:root[data-mode="dark"] .btn-action-icon-success {
+    background-color: rgba(6, 78, 59, 0.6);
+    border-color: rgba(4, 120, 87, 0.6);
+    color: #34d399;
+}
+:root[data-mode="dark"] .btn-action-icon-success:hover {
+    background-color: #059669;
+    border-color: #059669;
+    color: #ffffff !important;
+}
+
+/* 4. Variante Config / Rol (Turquesa Teal) */
+.btn-action-icon-teal {
+    background-color: rgba(240, 253, 250, 0.9);
+    border-color: #99f6e4;
+    color: #0d9488;
+}
+.btn-action-icon-teal:hover {
+    background-color: #0d9488;
+    border-color: #0d9488;
+    color: #ffffff !important;
+    box-shadow: 0 4px 10px rgba(13, 148, 136, 0.3);
+}
+:root[data-mode="dark"] .btn-action-icon-teal {
+    background-color: rgba(19, 78, 74, 0.6);
+    border-color: rgba(15, 118, 110, 0.6);
+    color: #2dd4bf;
+}
+:root[data-mode="dark"] .btn-action-icon-teal:hover {
+    background-color: #0d9488;
+    border-color: #0d9488;
+    color: #ffffff !important;
+}
+
+/* 5. Variante Password / Clave (Índigo) */
+.btn-action-icon-indigo {
+    background-color: rgba(238, 242, 255, 0.9);
+    border-color: #c7d2fe;
+    color: #4f46e5;
+}
+.btn-action-icon-indigo:hover {
+    background-color: #4f46e5;
+    border-color: #4f46e5;
+    color: #ffffff !important;
+    box-shadow: 0 4px 10px rgba(79, 70, 229, 0.3);
+}
+:root[data-mode="dark"] .btn-action-icon-indigo {
+    background-color: rgba(49, 46, 129, 0.6);
+    border-color: rgba(67, 56, 202, 0.6);
+    color: #818cf8;
+}
+:root[data-mode="dark"] .btn-action-icon-indigo:hover {
+    background-color: #4f46e5;
+    border-color: #4f46e5;
+    color: #ffffff !important;
+}
+
+/* 6. Variante Eliminar / Destructivo (Rojo Rose) */
+.btn-action-icon-danger {
+    background-color: rgba(255, 241, 242, 0.9);
+    border-color: #fecdd3;
+    color: #e11d48;
+}
+.btn-action-icon-danger:hover {
+    background-color: #e11d48;
+    border-color: #e11d48;
+    color: #ffffff !important;
+    box-shadow: 0 4px 10px rgba(225, 29, 72, 0.3);
+}
+:root[data-mode="dark"] .btn-action-icon-danger {
+    background-color: rgba(136, 19, 55, 0.6);
+    border-color: rgba(190, 18, 60, 0.6);
+    color: #fb7185;
+}
+:root[data-mode="dark"] .btn-action-icon-danger:hover {
+    background-color: #e11d48;
+    border-color: #e11d48;
+    color: #ffffff !important;
+}
+
+
+

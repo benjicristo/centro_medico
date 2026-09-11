@@ -1,167 +1,371 @@
+{% load static %}
 <div id="control-sidebar" class="control-sidebar">
-    <div class="p-5 h-full flex flex-col">
-        <!-- Header -->
-        <div class="flex items-center justify-between border-b pb-4 mb-5">
-            <h5 class="font-black text-base text-title-custom tracking-wide flex items-center gap-2 m-0">
-                <i class="fa-solid fa-paintbrush text-primary text-sm"></i> Personalizar
+    <div class="p-4 h-full flex flex-col">
+        <!-- Cabecera -->
+        <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800/80 pb-4 mb-4">
+            <h5 class="font-bold text-sm text-title-custom tracking-wide m-0 flex items-center gap-2">
+                <i class="fa-solid fa-paintbrush text-primary"></i> Personalizar Diseño
             </h5>
-            <button id="control-sidebar-close" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 border-0 bg-transparent p-0 focus:outline-none">
-                <i class="fa-solid fa-xmark text-lg"></i>
+            <button id="control-sidebar-close" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-350 border-0 bg-transparent p-0 focus:outline-none" title="Cerrar">
+                <i class="fa-solid fa-xmark text-base"></i>
             </button>
         </div>
 
-        <!-- Scrollable Options Section -->
-        <div class="flex-1 overflow-y-auto space-y-6 pr-1">
-            <!-- Theme Preview Card -->
-            <div>
-                <h6 class="font-semibold text-xs text-muted-custom uppercase tracking-wider mb-3">Diseño Activo</h6>
+        <!-- Opciones Esenciales del Panel -->
+        <div class="flex-1 overflow-y-auto space-y-5 pr-1">
+            
+            <!-- TARJETA DE DISEÑO (Mini Dashboard Simulador de Tema Activo) -->
+            <div class="p-3.5 rounded-2xl" style="background-color: var(--bg-main); border: 1px solid var(--card-border);">
+                <h6 class="font-bold text-xs text-title-custom mb-3 flex items-center justify-between">
+                    <span>Diseño</span>
+                    <span class="text-[10px] font-black text-primary uppercase tracking-wider">Mini Dashboard</span>
+                </h6>
                 <div class="preview-card w-full h-32 rounded-2xl overflow-hidden shadow-sm flex relative p-1.5 gap-1.5">
-                    <!-- Mock Sidebar -->
+                    <!-- Sidebar Simulada -->
                     <div class="w-1/4 h-full rounded-xl bg-white/10 flex flex-col gap-1.5 p-1.5">
                         <div class="w-5 h-5 rounded-md bg-white/20"></div>
                         <div class="w-full h-1.5 rounded-full bg-white/20"></div>
                         <div class="w-3/4 h-1.5 rounded-full bg-white/20"></div>
-                        <div class="w-2/3 h-1.5 rounded-full bg-white/20"></div>
                     </div>
-                    <!-- Mock Main Area -->
-                    <div class="flex-1 h-full flex flex-col gap-1.5">
-                        <!-- Mock Topbar -->
-                        <div class="w-full h-5 rounded-lg bg-white/10 flex items-center justify-between px-2">
-                            <div class="w-6 h-1.5 rounded-full bg-white/20"></div>
-                            <div class="w-3 h-3 rounded-full bg-white/20"></div>
+                    <!-- Contenido Simulado -->
+                    <div class="flex-grow flex flex-col gap-1.5 p-1.5 bg-white/5 rounded-xl border border-white/5 relative">
+                        <div class="w-1/2 h-1.5 rounded-full bg-white/20 mb-1"></div>
+                        <div class="grid grid-cols-2 gap-1">
+                            <div class="h-5 rounded bg-white/15"></div>
+                            <div class="h-5 rounded bg-white/15"></div>
                         </div>
-                        <!-- Mock Content -->
-                        <div class="flex-grow flex flex-col gap-1.5 p-1.5 bg-white/5 rounded-xl border border-white/5 relative">
-                            <div class="w-1/2 h-1.5 rounded-full bg-white/20 mb-1"></div>
-                            <!-- Mock Cards Grid -->
-                            <div class="grid grid-cols-2 gap-1">
-                                <div class="h-5 rounded bg-white/15"></div>
-                                <div class="h-5 rounded bg-white/15"></div>
-                            </div>
-                            <!-- Center paintbrush badge -->
-                            <div class="absolute inset-0 m-auto w-8 h-8 rounded-full bg-card shadow flex items-center justify-center text-primary border border-card">
-                                <i class="fa-solid fa-paintbrush text-[10px]"></i>
-                            </div>
+                        <div class="absolute inset-0 m-auto w-8 h-8 rounded-full bg-card shadow flex items-center justify-center text-primary border border-card">
+                            <i class="fa-solid fa-paintbrush text-[10px]"></i>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- Mode Option (Segmented Pill Control) -->
+            <!-- 1. MODO DE COLOR (Claro / Oscuro / Sistema) -->
             <div>
-                <h6 class="font-semibold text-xs text-muted-custom uppercase tracking-wider mb-3">Modo de Pantalla</h6>
-                <div class="mode-segmented-control flex">
-                    <button class="mode-select-btn flex-1 py-1.5 rounded-full text-xs font-bold transition-all duration-200 flex items-center justify-center gap-1 border-0 bg-transparent focus:outline-none" data-mode="light">
-                        <i class="fa-solid fa-sun text-yellow-500"></i>
+                <h6 class="font-bold text-xs text-title-custom mb-2 flex items-center justify-between">
+                    <span class="flex items-center gap-1.5"><i class="fa-solid fa-circle-half-stroke text-primary"></i> Modo de Color</span>
+                </h6>
+                <div class="mode-segmented-control flex p-1 rounded-full border border-slate-200 dark:border-slate-800/80" style="background-color: var(--bg-main);">
+                    <button class="mode-select-btn flex-1 py-1.5 rounded-full text-xs font-bold transition-all duration-200 flex items-center justify-center gap-1.5 border-0 bg-transparent focus:outline-none" data-mode="light">
+                        <span class="check-icon hidden">✓ </span><i class="fa-solid fa-sun text-[10px] text-yellow-500"></i>
                         <span>Claro</span>
                     </button>
-                    <button class="mode-select-btn flex-1 py-1.5 rounded-full text-xs font-bold transition-all duration-200 flex items-center justify-center gap-1 border-0 bg-transparent focus:outline-none" data-mode="dark">
-                        <i class="fa-solid fa-moon text-indigo-400"></i>
+                    <button class="mode-select-btn flex-1 py-1.5 rounded-full text-xs font-bold transition-all duration-200 flex items-center justify-center gap-1.5 border-0 bg-transparent focus:outline-none" data-mode="dark">
+                        <span class="check-icon hidden">✓ </span><i class="fa-solid fa-moon text-[10px] text-indigo-400"></i>
                         <span>Oscuro</span>
                     </button>
-                    <button class="mode-select-btn flex-1 py-1.5 rounded-full text-xs font-bold transition-all duration-200 flex items-center justify-center gap-1 border-0 bg-transparent focus:outline-none" data-mode="device">
-                        <i class="fa-solid fa-desktop text-teal-500"></i>
-                        <span>Dispositivo</span>
+                    <button class="mode-select-btn flex-1 py-1.5 rounded-full text-xs font-bold transition-all duration-200 flex items-center justify-center gap-1.5 border-0 bg-transparent focus:outline-none" data-mode="device">
+                        <span class="check-icon hidden">✓ </span><i class="fa-solid fa-display text-[10px] text-teal-500"></i>
+                        <span>Sistema</span>
                     </button>
                 </div>
             </div>
 
-            <!-- Color Theme Option (Chrome Style Grid of Floating Circles) -->
+            <!-- 2. TAMAÑO DE LA FUENTE (Typography Scaling) -->
             <div>
-                <h6 class="font-semibold text-xs text-muted-custom uppercase tracking-wider mb-3">Color de Énfasis</h6>
-                <div class="grid grid-cols-4 gap-y-4 gap-x-2 justify-items-center">
+                <h6 class="font-bold text-xs text-title-custom mb-2.5 flex items-center justify-between">
+                    <span class="flex items-center gap-1.5"><i class="fa-solid fa-font text-primary"></i> Tamaño de Fuente</span>
+                    <span id="font-scale-value-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-subtle text-primary border border-primary/20">100%</span>
+                </h6>
+                
+                <!-- Botones A- / Slider / A+ -->
+                <div class="flex items-center gap-2 mb-2.5 p-1.5 rounded-xl border border-slate-200 dark:border-slate-800/80" style="background-color: var(--bg-main);">
+                    <button type="button" id="font-size-decrease-btn" class="w-8 h-8 rounded-lg flex items-center justify-center bg-card text-title-custom hover:bg-primary-rgba hover:text-primary transition-all border border-card focus:outline-none" title="Reducir fuente (A-)">
+                        <span class="font-black text-xs">A-</span>
+                    </button>
                     
-                    <!-- Teal -->
-                    <button class="theme-select-btn w-12 h-12 rounded-full border-0 bg-transparent flex items-center justify-center hover:scale-110 transition-all duration-200 relative p-0 focus:outline-none" data-theme="teal" title="Teal / Turquesa">
-                        <span class="w-9 h-9 rounded-full flex flex-col overflow-hidden border border-slate-200 dark:border-slate-700 inner-circle">
-                            <span class="h-1/2 w-full bg-[#0f766e]"></span>
-                            <span class="h-1/2 w-full bg-[#ccfbf1]"></span>
-                        </span>
-                        <span class="check-badge absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-teal-600 text-white flex items-center justify-center border border-white opacity-0 transition-opacity duration-150">
-                            <i class="fa-solid fa-check text-[8px]"></i>
-                        </span>
-                    </button>
-
-                    <!-- Blue -->
-                    <button class="theme-select-btn w-12 h-12 rounded-full border-0 bg-transparent flex items-center justify-center hover:scale-110 transition-all duration-200 relative p-0 focus:outline-none" data-theme="blue" title="Blue / Azul">
-                        <span class="w-9 h-9 rounded-full flex flex-col overflow-hidden border border-slate-200 dark:border-slate-700 inner-circle">
-                            <span class="h-1/2 w-full bg-[#1d4ed8]"></span>
-                            <span class="h-1/2 w-full bg-[#dbeafe]"></span>
-                        </span>
-                        <span class="check-badge absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-blue-600 text-white flex items-center justify-center border border-white opacity-0 transition-opacity duration-150">
-                            <i class="fa-solid fa-check text-[8px]"></i>
-                        </span>
-                    </button>
-
-                    <!-- Rose -->
-                    <button class="theme-select-btn w-12 h-12 rounded-full border-0 bg-transparent flex items-center justify-center hover:scale-110 transition-all duration-200 relative p-0 focus:outline-none" data-theme="rose" title="Rose / Rosado">
-                        <span class="w-9 h-9 rounded-full flex flex-col overflow-hidden border border-slate-200 dark:border-slate-700 inner-circle">
-                            <span class="h-1/2 w-full bg-[#e11d48]"></span>
-                            <span class="h-1/2 w-full bg-[#ffe4e6]"></span>
-                        </span>
-                        <span class="check-badge absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-rose-600 text-white flex items-center justify-center border border-white opacity-0 transition-opacity duration-150">
-                            <i class="fa-solid fa-check text-[8px]"></i>
-                        </span>
-                    </button>
-
-                    <!-- Purple -->
-                    <button class="theme-select-btn w-12 h-12 rounded-full border-0 bg-transparent flex items-center justify-center hover:scale-110 transition-all duration-200 relative p-0 focus:outline-none" data-theme="purple" title="Purple / Púrpura">
-                        <span class="w-9 h-9 rounded-full flex flex-col overflow-hidden border border-slate-200 dark:border-slate-700 inner-circle">
-                            <span class="h-1/2 w-full bg-[#7c3aed]"></span>
-                            <span class="h-1/2 w-full bg-[#f3e8ff]"></span>
-                        </span>
-                        <span class="check-badge absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-purple-600 text-white flex items-center justify-center border border-white opacity-0 transition-opacity duration-150">
-                            <i class="fa-solid fa-check text-[8px]"></i>
-                        </span>
-                    </button>
-
-                    <!-- Green -->
-                    <button class="theme-select-btn w-12 h-12 rounded-full border-0 bg-transparent flex items-center justify-center hover:scale-110 transition-all duration-200 relative p-0 focus:outline-none" data-theme="green" title="Green / Verde">
-                        <span class="w-9 h-9 rounded-full flex flex-col overflow-hidden border border-slate-200 dark:border-slate-700 inner-circle">
-                            <span class="h-1/2 w-full bg-[#16a34a]"></span>
-                            <span class="h-1/2 w-full bg-[#dcfce7]"></span>
-                        </span>
-                        <span class="check-badge absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-green-600 text-white flex items-center justify-center border border-white opacity-0 transition-opacity duration-150">
-                            <i class="fa-solid fa-check text-[8px]"></i>
-                        </span>
-                    </button>
-
-                    <!-- Orange -->
-                    <button class="theme-select-btn w-12 h-12 rounded-full border-0 bg-transparent flex items-center justify-center hover:scale-110 transition-all duration-200 relative p-0 focus:outline-none" data-theme="orange" title="Orange / Naranja">
-                        <span class="w-9 h-9 rounded-full flex flex-col overflow-hidden border border-slate-200 dark:border-slate-700 inner-circle">
-                            <span class="h-1/2 w-full bg-[#ea580c]"></span>
-                            <span class="h-1/2 w-full bg-[#ffedd5]"></span>
-                        </span>
-                        <span class="check-badge absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-orange-600 text-white flex items-center justify-center border border-white opacity-0 transition-opacity duration-150">
-                            <i class="fa-solid fa-check text-[8px]"></i>
-                        </span>
-                    </button>
-
-                    <!-- Yellow -->
-                    <button class="theme-select-btn w-12 h-12 rounded-full border-0 bg-transparent flex items-center justify-center hover:scale-110 transition-all duration-200 relative p-0 focus:outline-none" data-theme="yellow" title="Yellow / Amarillo">
-                        <span class="w-9 h-9 rounded-full flex flex-col overflow-hidden border border-slate-200 dark:border-slate-700 inner-circle">
-                            <span class="h-1/2 w-full bg-[#ca8a04]"></span>
-                            <span class="h-1/2 w-full bg-[#fef9c3]"></span>
-                        </span>
-                        <span class="check-badge absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-yellow-600 text-white flex items-center justify-center border border-white opacity-0 transition-opacity duration-150">
-                            <i class="fa-solid fa-check text-[8px]"></i>
-                        </span>
-                    </button>
-
-                    <!-- Custom Picker (Pencil) -->
-                    <div class="w-12 h-12 rounded-full border-0 bg-transparent flex items-center justify-center relative p-0 cursor-not-allowed opacity-50" title="Personalizado">
-                        <span class="w-9 h-9 rounded-full flex items-center justify-center bg-slate-200/50 dark:bg-slate-700/50 text-slate-500 border border-dashed border-slate-400">
-                            <i class="fa-solid fa-pen text-xs"></i>
-                        </span>
+                    <div class="flex-1 flex items-center px-1">
+                        <input type="range" id="font-size-slider" min="80" max="130" step="5" value="100" class="w-full accent-teal-600 cursor-pointer h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none">
                     </div>
+                    
+                    <button type="button" id="font-size-increase-btn" class="w-8 h-8 rounded-lg flex items-center justify-center bg-card text-title-custom hover:bg-primary-rgba hover:text-primary transition-all border border-card focus:outline-none" title="Aumentar fuente (A+)">
+                        <span class="font-black text-sm">A+</span>
+                    </button>
+                </div>
+
+                <!-- Presets Rápidos de Fuente -->
+                <div class="grid grid-cols-4 gap-1.5">
+                    <button type="button" class="font-size-preset-btn py-1 px-1 rounded-lg text-[10px] font-bold border border-slate-200 dark:border-slate-800 bg-card text-muted-custom hover:text-primary hover:border-primary transition-all focus:outline-none text-center" data-scale="87.5">
+                        Pequeño
+                    </button>
+                    <button type="button" class="font-size-preset-btn py-1 px-1 rounded-lg text-[10px] font-bold border border-slate-200 dark:border-slate-800 bg-card text-muted-custom hover:text-primary hover:border-primary transition-all focus:outline-none text-center active" data-scale="100">
+                        Normal
+                    </button>
+                    <button type="button" class="font-size-preset-btn py-1 px-1 rounded-lg text-[10px] font-bold border border-slate-200 dark:border-slate-800 bg-card text-muted-custom hover:text-primary hover:border-primary transition-all focus:outline-none text-center" data-scale="112.5">
+                        Grande
+                    </button>
+                    <button type="button" class="font-size-preset-btn py-1 px-1 rounded-lg text-[10px] font-bold border border-slate-200 dark:border-slate-800 bg-card text-muted-custom hover:text-primary hover:border-primary transition-all focus:outline-none text-center" data-scale="125">
+                        Muy Grande
+                    </button>
+                </div>
+            </div>
+
+            <!-- 3. COLOR DEL TEMA / DISEÑO (Paleta de Colores) -->
+            <div>
+                <h6 class="font-bold text-xs text-title-custom mb-2.5 flex items-center justify-between">
+                    <span class="flex items-center gap-1.5"><i class="fa-solid fa-palette text-primary"></i> Color del Tema</span>
+                </h6>
+                <div class="grid grid-cols-4 gap-2.5">
+                    
+                    <!-- Fila 1 -->
+                    <!-- Azul -->
+                    <button class="theme-select-btn w-full aspect-square rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/40 dark:hover:bg-slate-800/70 border border-slate-200 dark:border-slate-700/60 flex items-center justify-center relative p-0 transition-all duration-200 hover:scale-105" data-theme="blue" title="Azul">
+                        <span class="w-9 h-9 rounded-full flex flex-col overflow-hidden border border-slate-200/20 inner-circle relative">
+                            <span class="h-1/2 w-full bg-[#1d4ed8]"></span>
+                            <span class="h-1/2 w-full flex">
+                                <span class="w-1/2 h-full bg-[#dbeafe]"></span>
+                                <span class="w-1/2 h-full bg-[#3b82f6]"></span>
+                            </span>
+                        </span>
+                        <span class="check-badge absolute -top-1 -right-1 w-4.5 h-4.5 rounded-full bg-green-600 text-white flex items-center justify-center border border-white dark:border-slate-800 opacity-0 transition-opacity duration-150 text-[8px] font-black">
+                            <i class="fa-solid fa-check"></i>
+                        </span>
+                    </button>
+
+                    <!-- Gris Pizarra -->
+                    <button class="theme-select-btn w-full aspect-square rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/40 dark:hover:bg-slate-800/70 border border-slate-200 dark:border-slate-700/60 flex items-center justify-center relative p-0 transition-all duration-200 hover:scale-105" data-theme="slate" title="Gris Pizarra">
+                        <span class="w-9 h-9 rounded-full flex flex-col overflow-hidden border border-slate-200/20 inner-circle relative">
+                            <span class="h-1/2 w-full bg-[#475569]"></span>
+                            <span class="h-1/2 w-full flex">
+                                <span class="w-1/2 h-full bg-[#f1f5f9]"></span>
+                                <span class="w-1/2 h-full bg-[#64748b]"></span>
+                            </span>
+                        </span>
+                        <span class="check-badge absolute -top-1 -right-1 w-4.5 h-4.5 rounded-full bg-green-600 text-white flex items-center justify-center border border-white dark:border-slate-800 opacity-0 transition-opacity duration-150 text-[8px] font-black">
+                            <i class="fa-solid fa-check"></i>
+                        </span>
+                    </button>
+
+                    <!-- Indigo -->
+                    <button class="theme-select-btn w-full aspect-square rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/40 dark:hover:bg-slate-800/70 border border-slate-200 dark:border-slate-700/60 flex items-center justify-center relative p-0 transition-all duration-200 hover:scale-105" data-theme="indigo" title="Indigo">
+                        <span class="w-9 h-9 rounded-full flex flex-col overflow-hidden border border-slate-200/20 inner-circle relative">
+                            <span class="h-1/2 w-full bg-[#4f46e5]"></span>
+                            <span class="h-1/2 w-full flex">
+                                <span class="w-1/2 h-full bg-[#e0e7ff]"></span>
+                                <span class="w-1/2 h-full bg-[#6366f1]"></span>
+                            </span>
+                        </span>
+                        <span class="check-badge absolute -top-1 -right-1 w-4.5 h-4.5 rounded-full bg-green-600 text-white flex items-center justify-center border border-white dark:border-slate-800 opacity-0 transition-opacity duration-150 text-[8px] font-black">
+                            <i class="fa-solid fa-check"></i>
+                        </span>
+                    </button>
+
+                    <!-- Cian -->
+                    <button class="theme-select-btn w-full aspect-square rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/40 dark:hover:bg-slate-800/70 border border-slate-200 dark:border-slate-700/60 flex items-center justify-center relative p-0 transition-all duration-200 hover:scale-105" data-theme="cyan" title="Cian">
+                        <span class="w-9 h-9 rounded-full flex flex-col overflow-hidden border border-slate-200/20 inner-circle relative">
+                            <span class="h-1/2 w-full bg-[#0891b2]"></span>
+                            <span class="h-1/2 w-full flex">
+                                <span class="w-1/2 h-full bg-[#cffafe]"></span>
+                                <span class="w-1/2 h-full bg-[#06b6d4]"></span>
+                            </span>
+                        </span>
+                        <span class="check-badge absolute -top-1 -right-1 w-4.5 h-4.5 rounded-full bg-green-600 text-white flex items-center justify-center border border-white dark:border-slate-800 opacity-0 transition-opacity duration-150 text-[8px] font-black">
+                            <i class="fa-solid fa-check"></i>
+                        </span>
+                    </button>
+
+                    <!-- Fila 2 -->
+                    <!-- Turquesa / Teal -->
+                    <button class="theme-select-btn w-full aspect-square rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/40 dark:hover:bg-slate-800/70 border border-slate-200 dark:border-slate-700/60 flex items-center justify-center relative p-0 transition-all duration-200 hover:scale-105" data-theme="teal" title="Turquesa / Teal">
+                        <span class="w-9 h-9 rounded-full flex flex-col overflow-hidden border border-slate-200/20 inner-circle relative">
+                            <span class="h-1/2 w-full bg-[#0f766e]"></span>
+                            <span class="h-1/2 w-full flex">
+                                <span class="w-1/2 h-full bg-[#ccfbf1]"></span>
+                                <span class="w-1/2 h-full bg-[#14b8a6]"></span>
+                            </span>
+                        </span>
+                        <span class="check-badge absolute -top-1 -right-1 w-4.5 h-4.5 rounded-full bg-green-600 text-white flex items-center justify-center border border-white dark:border-slate-800 opacity-0 transition-opacity duration-150 text-[8px] font-black">
+                            <i class="fa-solid fa-check"></i>
+                        </span>
+                    </button>
+
+                    <!-- Esmeralda -->
+                    <button class="theme-select-btn w-full aspect-square rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/40 dark:hover:bg-slate-800/70 border border-slate-200 dark:border-slate-700/60 flex items-center justify-center relative p-0 transition-all duration-200 hover:scale-105" data-theme="emerald" title="Esmeralda">
+                        <span class="w-9 h-9 rounded-full flex flex-col overflow-hidden border border-slate-200/20 inner-circle relative">
+                            <span class="h-1/2 w-full bg-[#059669]"></span>
+                            <span class="h-1/2 w-full flex">
+                                <span class="w-1/2 h-full bg-[#d1fae5]"></span>
+                                <span class="w-1/2 h-full bg-[#10b981]"></span>
+                            </span>
+                        </span>
+                        <span class="check-badge absolute -top-1 -right-1 w-4.5 h-4.5 rounded-full bg-green-600 text-white flex items-center justify-center border border-white dark:border-slate-800 opacity-0 transition-opacity duration-150 text-[8px] font-black">
+                            <i class="fa-solid fa-check"></i>
+                        </span>
+                    </button>
+
+                    <!-- Verde -->
+                    <button class="theme-select-btn w-full aspect-square rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/40 dark:hover:bg-slate-800/70 border border-slate-200 dark:border-slate-700/60 flex items-center justify-center relative p-0 transition-all duration-200 hover:scale-105" data-theme="green" title="Verde">
+                        <span class="w-9 h-9 rounded-full flex flex-col overflow-hidden border border-slate-200/20 inner-circle relative">
+                            <span class="h-1/2 w-full bg-[#16a34a]"></span>
+                            <span class="h-1/2 w-full flex">
+                                <span class="w-1/2 h-full bg-[#dcfce7]"></span>
+                                <span class="w-1/2 h-full bg-[#22c55e]"></span>
+                            </span>
+                        </span>
+                        <span class="check-badge absolute -top-1 -right-1 w-4.5 h-4.5 rounded-full bg-green-600 text-white flex items-center justify-center border border-white dark:border-slate-800 opacity-0 transition-opacity duration-150 text-[8px] font-black">
+                            <i class="fa-solid fa-check"></i>
+                        </span>
+                    </button>
+
+                    <!-- Amarillo -->
+                    <button class="theme-select-btn w-full aspect-square rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/40 dark:hover:bg-slate-800/70 border border-slate-200 dark:border-slate-700/60 flex items-center justify-center relative p-0 transition-all duration-200 hover:scale-105" data-theme="yellow" title="Amarillo / Mostaza">
+                        <span class="w-9 h-9 rounded-full flex flex-col overflow-hidden border border-slate-200/20 inner-circle relative">
+                            <span class="h-1/2 w-full bg-[#ca8a04]"></span>
+                            <span class="h-1/2 w-full flex">
+                                <span class="w-1/2 h-full bg-[#fef9c3]"></span>
+                                <span class="w-1/2 h-full bg-[#eab308]"></span>
+                            </span>
+                        </span>
+                        <span class="check-badge absolute -top-1 -right-1 w-4.5 h-4.5 rounded-full bg-green-600 text-white flex items-center justify-center border border-white dark:border-slate-800 opacity-0 transition-opacity duration-150 text-[8px] font-black">
+                            <i class="fa-solid fa-check"></i>
+                        </span>
+                    </button>
+
+                    <!-- Fila 3 -->
+                    <!-- Naranja -->
+                    <button class="theme-select-btn w-full aspect-square rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/40 dark:hover:bg-slate-800/70 border border-slate-200 dark:border-slate-700/60 flex items-center justify-center relative p-0 transition-all duration-200 hover:scale-105" data-theme="orange" title="Naranja">
+                        <span class="w-9 h-9 rounded-full flex flex-col overflow-hidden border border-slate-200/20 inner-circle relative">
+                            <span class="h-1/2 w-full bg-[#ea580c]"></span>
+                            <span class="h-1/2 w-full flex">
+                                <span class="w-1/2 h-full bg-[#ffedd5]"></span>
+                                <span class="w-1/2 h-full bg-[#f97316]"></span>
+                            </span>
+                        </span>
+                        <span class="check-badge absolute -top-1 -right-1 w-4.5 h-4.5 rounded-full bg-green-600 text-white flex items-center justify-center border border-white dark:border-slate-800 opacity-0 transition-opacity duration-150 text-[8px] font-black">
+                            <i class="fa-solid fa-check"></i>
+                        </span>
+                    </button>
+
+                    <!-- Marrón -->
+                    <button class="theme-select-btn w-full aspect-square rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/40 dark:hover:bg-slate-800/70 border border-slate-200 dark:border-slate-700/60 flex items-center justify-center relative p-0 transition-all duration-200 hover:scale-105" data-theme="brown" title="Marrón">
+                        <span class="w-9 h-9 rounded-full flex flex-col overflow-hidden border border-slate-200/20 inner-circle relative">
+                            <span class="h-1/2 w-full bg-[#78350f]"></span>
+                            <span class="h-1/2 w-full flex">
+                                <span class="w-1/2 h-full bg-[#fef3c7]"></span>
+                                <span class="w-1/2 h-full bg-[#b45309]"></span>
+                            </span>
+                        </span>
+                        <span class="check-badge absolute -top-1 -right-1 w-4.5 h-4.5 rounded-full bg-green-600 text-white flex items-center justify-center border border-white dark:border-slate-800 opacity-0 transition-opacity duration-150 text-[8px] font-black">
+                            <i class="fa-solid fa-check"></i>
+                        </span>
+                    </button>
+
+                    <!-- Rosa Fresa -->
+                    <button class="theme-select-btn w-full aspect-square rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/40 dark:hover:bg-slate-800/70 border border-slate-200 dark:border-slate-700/60 flex items-center justify-center relative p-0 transition-all duration-200 hover:scale-105" data-theme="rose" title="Rosa Fresa">
+                        <span class="w-9 h-9 rounded-full flex flex-col overflow-hidden border border-slate-200/20 inner-circle relative">
+                            <span class="h-1/2 w-full bg-[#e11d48]"></span>
+                            <span class="h-1/2 w-full flex">
+                                <span class="w-1/2 h-full bg-[#ffe4e6]"></span>
+                                <span class="w-1/2 h-full bg-[#f43f5e]"></span>
+                            </span>
+                        </span>
+                        <span class="check-badge absolute -top-1 -right-1 w-4.5 h-4.5 rounded-full bg-green-600 text-white flex items-center justify-center border border-white dark:border-slate-800 opacity-0 transition-opacity duration-150 text-[8px] font-black">
+                            <i class="fa-solid fa-check"></i>
+                        </span>
+                    </button>
+
+                    <!-- Rosa Chicle -->
+                    <button class="theme-select-btn w-full aspect-square rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/40 dark:hover:bg-slate-800/70 border border-slate-200 dark:border-slate-700/60 flex items-center justify-center relative p-0 transition-all duration-200 hover:scale-105" data-theme="pink" title="Rosa Chicle">
+                        <span class="w-9 h-9 rounded-full flex flex-col overflow-hidden border border-slate-200/20 inner-circle relative">
+                            <span class="h-1/2 w-full bg-[#db2777]"></span>
+                            <span class="h-1/2 w-full flex">
+                                <span class="w-1/2 h-full bg-[#fce7f3]"></span>
+                                <span class="w-1/2 h-full bg-[#ec4899]"></span>
+                            </span>
+                        </span>
+                        <span class="check-badge absolute -top-1 -right-1 w-4.5 h-4.5 rounded-full bg-green-600 text-white flex items-center justify-center border border-white dark:border-slate-800 opacity-0 transition-opacity duration-150 text-[8px] font-black">
+                            <i class="fa-solid fa-check"></i>
+                        </span>
+                    </button>
+
+                    <!-- Fila 4 -->
+                    <!-- Púrpura -->
+                    <button class="theme-select-btn w-full aspect-square rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/40 dark:hover:bg-slate-800/70 border border-slate-200 dark:border-slate-700/60 flex items-center justify-center relative p-0 transition-all duration-200 hover:scale-105" data-theme="purple" title="Púrpura">
+                        <span class="w-9 h-9 rounded-full flex flex-col overflow-hidden border border-slate-200/20 inner-circle relative">
+                            <span class="h-1/2 w-full bg-[#7c3aed]"></span>
+                            <span class="h-1/2 w-full flex">
+                                <span class="w-1/2 h-full bg-[#ede9fe]"></span>
+                                <span class="w-1/2 h-full bg-[#8b5cf6]"></span>
+                            </span>
+                        </span>
+                        <span class="check-badge absolute -top-1 -right-1 w-4.5 h-4.5 rounded-full bg-green-600 text-white flex items-center justify-center border border-white dark:border-slate-800 opacity-0 transition-opacity duration-150 text-[8px] font-black">
+                            <i class="fa-solid fa-check"></i>
+                        </span>
+                    </button>
+
+                    <!-- Violeta -->
+                    <button class="theme-select-btn w-full aspect-square rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/40 dark:hover:bg-slate-800/70 border border-slate-200 dark:border-slate-700/60 flex items-center justify-center relative p-0 transition-all duration-200 hover:scale-105" data-theme="violet" title="Violeta">
+                        <span class="w-9 h-9 rounded-full flex flex-col overflow-hidden border border-slate-200/20 inner-circle relative">
+                            <span class="h-1/2 w-full bg-[#6d28d9]"></span>
+                            <span class="h-1/2 w-full flex">
+                                <span class="w-1/2 h-full bg-[#ddd6fe]"></span>
+                                <span class="w-1/2 h-full bg-[#7c3aed]"></span>
+                            </span>
+                        </span>
+                        <span class="check-badge absolute -top-1 -right-1 w-4.5 h-4.5 rounded-full bg-green-600 text-white flex items-center justify-center border border-white dark:border-slate-800 opacity-0 transition-opacity duration-150 text-[8px] font-black">
+                            <i class="fa-solid fa-check"></i>
+                        </span>
+                    </button>
+
+                    <!-- Rojo -->
+                    <button class="theme-select-btn w-full aspect-square rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/40 dark:hover:bg-slate-800/70 border border-slate-200 dark:border-slate-700/60 flex items-center justify-center relative p-0 transition-all duration-200 hover:scale-105" data-theme="red" title="Rojo">
+                        <span class="w-9 h-9 rounded-full flex flex-col overflow-hidden border border-slate-200/20 inner-circle relative">
+                            <span class="h-1/2 w-full bg-[#dc2626]"></span>
+                            <span class="h-1/2 w-full flex">
+                                <span class="w-1/2 h-full bg-[#fee2e2]"></span>
+                                <span class="w-1/2 h-full bg-[#ef4444]"></span>
+                            </span>
+                        </span>
+                        <span class="check-badge absolute -top-1 -right-1 w-4.5 h-4.5 rounded-full bg-green-600 text-white flex items-center justify-center border border-white dark:border-slate-800 opacity-0 transition-opacity duration-150 text-[8px] font-black">
+                            <i class="fa-solid fa-check"></i>
+                        </span>
+                    </button>
+
+                    <!-- Personalizado (Custom Hex Picker) -->
+                    <button class="theme-select-btn w-full aspect-square rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/40 dark:hover:bg-slate-800/70 border border-slate-200 dark:border-slate-700/60 flex items-center justify-center relative p-0 transition-all duration-200 hover:scale-105" data-theme="custom" title="Personalizado" style="overflow: hidden;">
+                        <input type="color" id="custom-theme-color-picker" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" style="z-index: 10;">
+                        <span class="w-9 h-9 rounded-full flex items-center justify-center bg-[#2e7d32] text-white border border-slate-200/20 inner-circle relative" id="custom-theme-preview-circle">
+                            <i class="fa-solid fa-eye-dropper text-xs"></i>
+                        </span>
+                        <span class="check-badge absolute -top-1 -right-1 w-4.5 h-4.5 rounded-full bg-green-600 text-white flex items-center justify-center border border-white dark:border-slate-800 opacity-0 transition-opacity duration-150 text-[8px] font-black" style="z-index: 20;">
+                            <i class="fa-solid fa-check"></i>
+                        </span>
+                    </button>
 
                 </div>
             </div>
+
+            <!-- TARJETA DE MANTENIMIENTO: PURGAR CACHÉ Y FORZAR REFRESH -->
+            <div class="p-3.5 rounded-2xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/50 dark:bg-amber-950/30">
+                <h6 class="font-bold text-xs text-title-custom mb-1 flex items-center justify-between">
+                    <span class="flex items-center gap-1.5 text-amber-700 dark:text-amber-300 font-extrabold">
+                        <i class="fa-solid fa-broom text-amber-500"></i> Purgar Caché del Navegador
+                    </span>
+                </h6>
+                <p class="text-[11px] text-muted-custom font-medium mb-3 leading-snug">
+                    Fuerza la actualización instantánea de cambios visuales y borra temporales sin cerrar sesión.
+                </p>
+                <button type="button" onclick="purgarCacheYSistema()" class="w-full py-2 px-3 rounded-xl text-xs font-black uppercase tracking-wider bg-amber-500 hover:bg-amber-600 text-white transition-all shadow-2xs border-0 flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-rotate text-xs"></i> Borrar Caché y Refrescar
+                </button>
+            </div>
+
+            <!-- Enlace Directo al Panel Completo en Configuración -->
+            {% if user.role == 'ADMIN' %}
+            <div class="pt-2">
+                <a href="{% url 'configuracion_diseno' %}" class="w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all duration-200 flex items-center justify-center gap-2 text-primary border border-primary/30 bg-primary/5 hover:bg-primary hover:text-white">
+                    <i class="fa-solid fa-gears text-xs"></i>
+                    <span>Configuración Completa</span>
+                </a>
+            </div>
+            {% endif %}
+
         </div>
         
         <!-- Footer info -->
-        <div class="border-t pt-4 text-center mt-auto">
-            <span class="text-[10px] font-semibold text-muted-custom uppercase tracking-wider">Centro Médico v1.0.0</span>
+        <div class="border-t border-slate-200 dark:border-slate-800/80 pt-3 text-center mt-auto">
+            <span class="text-[9px] font-semibold text-muted-custom uppercase tracking-wider">Centro Médico Escóbar UI</span>
         </div>
     </div>
 </div>

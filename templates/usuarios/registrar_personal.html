@@ -1,0 +1,1047 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{% if edit_mode %}Modificar Personal{% else %}Registrar Personal de la Clínica{% endif %} - Centro Médico{% endblock %}
+{% block breadcrumb %}Usuarios / {% if edit_mode %}Modificar Personal{% else %}Registro por Nodos de Personal{% endif %}{% endblock %}
+
+{% block extra_css %}
+<!-- Leaflet CSS CDN -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+    /* Estilos del Stepper Wizard M3 por Nodos */
+    .stepper-node {
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .stepper-node.active .stepper-icon {
+        background-color: var(--primary-color, #0284c7);
+        color: #ffffff;
+        box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.2);
+    }
+    .stepper-node.completed .stepper-icon {
+        background-color: #10b981;
+        color: #ffffff;
+    }
+    /* Canvas de Firma siempre con fondo blanco sólido para contraste perfecto */
+    .signature-canvas {
+        border: 2px dashed rgba(2, 132, 199, 0.4);
+        border-radius: 1rem;
+        background-color: #ffffff !important;
+        box-shadow: inset 0 2px 4px rgba(0,0,0,0.05);
+        cursor: crosshair;
+        touch-action: none;
+    }
+    /* Indicador de Fortaleza de Contraseña */
+    .password-strength-bar {
+        height: 4px;
+        border-radius: 2px;
+        transition: all 0.3s ease;
+        width: 0%;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto space-y-6">
+    <!-- Header -->
+    <div class="p-6 rounded-2xl bg-card border border-card shadow-sm flex flex-col md:flex-row items-center justify-between gap-4 transition-all duration-300">
+        <div class="space-y-1">
+            <h2 class="text-xl font-black text-title-custom m-0">
+                <i class="fa-solid fa-user-doctor text-primary mr-2"></i>
+                {% if edit_mode %}Modificar Personal de Clínica{% else %}Registro de Personal del Centro Médico{% endif %}
+            </h2>
+            <p class="text-xs text-muted-custom font-medium m-0">
+                Formulario exclusivo para profesionales médicos y personal administrativo. Estructurado en 4 nodos de verificación.
+            </p>
+        </div>
+        <a href="{% url 'gestion_usuarios' %}" class="btn btn-outline-secondary px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-2">
+            <i class="fa-solid fa-arrow-left"></i> Volver a la Lista
+        </a>
+    </div>
+
+    <!-- Stepper Navigation Bar -->
+    <div class="p-4 rounded-2xl bg-card border border-card shadow-sm">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <!-- Node 1 -->
+            <button type="button" class="stepper-node active flex items-center gap-3 p-3 rounded-xl hover:bg-slate-500/5 transition-all text-left" id="step-btn-1" onclick="switchStep(1)">
+                <div class="stepper-icon w-10 h-10 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-extrabold flex items-center justify-center text-sm shrink-0">
+                    1
+                </div>
+                <div>
+                    <h4 class="text-xs font-black text-title-custom m-0 uppercase tracking-wide">Identificación</h4>
+                    <p class="text-[10px] text-muted-custom font-medium m-0">Datos personales & Doc</p>
+                </div>
+            </button>
+
+            <!-- Node 2 -->
+            <button type="button" class="stepper-node flex items-center gap-3 p-3 rounded-xl hover:bg-slate-500/5 transition-all text-left opacity-60" id="step-btn-2" onclick="switchStep(2)">
+                <div class="stepper-icon w-10 h-10 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-extrabold flex items-center justify-center text-sm shrink-0">
+                    2
+                </div>
+                <div>
+                    <h4 class="text-xs font-black text-title-custom m-0 uppercase tracking-wide">Ubicación</h4>
+                    <p class="text-[10px] text-muted-custom font-medium m-0">Contacto & Mapa Depto</p>
+                </div>
+            </button>
+
+            <!-- Node 3 -->
+            <button type="button" class="stepper-node flex items-center gap-3 p-3 rounded-xl hover:bg-slate-500/5 transition-all text-left opacity-60" id="step-btn-3" onclick="switchStep(3)">
+                <div class="stepper-icon w-10 h-10 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-extrabold flex items-center justify-center text-sm shrink-0">
+                    3
+                </div>
+                <div>
+                    <h4 class="text-xs font-black text-title-custom m-0 uppercase tracking-wide">Rol & Acceso</h4>
+                    <p class="text-[10px] text-muted-custom font-medium m-0">Password & Ojo Verificador</p>
+                </div>
+            </button>
+
+            <!-- Node 4 -->
+            <button type="button" class="stepper-node flex items-center gap-3 p-3 rounded-xl hover:bg-slate-500/5 transition-all text-left opacity-60" id="step-btn-4" onclick="switchStep(4)">
+                <div class="stepper-icon w-10 h-10 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-extrabold flex items-center justify-center text-sm shrink-0">
+                    4
+                </div>
+                <div>
+                    <h4 class="text-xs font-black text-title-custom m-0 uppercase tracking-wide">Confidencialidad</h4>
+                    <p class="text-[10px] text-muted-custom font-medium m-0">Emergencia & Firma</p>
+                </div>
+            </button>
+        </div>
+    </div>
+
+    <!-- Multi-step Form -->
+    <form method="POST" enctype="multipart/form-data" id="form-personal" novalidate class="space-y-6">
+        {% csrf_token %}
+
+        <!-- ==================== NODO 1: IDENTIFICACIÓN ==================== -->
+        <div class="step-pane p-6 rounded-2xl bg-card border border-card shadow-sm space-y-6" id="step-pane-1">
+            <div class="flex items-center gap-3 pb-4 border-b border-card">
+                <div class="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-bold">
+                    <i class="fa-solid fa-id-card"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0">Nodo 1: Identificación y Perfil Personal</h3>
+                    <p class="text-xs text-muted-custom font-medium m-0">Registre nombres completos, documento de identidad (nacional o extranjero) y fotografía.</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Nombres Obligatorios *</label>
+                    {{ form.nombres }}
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Apellido Paterno</label>
+                    {{ form.apellido_paterno }}
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Apellido Materno</label>
+                    {{ form.apellido_materno }}
+                </div>
+            </div>
+
+            <!-- Configuración Dinámica de Documento de Identidad -->
+            <div class="p-4 rounded-xl bg-slate-500/5 border border-slate-200/50 dark:border-slate-700/50 space-y-4">
+                <h4 class="text-xs font-black text-title-custom uppercase tracking-wide m-0 flex items-center gap-2">
+                    <i class="fa-solid fa-passport text-primary"></i> Configuración Dinámica de Documento de Identidad
+                </h4>
+                
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Tipo de Documento *</label>
+                        {{ form.tipo_documento }}
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Número de Documento *</label>
+                        {{ form.numero_documento }}
+                    </div>
+
+                    <!-- Si es CI Bolivia: Expedido y Complemento -->
+                    <div id="campo-expedido-ci">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Expedido en (Bolivia) *</label>
+                        <select id="select_expedido_ci" onchange="syncExpedidoField()" class="form-select m3-input w-full">
+                            <option value="LP">LP - La Paz</option>
+                            <option value="CB">CB - Cochabamba</option>
+                            <option value="SC">SC - Santa Cruz</option>
+                            <option value="OR">OR - Oruro</option>
+                            <option value="PT">PT - Potosí</option>
+                            <option value="TJ">TJ - Tarija</option>
+                            <option value="CH">CH - Chuquisaca</option>
+                            <option value="BE">BE - Beni</option>
+                            <option value="PA">PA - Pando</option>
+                        </select>
+                    </div>
+
+                    <div id="campo-complemento-ci">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Complemento (SI APLICA)</label>
+                        {{ form.complemento_doc }}
+                    </div>
+
+                    <!-- Si es Extranjero (DNI/Pasaporte/CE): Campo de Texto de País -->
+                    <div id="campo-expedido-extranjero" class="hidden col-span-2">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">País de Origen / Emisión *</label>
+                        <input type="text" id="input_expedido_extranjero" onchange="syncExpedidoField()" class="form-control m3-input w-full" placeholder="Ej. Argentina, España, Brasil, Perú">
+                    </div>
+                </div>
+                <!-- Hidden original field -->
+                <div class="hidden">{{ form.expedido_pais }}</div>
+            </div>
+
+            <!-- Fecha de Nacimiento (3 Selects integrados en un solo cuadro compacto) y Sexo/Género -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Fecha de Nacimiento (Día / Mes / Año) *</label>
+                    <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-500/5 border border-slate-200/60 dark:border-slate-700/60">
+                        <select id="dob_day" onchange="syncBirthDate()" class="form-select m3-input text-xs font-bold py-2 border-0 bg-transparent">
+                            <option value="">Día</option>
+                            {% for d in "x"|rjust:"31" %}
+                                <option value="{{ forloop.counter }}">{{ forloop.counter }}</option>
+                            {% endfor %}
+                        </select>
+                        <select id="dob_month" onchange="syncBirthDate()" class="form-select m3-input text-xs font-bold py-2 border-0 bg-transparent">
+                            <option value="">Mes</option>
+                            <option value="01">Enero</option>
+                            <option value="02">Febrero</option>
+                            <option value="03">Marzo</option>
+                            <option value="04">Abril</option>
+                            <option value="05">Mayo</option>
+                            <option value="06">Junio</option>
+                            <option value="07">Julio</option>
+                            <option value="08">Agosto</option>
+                            <option value="09">Septiembre</option>
+                            <option value="10">Octubre</option>
+                            <option value="11">Noviembre</option>
+                            <option value="12">Diciembre</option>
+                        </select>
+                        <select id="dob_year" onchange="syncBirthDate()" class="form-select m3-input text-xs font-bold py-2 border-0 bg-transparent">
+                            <option value="">Año</option>
+                            {% for y in "x"|rjust:"70" %}
+                                <option value="{% cycle 2008 2007 2006 2005 2004 2003 2002 2001 2000 1999 1998 1997 1996 1995 1994 1993 1992 1991 1990 1989 1988 1987 1986 1985 1984 1983 1982 1981 1980 1979 1978 1977 1976 1975 1974 1973 1972 1971 1970 1969 1968 1967 1966 1965 1964 1963 1962 1961 1960 1959 1958 1957 1956 1955 1954 1953 1952 1951 1950 1949 1948 1947 1946 1945 1944 1943 1942 1941 1940 %}">
+                                    {% cycle 2008 2007 2006 2005 2004 2003 2002 2001 2000 1999 1998 1997 1996 1995 1994 1993 1992 1991 1990 1989 1988 1987 1986 1985 1984 1983 1982 1981 1980 1979 1978 1977 1976 1975 1974 1973 1972 1971 1970 1969 1968 1967 1966 1965 1964 1963 1962 1961 1960 1959 1958 1957 1956 1955 1954 1953 1952 1951 1950 1949 1948 1947 1946 1945 1944 1943 1942 1941 1940 %}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    {{ form.fecha_nacimiento }}
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Sexo *</label>
+                    {{ form.genero }}
+                </div>
+            </div>
+
+            <!-- Foto de Perfil con Optimización Automática Backend -->
+            <div class="space-y-2">
+                <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Foto de Perfil (Optimización & Compresión Automática WebP/JPG)</label>
+                <div class="flex items-center gap-4">
+                    <div class="flex-1">
+                        {{ form.foto_perfil }}
+                    </div>
+                    {% if form.instance.foto_perfil %}
+                        <div class="text-center shrink-0">
+                            <span class="text-[9px] font-bold text-muted-custom uppercase block mb-1">Actual:</span>
+                            <img src="{{ form.instance.foto_perfil.url }}" class="w-12 h-12 rounded-full object-cover border border-primary/20">
+                        </div>
+                    {% endif %}
+                </div>
+                <p class="text-[10px] text-muted-custom font-semibold">
+                    * Puede subir fotos de cualquier resolución (incluso 4K). El sistema las optimizará y comprimirá automáticamente a ~100KB sin pérdida de calidad.
+                </p>
+            </div>
+        </div>
+
+        <!-- ==================== NODO 2: UBICACIÓN Y MAPA LEAFLET DEPARTAMENTO ==================== -->
+        <div class="step-pane hidden p-6 rounded-2xl bg-card border border-card shadow-sm space-y-6" id="step-pane-2">
+            <div class="flex items-center gap-3 pb-4 border-b border-card">
+                <div class="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-bold">
+                    <i class="fa-solid fa-map-location-dot"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0">Nodo 2: Ubicación de Residencia y Contacto Directo</h3>
+                    <p class="text-xs text-muted-custom font-medium m-0">Ingrese teléfonos de contacto y seleccione el departamento para enfocar el mapa interactivo.</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Teléfono Celular Principal *</label>
+                    {{ form.telefono_principal }}
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Teléfono Secundario / WhatsApp (Opcional)</label>
+                    {{ form.telefono_secundario }}
+                    <p class="text-[10px] text-muted-custom font-semibold mt-0.5">* Si solo usa 1 número, puede dejar este campo en blanco.</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Departamento de Residencia *</label>
+                    {{ form.departamento_residencia }}
+                </div>
+                <div class="col-span-2">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Dirección de Residencia Textual (Auto-obtenida del mapa) *</label>
+                    {{ form.direccion_residencia }}
+                    <input type="hidden" id="input_direccion_mapa_base">
+                </div>
+            </div>
+
+            <!-- Mapa Leaflet Residencia con Vista Satelital y Geocodificación Inversa -->
+            <div class="space-y-3">
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                    <label class="text-xs font-black uppercase tracking-wider text-title-custom flex items-center gap-2 m-0">
+                        <i class="fa-solid fa-location-crosshairs text-primary"></i> Ubicación en Mapa (Haga clic o arrastre el marcador para fijar su casa)
+                    </label>
+
+                    <div class="flex items-center gap-2">
+                        <!-- Conmutador Rápido de Capas Satelitales -->
+                        <div class="flex items-center gap-1 bg-slate-500/10 p-1 rounded-xl">
+                            <button type="button" onclick="cambiarCapaMapa('calles')" class="px-2.5 py-1 rounded-lg text-[10px] font-black uppercase bg-card text-title-custom shadow-xs hover:text-primary transition-all">
+                                🗺️ Calles
+                            </button>
+                            <button type="button" onclick="cambiarCapaMapa('satelite')" class="px-2.5 py-1 rounded-lg text-[10px] font-black uppercase bg-card text-title-custom shadow-xs hover:text-primary transition-all">
+                                🛰️ Satélite
+                            </button>
+                            <button type="button" onclick="cambiarCapaMapa('hibrido')" class="px-2.5 py-1 rounded-lg text-[10px] font-black uppercase bg-card text-title-custom shadow-xs hover:text-primary transition-all">
+                                🏷️ Híbrido
+                            </button>
+                        </div>
+                        <span class="text-[11px] text-muted-custom font-bold shrink-0" id="coords-display">Lat: -16.5000 | Lng: -68.1500</span>
+                    </div>
+                </div>
+                <div id="residencia-map" class="w-full h-72 rounded-2xl border border-slate-200/60 dark:border-slate-700/60 shadow-inner overflow-hidden"></div>
+                {{ form.latitud_residencia }}
+                {{ form.longitud_residencia }}
+
+                <!-- Detalles Adicionales de Vivienda (Nº de Puerta, Piso, Color de Fachada, Referencias) -->
+                <div class="p-4 rounded-xl bg-slate-500/5 border border-slate-200/50 dark:border-slate-700/50 space-y-2">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-title-custom m-0 flex items-center gap-2">
+                        <i class="fa-solid fa-house-chimney-user text-primary"></i> Detalles Adicionales de Vivienda (Opcional)
+                    </label>
+                    <input type="text" id="input_detalles_vivienda" oninput="combinarDireccionCompleta()" class="form-control m3-input w-full" placeholder="Ej. Nº de puerta 450, Piso 2 Depto B, casa de fachada verde, frente al parque">
+                    <p class="text-[10px] text-muted-custom font-semibold m-0">
+                        * Puede añadir datos específicos como número de puerta, piso, departamento o color de fachada para complementar la dirección obtenida del mapa.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== NODO 3: ROL & ACCESO CON VERIFICADOR OJO Y LÍNEA ==================== -->
+        <div class="step-pane hidden p-6 rounded-2xl bg-card border border-card shadow-sm space-y-6" id="step-pane-3">
+            <div class="flex items-center gap-3 pb-4 border-b border-card">
+                <div class="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-bold">
+                    <i class="fa-solid fa-shield-halved"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0">Nodo 3: Asignación de Rol, Credenciales y Verificación de Password</h3>
+                    <p class="text-xs text-muted-custom font-medium m-0">Asigne el rol en la clínica y configure contraseña con verificador visual e icono de ojo.</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Establecimiento / Sede Asignada</label>
+                    {{ form.centro_medico }}
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Rol en la Clínica *</label>
+                    {{ form.role }}
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Correo Electrónico (Login) *</label>
+                    {{ form.email }}
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Contraseña con Botón Ojo y Barra Verificadora Tricolor -->
+                <div class="space-y-1.5">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Contraseña {% if not edit_mode %}*{% else %}(Dejar en blanco si no cambia){% endif %}</label>
+                    <div class="relative">
+                        {{ form.password }}
+                        <button type="button" onclick="togglePasswordVisibility('password-input', 'eye-icon-1')" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-primary">
+                            <i class="fa-solid fa-eye text-sm" id="eye-icon-1"></i>
+                        </button>
+                    </div>
+                    <!-- Línea Tricolor Verificadora de Fortaleza -->
+                    <div class="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden mt-1">
+                        <div id="password-strength-bar" class="password-strength-bar bg-rose-500"></div>
+                    </div>
+                    <p class="text-[10px] font-bold text-muted-custom flex items-center justify-between m-0" id="password-strength-text">
+                        <span>Fortaleza: Insegura</span>
+                        <span id="strength-label" class="text-rose-500">Rojo</span>
+                    </p>
+                </div>
+
+                <div class="space-y-1.5">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Confirmar Contraseña</label>
+                    <div class="relative">
+                        {{ form.confirm_password }}
+                        <button type="button" onclick="togglePasswordVisibility('confirm-password-input', 'eye-icon-2')" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-primary">
+                            <i class="fa-solid fa-eye text-sm" id="eye-icon-2"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== NODO 4: CONFIDENCIALIDAD & FIRMA EN BLANCO + CARGA ARCHIVO ==================== -->
+        <div class="step-pane hidden p-6 rounded-2xl bg-card border border-card shadow-sm space-y-6" id="step-pane-4">
+            <div class="flex items-center gap-3 pb-4 border-b border-card">
+                <div class="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-bold">
+                    <i class="fa-solid fa-file-contract"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0">Sección 4: Contacto de Emergencia y Firma de Confidencialidad</h3>
+                    <p class="text-xs text-muted-custom font-medium m-0">Registro de contacto de emergencia y pad de firma manuscrita con opción de importar imagen PNG/JPG.</p>
+                </div>
+            </div>
+
+            <!-- Contacto de Emergencia -->
+            <div class="p-4 rounded-xl bg-slate-500/5 border border-slate-200/50 dark:border-slate-700/50 space-y-4">
+                <h4 class="text-xs font-black text-title-custom uppercase tracking-wide m-0 flex items-center gap-2">
+                    <i class="fa-solid fa-phone-volume text-rose-500"></i> Contacto de Emergencia
+                </h4>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Nombres Contacto</label>
+                        {{ form.emergencia_nombres }}
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Apellido Paterno</label>
+                        {{ form.emergencia_apellido_paterno }}
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Apellido Materno</label>
+                        {{ form.emergencia_apellido_materno }}
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Parentesco / Relación</label>
+                        {{ form.emergencia_parentesco }}
+                    </div>
+                    <div class="col-span-2">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Teléfono de Emergencia</label>
+                        {{ form.emergencia_telefono }}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Declaración de confidencialidad -->
+            <div class="p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 space-y-3">
+                <h4 class="text-xs font-black text-amber-600 dark:text-amber-400 uppercase tracking-wide m-0 flex items-center gap-2">
+                    <i class="fa-solid fa-gavel"></i> Compromiso de Confidencialidad y Custodia de Historias Clínicas (Ley HIPAA / Ética Médica)
+                </h4>
+                <p class="text-xs text-title-custom font-medium leading-relaxed m-0">
+                    Al firmar este documento, el miembro del personal declara bajo juramento guardar la estricta reserva del secreto médico y custodia de datos de los pacientes del Centro Médico.
+                </p>
+            </div>
+
+            <!-- Canvas de Firma Digital (Fondo Blanco Sólido + Importación PNG/JPG + Prueba Visual) -->
+            <div class="space-y-3">
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                    <div class="flex items-center gap-3 flex-wrap">
+                        <label class="text-xs font-black uppercase tracking-wider text-title-custom flex items-center gap-2 m-0">
+                            <i class="fa-solid fa-pen-nib text-primary"></i> Trazo Manuscrito / Firma Digital (Fondo Blanco Sólido)
+                        </label>
+                        <!-- Badge de Prueba Visual -->
+                        <span id="firma-status-badge" class="px-2.5 py-1 rounded-full text-xs font-black bg-rose-500/10 text-rose-500 flex items-center gap-1.5">
+                            <i class="fa-solid fa-triangle-exclamation"></i> Sin Firma
+                        </span>
+                    </div>
+                    
+                    <div class="flex items-center gap-3">
+                        <!-- Importar Firma en PNG/JPG -->
+                        <label class="btn btn-sm btn-outline-primary rounded-xl text-xs font-bold cursor-pointer py-1 px-3">
+                            <i class="fa-solid fa-upload mr-1"></i> Importar PNG/JPG
+                            <input type="file" id="input-firma-file" accept="image/png, image/jpeg, image/jpg, image/webp" onchange="cargarFirmaDesdeArchivo(event)" class="hidden">
+                        </label>
+                        <button type="button" onclick="clearSignature()" class="text-xs font-bold text-rose-500 hover:underline">
+                            <i class="fa-solid fa-eraser mr-1"></i> Limpiar Firma
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex flex-col items-center gap-3">
+                    <canvas id="signature-pad" width="650" height="200" class="signature-canvas w-full max-w-xl h-48 cursor-crosshair border-2 border-dashed border-primary/40 rounded-xl shadow-inner bg-white"></canvas>
+                    
+                    <!-- Previsualización de Prueba Visual -->
+                    <div id="firma-preview-container" class="hidden p-3 rounded-xl bg-emerald-500/5 border border-emerald-500/20 text-center w-full max-w-xl space-y-1">
+                        <span class="text-[10px] font-black uppercase tracking-wider text-emerald-600 block">Prueba Visual de la Firma Capturada:</span>
+                        <img id="firma-preview-img" src="" class="max-h-16 mx-auto object-contain border border-emerald-500/30 rounded p-1 bg-white">
+                    </div>
+         <!-- Botón Único de Guardar -->
+        <div class="p-4 rounded-2xl bg-card border border-card shadow-sm flex items-center justify-end">
+            <button type="submit" id="btn-save" class="btn btn-success px-8 py-3 rounded-xl text-xs font-black uppercase tracking-wider shadow-lg bg-emerald-600 hover:bg-emerald-700 text-white border-0 flex items-center gap-2">
+                <i class="fa-solid fa-floppy-disk text-sm"></i> Guardar Personal
+            </button>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- Leaflet JS CDN -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    let currentStep = 1;
+    let mapInitialized = false;
+    let map, marker;
+
+    // Coordenadas de los centros de los 9 departamentos de Bolivia
+    const deptCoords = {
+        'LP': [-16.5000, -68.1500],
+        'CB': [-17.3895, -66.1568],
+        'SC': [-17.7833, -63.1821],
+        'OR': [-17.9647, -67.1060],
+        'PT': [-19.5836, -65.7531],
+        'TJ': [-21.5355, -64.7296],
+        'CH': [-19.0333, -65.2627],
+        'BE': [-14.8333, -64.9000],
+        'PA': [-11.0267, -68.7692],
+        'EXTRANJERO': [0, 0]
+    };
+
+    function switchStep(step) {
+        if (step < 1 || step > 4) return;
+        currentStep = step;
+
+        for (let i = 1; i <= 4; i++) {
+            const pane = document.getElementById(`step-pane-${i}`);
+            const btn = document.getElementById(`step-btn-${i}`);
+            if (i === currentStep) {
+                pane.classList.remove('hidden');
+                btn.classList.add('active');
+                btn.classList.remove('opacity-60');
+            } else {
+                pane.classList.add('hidden');
+                btn.classList.remove('active');
+                if (i > currentStep) btn.classList.add('opacity-60');
+            }
+        }
+
+        if (currentStep === 2 && !mapInitialized) {
+            setTimeout(initResidenciaMap, 200);
+        }
+        if (currentStep === 4) {
+            setTimeout(initSignaturePad, 150);
+        }
+    }
+
+    function moveStep(delta) {
+        switchStep(currentStep + delta);
+    }
+
+    // Toggle Dinámico de Campos de Documento (CI Bolivia vs Extranjero)
+    function toggleTipoDocumentoFields() {
+        const tipoDoc = document.getElementById('id_tipo_documento').value;
+        const divExpCI = document.getElementById('campo-expedido-ci');
+        const divCompCI = document.getElementById('campo-complemento-ci');
+        const divExpExt = document.getElementById('campo-expedido-extranjero');
+
+        if (tipoDoc === 'CI') {
+            divExpCI.classList.remove('hidden');
+            divCompCI.classList.remove('hidden');
+            divExpExt.classList.add('hidden');
+        } else {
+            divExpCI.classList.add('hidden');
+            divCompCI.classList.add('hidden');
+            divExpExt.classList.remove('hidden');
+        }
+        syncExpedidoField();
+    }
+
+    function syncExpedidoField() {
+        const tipoDoc = document.getElementById('id_tipo_documento').value;
+        const expedidoInputHidden = document.getElementsByName('expedido_pais')[0];
+
+        if (tipoDoc === 'CI') {
+            const selectCI = document.getElementById('select_expedido_ci');
+            if (expedidoInputHidden) expedidoInputHidden.value = selectCI.value;
+        } else {
+            const inputExt = document.getElementById('input_expedido_extranjero');
+            if (expedidoInputHidden) expedidoInputHidden.value = inputExt.value;
+        }
+    }
+
+    // UX/UI Fecha de Nacimiento 3 Selects
+    function syncBirthDate() {
+        const day = document.getElementById('dob_day').value;
+        const month = document.getElementById('dob_month').value;
+        const year = document.getElementById('dob_year').value;
+        const hiddenInput = document.getElementById('id_fecha_nacimiento_hidden');
+
+        if (day && month && year) {
+            const formattedDay = day.padStart(2, '0');
+            hiddenInput.value = `${year}-${month}-${formattedDay}`;
+        }
+    }
+
+    function combinarDireccionCompleta() {
+        const baseInput = document.getElementById('input_direccion_mapa_base');
+        const detallesInput = document.getElementById('input_detalles_vivienda');
+        const dirFinalInput = document.getElementsByName('direccion_residencia')[0];
+        
+        if (!dirFinalInput) return;
+        const base = baseInput ? baseInput.value.trim() : '';
+        const detalles = detallesInput ? detallesInput.value.trim() : '';
+
+        if (base && detalles) {
+            dirFinalInput.value = `${base} [Detalles: ${detalles}]`;
+        } else if (base) {
+            dirFinalInput.value = base;
+        } else if (detalles) {
+            dirFinalInput.value = detalles;
+        }
+    }
+
+    function obtenerDireccionGeocodificada(lat, lng) {
+        const coordsDisplay = document.getElementById('coords-display');
+        if (coordsDisplay) {
+            coordsDisplay.innerHTML = `<span class="text-primary font-bold"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Buscando dirección exacta...</span>`;
+        }
+
+        fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`)
+            .then(res => res.json())
+            .then(data => {
+                const baseInput = document.getElementById('input_direccion_mapa_base');
+                if (data && data.display_name && baseInput) {
+                    baseInput.value = data.display_name;
+                    combinarDireccionCompleta();
+                } else if (baseInput) {
+                    const deptoSelect = document.getElementById('id_departamento_residencia');
+                    const deptoText = (deptoSelect && deptoSelect.options[deptoSelect.selectedIndex]) ? deptoSelect.options[deptoSelect.selectedIndex].text.split('(')[0].trim() : 'Bolivia';
+                    baseInput.value = `Ubicación en mapa: ${deptoText} (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+                    combinarDireccionCompleta();
+                }
+                if (coordsDisplay) coordsDisplay.innerText = `Lat: ${lat.toFixed(6)} | Lng: ${lng.toFixed(6)}`;
+            })
+            .catch(err => {
+                console.log('Geocoding error:', err);
+                const baseInput = document.getElementById('input_direccion_mapa_base');
+                if (baseInput && !baseInput.value) {
+                    baseInput.value = `Ubicación en mapa (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+                    combinarDireccionCompleta();
+                }
+                if (coordsDisplay) coordsDisplay.innerText = `Lat: ${lat.toFixed(6)} | Lng: ${lng.toFixed(6)}`;
+            });
+    }
+
+    // Centrar mapa de Leaflet según el departamento seleccionado
+    function centrarMapaDepartamento() {
+        const deptoSelect = document.getElementById('id_departamento_residencia');
+        const depto = deptoSelect.value;
+        if (map && deptCoords[depto]) {
+            const coords = deptCoords[depto];
+            if (depto !== 'EXTRANJERO') {
+                map.flyTo(coords, 13);
+                marker.setLatLng(coords);
+                document.getElementById('id_latitud_residencia').value = coords[0];
+                document.getElementById('id_longitud_residencia').value = coords[1];
+                obtenerDireccionGeocodificada(coords[0], coords[1]);
+            }
+        }
+    }
+
+    let streetLayer, satelliteLayer, hybridGroup;
+
+    // Inicializar Mapa Leaflet con Capas Satelitales
+    function initResidenciaMap() {
+        mapInitialized = true;
+        const latInput = document.getElementById('id_latitud_residencia');
+        const lngInput = document.getElementById('id_longitud_residencia');
+        
+        let initialLat = parseFloat(latInput.value) || -16.5000;
+        let initialLng = parseFloat(lngInput.value) || -68.1500;
+
+        map = L.map('residencia-map').setView([initialLat, initialLng], 13);
+
+        // Capa 1: Calles OpenStreetMap
+        streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '© OpenStreetMap'
+        });
+
+        // Capa 2: Satélite de Alta Resolución (Esri World Imagery)
+        satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            maxZoom: 19,
+            attribution: 'Tiles © Esri — Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community'
+        });
+
+        // Capa 3: Etiquetas de Calles Overlay
+        const labelsOverlay = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png', {
+            maxZoom: 19,
+            subdomains: 'abcd',
+            attribution: '© CARTO'
+        });
+
+        hybridGroup = L.layerGroup([satelliteLayer, labelsOverlay]);
+
+        // Añadir mapa de calles por defecto
+        streetLayer.addTo(map);
+
+        // Control de Capas Leaflet (Esquina Superior Derecha)
+        const baseMaps = {
+            "🗺️ Calles": streetLayer,
+            "🛰️ Vista Satelital": satelliteLayer,
+            "🏷️ Vista Híbrida": hybridGroup
+        };
+        L.control.layers(baseMaps, null, { position: 'topright' }).addTo(map);
+
+        marker = L.marker([initialLat, initialLng], { draggable: true }).addTo(map);
+
+        function updateCoords(lat, lng) {
+            latInput.value = lat.toFixed(6);
+            lngInput.value = lng.toFixed(6);
+            obtenerDireccionGeocodificada(lat, lng);
+        }
+
+        marker.on('dragend', function (e) {
+            const position = marker.getLatLng();
+            updateCoords(position.lat, position.lng);
+        });
+
+        map.on('click', function (e) {
+            marker.setLatLng(e.latlng);
+            updateCoords(e.latlng.lat, e.latlng.lng);
+        });
+    }
+
+    function cambiarCapaMapa(tipo) {
+        if (!map) return;
+        if (map.hasLayer(streetLayer)) map.removeLayer(streetLayer);
+        if (map.hasLayer(satelliteLayer)) map.removeLayer(satelliteLayer);
+        if (map.hasLayer(hybridGroup)) map.removeLayer(hybridGroup);
+
+        if (tipo === 'satelite') {
+            satelliteLayer.addTo(map);
+        } else if (tipo === 'hibrido') {
+            hybridGroup.addTo(map);
+        } else {
+            streetLayer.addTo(map);
+        }
+    }
+
+    // Password Ojo Visibility Toggle
+    function togglePasswordVisibility(inputId, eyeIconId) {
+        const input = document.getElementById(inputId);
+        const icon = document.getElementById(eyeIconId);
+        if (input.type === 'password') {
+            input.type = 'text';
+            icon.classList.remove('fa-eye');
+            icon.classList.add('fa-eye-slash');
+        } else {
+            input.type = 'password';
+            icon.classList.remove('fa-eye-slash');
+            icon.classList.add('fa-eye');
+        }
+    }
+
+    // Password Strength Meter (Línea Tricolor)
+    const passwordInput = document.getElementById('password-input');
+    if (passwordInput) {
+        passwordInput.addEventListener('input', function() {
+            const val = this.value;
+            const bar = document.getElementById('password-strength-bar');
+            const text = document.getElementById('password-strength-text');
+            const label = document.getElementById('strength-label');
+
+            if (!val) {
+                bar.style.width = '0%';
+                label.innerText = 'Rojo';
+                label.className = 'text-rose-500';
+                return;
+            }
+
+            let score = 0;
+            if (val.length >= 6) score += 35;
+            if (val.length >= 10) score += 35;
+            if (/[0-9]/.test(val) && /[A-Z]/.test(val)) score += 30;
+
+            bar.style.width = `${score}%`;
+
+            if (score < 40) {
+                bar.className = 'password-strength-bar bg-rose-500';
+                label.innerText = 'Insegura (Rojo)';
+                label.className = 'text-rose-500 font-extrabold';
+            } else if (score < 75) {
+                bar.className = 'password-strength-bar bg-amber-500';
+                label.innerText = 'Aceptable (Amarillo)';
+                label.className = 'text-amber-500 font-extrabold';
+            } else {
+                bar.className = 'password-strength-bar bg-emerald-500';
+                label.innerText = 'Fuerte (Verde)';
+                label.className = 'text-emerald-600 font-extrabold';
+            }
+        });
+    }
+
+    // Canvas de Firma Digital (Resolución Dinámica, Trazo Robusto & Prueba Visual)
+    const canvas = document.getElementById('signature-pad');
+    const ctx = canvas ? canvas.getContext('2d') : null;
+    let isDrawing = false;
+
+    function setCanvasStrokeStyle() {
+        if (!ctx) return;
+        ctx.lineWidth = 3.5;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#0284c7'; // Azul médico visible
+    }
+
+    function initSignaturePad() {
+        if (!canvas || !ctx) return;
+        
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+        }
+
+        // Fondo Blanco Sólido
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        setCanvasStrokeStyle();
+
+        // Si ya hay firma guardada (Base64), cargarla en el canvas y mostrar prueba visual
+        const existingData = document.getElementById('id_firma_digital').value;
+        if (existingData && existingData.startsWith('data:image')) {
+            const img = new Image();
+            img.onload = function() {
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                updateFirmaVisualBadge(true, existingData);
+            };
+            img.src = existingData;
+        }
+    }
+
+    function getPos(e) {
+        if (!canvas) return { x: 0, y: 0 };
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return {
+            x: clientX - rect.left,
+            y: clientY - rect.top
+        };
+    }
+
+    if (canvas) {
+        window.addEventListener('resize', initSignaturePad);
+
+        canvas.addEventListener('mousedown', (e) => {
+            isDrawing = true;
+            setCanvasStrokeStyle();
+            const pos = getPos(e);
+            ctx.beginPath();
+            ctx.moveTo(pos.x, pos.y);
+        });
+        canvas.addEventListener('mousemove', (e) => {
+            if (!isDrawing) return;
+            const pos = getPos(e);
+            ctx.lineTo(pos.x, pos.y);
+            ctx.stroke();
+        });
+        canvas.addEventListener('mouseup', () => {
+            if (isDrawing) {
+                isDrawing = false;
+                saveSignature();
+            }
+        });
+        canvas.addEventListener('mouseleave', () => {
+            if (isDrawing) {
+                isDrawing = false;
+                saveSignature();
+            }
+        });
+
+        canvas.addEventListener('touchstart', (e) => {
+            isDrawing = true;
+            setCanvasStrokeStyle();
+            const pos = getPos(e);
+            ctx.beginPath();
+            ctx.moveTo(pos.x, pos.y);
+            e.preventDefault();
+        });
+        canvas.addEventListener('touchmove', (e) => {
+            if (!isDrawing) return;
+            const pos = getPos(e);
+            ctx.lineTo(pos.x, pos.y);
+            ctx.stroke();
+            e.preventDefault();
+        });
+        canvas.addEventListener('touchend', () => {
+            if (isDrawing) {
+                isDrawing = false;
+                saveSignature();
+            }
+        });
+    }
+
+    // Cargar Firma desde Imagen PNG / JPG / WebP
+    function cargarFirmaDesdeArchivo(event) {
+        const file = event.target.files[0];
+        if (!file || !canvas || !ctx) return;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const img = new Image();
+            img.onload = function() {
+                // Asegurar inicialización de dimensiones
+                if (canvas.width === 0 || canvas.height === 0) {
+                    canvas.width = 650;
+                    canvas.height = 200;
+                }
+                
+                // Limpiar fondo a blanco sólido
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                // Dibujar la imagen centrada proporcionalmente
+                const scale = Math.min((canvas.width * 0.9) / img.width, (canvas.height * 0.9) / img.height);
+                const w = img.width * scale;
+                const h = img.height * scale;
+                const x = (canvas.width - w) / 2;
+                const y = (canvas.height - h) / 2;
+
+                ctx.drawImage(img, x, y, w, h);
+                saveSignature();
+            };
+            img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+    }
+
+    function saveSignature() {
+        if (!canvas) return;
+        const dataUrl = canvas.toDataURL('image/png');
+        document.getElementById('id_firma_digital').value = dataUrl;
+        updateFirmaVisualBadge(true, dataUrl);
+    }
+
+    function clearSignature() {
+        if (!canvas || !ctx) return;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        setCanvasStrokeStyle();
+        document.getElementById('id_firma_digital').value = '';
+        updateFirmaVisualBadge(false);
+    }
+
+    function updateFirmaVisualBadge(hasFirma, dataUrl = null) {
+        const badge = document.getElementById('firma-status-badge');
+        const container = document.getElementById('firma-preview-container');
+        const img = document.getElementById('firma-preview-img');
+
+        if (hasFirma && badge) {
+            badge.className = 'px-2.5 py-1 rounded-full text-xs font-black bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5';
+            badge.innerHTML = '<i class="fa-solid fa-circle-check"></i> Firma Capturada con Éxito';
+            if (dataUrl && img && container) {
+                img.src = dataUrl;
+                container.classList.remove('hidden');
+            }
+        } else if (badge) {
+            badge.className = 'px-2.5 py-1 rounded-full text-xs font-black bg-rose-500/10 text-rose-500 flex items-center gap-1.5';
+            badge.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> Sin Firma';
+            if (container) container.classList.add('hidden');
+        }
+    }
+
+    // Manejador de Envío del Formulario (Validación con SweetAlert2 & Campos Obligatorios Estrictos)
+    const formPersonal = document.getElementById('form-personal');
+    if (formPersonal) {
+        formPersonal.addEventListener('submit', function(e) {
+            saveSignature();
+
+            // Validar Nodo 1 (Nombres y Documento Obligatorios)
+            const nombres = document.getElementsByName('nombres')[0];
+            const numDoc = document.getElementsByName('numero_documento')[0];
+
+            if (!nombres || !nombres.value.trim()) {
+                e.preventDefault();
+                switchStep(1);
+                nombres.focus();
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Nodo 1 Incompleto',
+                    text: 'Por favor ingrese los Nombres del personal.',
+                    confirmButtonText: 'Entendido',
+                    customClass: { confirmButton: 'btn btn-primary rounded-xl px-4 py-2' }
+                });
+                return false;
+            }
+            if (!numDoc || !numDoc.value.trim()) {
+                e.preventDefault();
+                switchStep(1);
+                numDoc.focus();
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Nodo 1 Incompleto',
+                    text: 'Por favor ingrese el Número de Documento de Identidad.',
+                    confirmButtonText: 'Entendido',
+                    customClass: { confirmButton: 'btn btn-primary rounded-xl px-4 py-2' }
+                });
+                return false;
+            }
+
+            // Validar Nodo 3 (Email, Rol y Password)
+            const email = document.getElementsByName('email')[0];
+            const role = document.getElementsByName('role')[0];
+            const pass = document.getElementById('password-input');
+            const isEdit = {% if edit_mode %}true{% else %}false{% endif %};
+
+            if (!email || !email.value.trim()) {
+                e.preventDefault();
+                switchStep(3);
+                email.focus();
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Nodo 3 Incompleto',
+                    text: 'Por favor ingrese el Correo Electrónico del personal.',
+                    confirmButtonText: 'Entendido',
+                    customClass: { confirmButton: 'btn btn-primary rounded-xl px-4 py-2' }
+                });
+                return false;
+            }
+            if (!role || !role.value) {
+                e.preventDefault();
+                switchStep(3);
+                role.focus();
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Nodo 3 Incompleto',
+                    text: 'Por favor seleccione el Rol en la clínica.',
+                    confirmButtonText: 'Entendido',
+                    customClass: { confirmButton: 'btn btn-primary rounded-xl px-4 py-2' }
+                });
+                return false;
+            }
+            if (!isEdit && (!pass || !pass.value)) {
+                e.preventDefault();
+                switchStep(3);
+                pass.focus();
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Nodo 3 Incompleto',
+                    text: 'Por favor ingrese la Contraseña de acceso.',
+                    confirmButtonText: 'Entendido',
+                    customClass: { confirmButton: 'btn btn-primary rounded-xl px-4 py-2' }
+                });
+                return false;
+            }
+        });
+    }
+
+    // Auto-inicializar dinámicos al cargar
+    document.addEventListener('DOMContentLoaded', function() {
+        toggleTipoDocumentoFields();
+
+        // Inicializar fecha de nacimiento en 3 selects si existe valor previo
+        const hiddenDob = document.getElementById('id_fecha_nacimiento_hidden');
+        if (hiddenDob && hiddenDob.value && hiddenDob.value.includes('-')) {
+            const parts = hiddenDob.value.split('-');
+            document.getElementById('dob_year').value = parts[0];
+            document.getElementById('dob_month').value = parts[1];
+            document.getElementById('dob_day').value = parseInt(parts[2], 10);
+        }
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,197 @@
+{% extends 'base.html' %}
+{% block title %}Configuración de Reportes - Centro Médico{% endblock %}
+{% block breadcrumb %}Clínica / Configurar Reportes{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto py-4">
+    <div class="rounded-2xl bg-card border border-card shadow-sm overflow-hidden">
+        
+        <!-- Header -->
+        <div class="px-6 py-4 bg-primary text-white flex items-center justify-between">
+            <h5 class="font-black text-sm uppercase tracking-wider m-0">
+                <i class="fa-solid fa-file-invoice mr-2"></i> Configurar Encabezado de Reportes
+            </h5>
+            <span class="text-[10px] bg-white/20 px-2.5 py-1 rounded-full font-bold uppercase tracking-wider">Reportes PDF/Print</span>
+        </div>
+
+        <!-- Live Preview Card (Simulates A4 Printed Page Header) -->
+        <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800/10 border-b border-slate-200 dark:border-slate-800/50 overflow-x-auto">
+            <span class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-3">Previsualización en tiempo real:</span>
+            
+            <div class="p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-inner text-slate-800 dark:text-slate-100" id="report-header-preview" style="font-family: Arial, sans-serif; min-width: 750px;">
+                <div class="flex items-start justify-between gap-4 border-b pb-4 border-slate-200 dark:border-slate-800">
+                    <!-- Left Column: Logo & Main titles -->
+                    <div class="flex items-center gap-4">
+                        <div id="preview-logo-container" class="{% if not clinica_actual.logo or not config.mostrar_logo %}hidden{% endif %}">
+                            <img id="preview-logo-img" src="{% if clinica_actual.logo %}{{ clinica_actual.logo.url }}{% endif %}" class="max-h-12 max-w-[100px] object-contain" alt="Logo">
+                        </div>
+                        <div>
+                            <h2 id="preview-subtitle" class="font-extrabold text-sm text-primary uppercase m-0 tracking-wide">{{ config.subtitulo }}</h2>
+                            <p id="preview-sede" class="text-[10px] text-slate-500 font-semibold m-0 mt-1.5 {% if not config.mostrar_sede %}hidden{% endif %}">
+                                <i class="fa-solid fa-building mr-1"></i> Establecimiento: {{ clinica_actual.nombre }} {% if clinica_actual.es_principal %}(Principal){% else %}(Subsede){% endif %}
+                            </p>
+                        </div>
+                    </div>
+                    <!-- Right Column: Meta info -->
+                    <div class="text-right text-[10px] text-slate-500 leading-normal">
+                        <h3 class="font-bold text-slate-800 dark:text-slate-200 m-0 mb-1.5 uppercase tracking-wider text-[11px]">REPORTE DE EJEMPLO</h3>
+                        <p id="preview-fecha" class="m-0 {% if not config.mostrar_fecha %}hidden{% endif %}"><b>Fecha:</b> {{ today_str }}</p>
+                        <p id="preview-nit" class="m-0 {% if not clinica_actual.nit %}hidden{% endif %}"><b>NIT:</b> <span>{{ clinica_actual.nit|default:"" }}</span></p>
+                        <p id="preview-telefono" class="m-0 {% if not clinica_actual.telefono %}hidden{% endif %}"><b>Telf:</b> <span>{{ clinica_actual.telefono|default:"" }}</span></p>
+                        <p id="preview-direccion" class="m-0 {% if not clinica_actual.direccion %}hidden{% endif %}"><b>Dirección:</b> <span>{{ clinica_actual.direccion|default:"" }}</span></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Body -->
+        <div class="p-6">
+            
+            {% if messages %}
+                <div class="space-y-3 mb-6">
+                    {% for message in messages %}
+                        <div class="flex items-center gap-3 p-4 rounded-xl text-sm font-medium border
+                            {% if message.tags == 'error' %}
+                                bg-red-50 dark:bg-red-950/20 border-red-100 dark:border-red-900/50 text-red-800 dark:text-red-300
+                            {% else %}
+                                bg-emerald-50 dark:bg-emerald-950/20 border-emerald-100 dark:border-emerald-900/50 text-emerald-800 dark:text-emerald-300
+                            {% endif %}">
+                            <i class="fa-solid {% if message.tags == 'error' %}fa-circle-exclamation text-red-500{% else %}fa-circle-check text-emerald-500{% endif %}"></i>
+                            <span class="flex-1">{{ message }}</span>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <form method="POST" enctype="multipart/form-data" class="space-y-5 needs-validation" novalidate>
+                {% csrf_token %}
+
+                <!-- Centro Médico Asociado -->
+                <div class="space-y-1 text-left">
+                    <label for="{{ form.centro_medico.id_for_label }}" class="text-xs font-bold text-muted-custom uppercase tracking-wider block">Establecimiento / Sede Médica Principal</label>
+                    {{ form.centro_medico }}
+                    <span class="text-[10px] text-muted-custom block">Los datos institucionales (NIT, Dirección, Teléfono y Logo) se obtienen de la sede médica seleccionada.</span>
+                </div>
+
+                <!-- Subtítulo -->
+                <div class="space-y-1 text-left">
+                    <label for="{{ form.subtitulo.id_for_label }}" class="text-xs font-bold text-muted-custom uppercase tracking-wider block">Encabezado / Eslogan de Reportes *</label>
+                    {{ form.subtitulo }}
+                    <span class="text-[10px] text-muted-custom block">Es el texto principal de identificación del reporte (ej. "Gestión de Salud Integral de Excelencia" o "Centro Médico Escobar").</span>
+                </div>
+
+                <!-- Opciones de Visibilidad -->
+                <div class="p-5 rounded-2xl bg-main border border-card space-y-3">
+                    <span class="text-xs font-extrabold text-title-custom uppercase tracking-wider block border-b border-card pb-2 mb-2">Opciones de visualización</span>
+                    
+                    <div class="flex items-center gap-3">
+                        {{ form.mostrar_logo }}
+                        <label for="{{ form.mostrar_logo.id_for_label }}" class="text-xs font-bold text-title-custom cursor-pointer">Mostrar logotipo corporativo de la sede</label>
+                    </div>
+                    
+                    <div class="flex items-center gap-3">
+                        {{ form.mostrar_sede }}
+                        <label for="{{ form.mostrar_sede.id_for_label }}" class="text-xs font-bold text-title-custom cursor-pointer">Mostrar nombre de la Sede/Subsede activa</label>
+                    </div>
+
+                    <div class="flex items-center gap-3">
+                        {{ form.mostrar_fecha }}
+                        <label for="{{ form.mostrar_fecha.id_for_label }}" class="text-xs font-bold text-title-custom cursor-pointer">Mostrar fecha y hora de emisión</label>
+                    </div>
+
+                    <div class="flex items-center gap-3 pt-2 border-t border-card">
+                        {{ form.usar_color_tema }}
+                        <label for="{{ form.usar_color_tema.id_for_label }}" class="text-xs font-extrabold text-title-custom cursor-pointer flex items-center gap-1.5">
+                            <i class="fa-solid fa-palette text-primary"></i> ¿Usar color del tema activo en reportes impresos?
+                        </label>
+                    </div>
+                    <span class="text-[10px] text-muted-custom block ml-8">Si está desmarcado, el reporte se generará en tonos grises/carbón neutros para ahorrar tinta de color y dar un acabado clásico.</span>
+                </div>
+
+                <!-- Acciones -->
+                <div class="pt-4 border-t border-card flex items-center justify-between">
+                    <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider">
+                        <i class="fa-solid fa-arrow-left mr-2"></i> Volver al Inicio
+                    </a>
+                    <button type="submit" class="btn btn-primary px-6 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider shadow-sm transition-all duration-150">
+                        <i class="fa-solid fa-save mr-2"></i> Guardar Cambios
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        const inputSubtitulo = document.getElementById("id_subtitulo");
+        const checkLogo = document.getElementById("id_mostrar_logo");
+        const checkSede = document.getElementById("id_mostrar_sede");
+        const checkFecha = document.getElementById("id_mostrar_fecha");
+        const checkUsarColorTema = document.getElementById("id_usar_color_tema");
+
+        const previewSubtitle = document.getElementById("preview-subtitle");
+        const previewLogoContainer = document.getElementById("preview-logo-container");
+        const previewSede = document.getElementById("preview-sede");
+        const previewFecha = document.getElementById("preview-fecha");
+
+        const updateColors = () => {
+            const isChecked = checkUsarColorTema ? checkUsarColorTema.checked : false;
+            const previewHeader = document.querySelector("#report-header-preview .border-b");
+            
+            if (isChecked) {
+                if (previewSubtitle) {
+                    previewSubtitle.classList.add("text-primary");
+                    previewSubtitle.classList.remove("text-slate-800");
+                }
+            } else {
+                if (previewSubtitle) {
+                    previewSubtitle.classList.remove("text-primary");
+                    previewSubtitle.classList.add("text-slate-800");
+                }
+            }
+        };
+
+        if (checkUsarColorTema) {
+            checkUsarColorTema.addEventListener("change", updateColors);
+        }
+        updateColors();
+
+        if (inputSubtitulo && previewSubtitle) {
+            inputSubtitulo.addEventListener("input", function() {
+                previewSubtitle.textContent = inputSubtitulo.value;
+            });
+        }
+
+        if (checkLogo && previewLogoContainer) {
+            checkLogo.addEventListener("change", function() {
+                if (checkLogo.checked) {
+                    previewLogoContainer.classList.remove("hidden");
+                } else {
+                    previewLogoContainer.classList.add("hidden");
+                }
+            });
+        }
+
+        if (checkSede && previewSede) {
+            checkSede.addEventListener("change", function() {
+                if (checkSede.checked) {
+                    previewSede.classList.remove("hidden");
+                } else {
+                    previewSede.classList.add("hidden");
+                }
+            });
+        }
+
+        if (checkFecha && previewFecha) {
+            checkFecha.addEventListener("change", function() {
+                if (checkFecha.checked) {
+                    previewFecha.classList.remove("hidden");
+                } else {
+                    previewFecha.classList.add("hidden");
+                }
+            });
+        }
+    });
+</script>
+{% endblock %}
