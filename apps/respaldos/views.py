@@ -1,17 +1,15 @@
 from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.decorators import login_required, user_passes_test
+from django.contrib.auth.decorators import login_required
+from django.views.decorators.http import require_POST
 from django.contrib import messages
 from django.http import FileResponse
+from apps.usuarios.decorators import requiere_roles
+from apps.usuarios.models import CustomUser
 from .models import RegistroBackup
 from .services import generar_backup, restaurar_backup
-import os
-
-def es_administrador(user):
-    """Verifica si el usuario actual tiene permisos de Administrador"""
-    return user.is_authenticated and (user.is_superuser or getattr(user, 'role', '') == 'ADMIN')
 
 @login_required
-@user_passes_test(es_administrador)
+@requiere_roles(CustomUser.Roles.ADMIN)
 def panel_respaldos(request):
     """
     Vista Principal: Gestión de Copias de Seguridad y Restauración de Datos.
@@ -45,12 +43,12 @@ def panel_respaldos(request):
     return render(request, 'respaldos/panel.html', {'backups': backups})
 
 @login_required
-@user_passes_test(es_administrador)
+@requiere_roles(CustomUser.Roles.ADMIN)
 def descargar_backup(request, pk):
     """Descarga el archivo físico .JSON del respaldo seleccionado"""
     registro = get_object_or_404(RegistroBackup, pk=pk)
-    if registro.archivo and os.path.exists(registro.archivo.path):
-        response = FileResponse(open(registro.archivo.path, 'rb'), content_type='application/json')
+    if registro.archivo and registro.archivo.storage.exists(registro.archivo.name):
+        response = FileResponse(registro.archivo.open('rb'), content_type='application/json')
         response['Content-Disposition'] = f'attachment; filename="{registro.nombre_archivo}"'
         return response
     else:
@@ -58,17 +56,17 @@ def descargar_backup(request, pk):
         return redirect('panel_respaldos')
 
 @login_required
-@user_passes_test(es_administrador)
+@requiere_roles(CustomUser.Roles.ADMIN)
+@require_POST
 def eliminar_backup(request, pk):
     """Elimina el registro de la base de datos y el archivo físico del servidor"""
-    if request.method == 'POST':
-        registro = get_object_or_404(RegistroBackup, pk=pk)
-        if registro.archivo and os.path.exists(registro.archivo.path):
-            try:
-                os.remove(registro.archivo.path)
-            except Exception:
-                pass
-        nombre = registro.nombre_archivo
-        registro.delete()
-        messages.success(request, f"Copia de seguridad '{nombre}' eliminada con éxito.")
+    registro = get_object_or_404(RegistroBackup, pk=pk)
+    if registro.archivo:
+        try:
+            registro.archivo.delete(save=False)
+        except Exception:
+            pass
+    nombre = registro.nombre_archivo
+    registro.delete()
+    messages.success(request, f"Copia de seguridad '{nombre}' eliminada con éxito.")
     return redirect('panel_respaldos')

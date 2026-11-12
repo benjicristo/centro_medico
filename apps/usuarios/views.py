@@ -1,15 +1,20 @@
 import json
 from django.shortcuts import render, redirect, get_object_or_404
+from django.urls import reverse
 from django.http import HttpResponse, JsonResponse
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
+from django.views.decorators.http import require_POST
 from django.contrib import messages
 from django.utils import timezone
+from django.db import transaction
+from django.db.models import Count, Q
 
 from .models import Persona, CustomUser, ContactoEmergencia
 from .forms import PersonalClinicaForm
+from .decorators import requiere_roles
 from apps.clinica.helpers import obtener_sede_activa
 from apps.auditoria.services import registrar_log_auditoria
 from apps.auditoria.models import LogAuditoria
@@ -72,13 +77,16 @@ def login_usuario(request):
         
         user = authenticate(request, username=email, password=password)
         if user is not None:
-            if user.is_active:
+            if getattr(user, 'eliminado', False):
+                messages.error(request, 'La cuenta solicitada no existe o no se encuentra disponible.')
+            elif user.is_active:
                 login(request, user)
                 registrar_log_auditoria(
                     request=request,
                     accion=LogAuditoria.Acciones.LOGIN,
                     modulo='Autenticación',
                     descripcion=f"Inicio de sesión exitoso de {user.email}",
+                    metadatos={'email': user.email, 'rol': user.get_role_display()},
                     user=user
                 )
                 return redirect('dashboard')
@@ -111,6 +119,7 @@ def logout_usuario(request):
             accion=LogAuditoria.Acciones.LOGOUT,
             modulo='Autenticación',
             descripcion=f"Cierre de sesión de {request.user.email}",
+            metadatos={'email': request.user.email, 'rol': request.user.get_role_display()},
             user=request.user
         )
     logout(request)
@@ -129,6 +138,18 @@ def dashboard(request):
         HttpResponse: Render del template 'usuarios/dashboard.html'.
     """
     return render(request, 'usuarios/dashboard.html')
+
+
+@login_required
+def mi_perfil(request):
+    """
+    Redirige al usuario autenticado a la vista detallada de su propio perfil.
+    Si la cuenta no posee un registro de Persona asociado, redirige al dashboard.
+    """
+    if hasattr(request.user, 'persona') and request.user.persona:
+        return redirect('detalle_usuario', pk=request.user.persona.pk)
+    messages.info(request, "No se encontró un perfil personal registrado para su usuario.")
+    return redirect('dashboard')
 
 
 @login_required
@@ -155,54 +176,257 @@ def cambiar_sede(request, sede_id):
 
 
 @login_required
-@user_passes_test(es_administrador)
+@requiere_roles(CustomUser.Roles.ADMIN)
 def gestion_usuarios(request):
     """
     Lista y filtra la nómina de personal médico y administrativo filtrado por sede de trabajo.
-
-    Filtros soportados vía GET '?sede=':
-    - 'activa': Filtra por la sede seleccionada en la sesión del usuario.
-    - 'sin_asignar': Filtra personal sin clínica asignada.
-    - '<id>': Filtra por el ID específico de una sede.
-    - 'todas': Muestra el listado global completo.
-
-    Parámetros:
-        request (HttpRequest): Petición de usuario administrador.
-
-    Retorna:
-        HttpResponse: Render del template 'usuarios/gestion.html' con métricas y lista de personas.
+    Soporta visualización de papelera exclusiva para Administradores (?estado=papelera).
     """
     from apps.clinica.models import CentroMedico
     clinica_actual = obtener_sede_activa(request)
     filtro = request.GET.get('sede', 'activa')
+    estado = request.GET.get('estado', '')
 
-    queryset = Persona.objects.select_related('user', 'centro_medico')
+    queryset = Persona.objects.select_related('user', 'centro_medico').exclude(user__role=CustomUser.Roles.PACIENTE)
+
+    # Filtrar según estado (papelera vs operativo)
+    if estado == 'papelera' and (request.user.is_superuser or request.user.role == CustomUser.Roles.ADMIN):
+        base_filtrada = queryset.filter(user__eliminado=True)
+    else:
+        base_filtrada = queryset.filter(user__eliminado=False)
 
     if filtro == 'activa' and clinica_actual:
-        personas = queryset.filter(centro_medico=clinica_actual)
+        personas = base_filtrada.filter(centro_medico=clinica_actual)
     elif filtro == 'sin_asignar':
-        personas = queryset.filter(centro_medico__isnull=True)
+        personas = base_filtrada.filter(centro_medico__isnull=True)
     elif filtro.isdigit():
-        personas = queryset.filter(centro_medico_id=int(filtro))
+        personas = base_filtrada.filter(centro_medico_id=int(filtro))
     else:
-        personas = queryset.all()
+        personas = base_filtrada.all()
 
-    total_activa = queryset.filter(centro_medico=clinica_actual).count() if clinica_actual else 0
-    total_sin_asignar = queryset.filter(centro_medico__isnull=True).count()
-    total_todas = queryset.count()
+    conteos = queryset.aggregate(
+        total_activa=Count('id', filter=Q(centro_medico=clinica_actual, user__eliminado=False)) if clinica_actual else Count('id', filter=Q(pk__isnull=True)),
+        total_sin_asignar=Count('id', filter=Q(centro_medico__isnull=True, user__eliminado=False)),
+        total_todas=Count('id', filter=Q(user__eliminado=False)),
+        total_eliminados=Count('id', filter=Q(user__eliminado=True)),
+    )
+    total_activa = conteos['total_activa']
+    total_sin_asignar = conteos['total_sin_asignar']
+    total_todas = conteos['total_todas']
+    total_eliminados = conteos['total_eliminados']
 
     return render(request, 'usuarios/gestion.html', {
         'personas': personas,
         'filtro_actual': filtro,
+        'estado_actual': estado,
         'clinica_actual': clinica_actual,
         'total_activa': total_activa,
         'total_sin_asignar': total_sin_asignar,
         'total_todas': total_todas,
+        'total_eliminados': total_eliminados,
     })
 
 
 @login_required
-@user_passes_test(es_administrador)
+@requiere_roles(CustomUser.Roles.ADMIN, CustomUser.Roles.RECEPCIONISTA)
+def gestion_pacientes(request):
+    """
+    Lista y gestiona la nómina completa de pacientes registrados en el sistema.
+    Soporta visualización de papelera exclusiva para Administradores (?estado=papelera).
+    """
+    clinica_actual = obtener_sede_activa(request)
+    filtro = request.GET.get('sede', 'activa')
+    estado = request.GET.get('estado', '')
+
+    queryset = Persona.objects.select_related('user', 'centro_medico').filter(user__role=CustomUser.Roles.PACIENTE)
+
+    # Filtrar según estado (papelera vs operativo)
+    if estado == 'papelera' and (request.user.is_superuser or request.user.role == CustomUser.Roles.ADMIN):
+        base_filtrada = queryset.filter(user__eliminado=True)
+    else:
+        base_filtrada = queryset.filter(user__eliminado=False)
+
+    if filtro == 'activa' and clinica_actual:
+        pacientes = base_filtrada.filter(centro_medico=clinica_actual)
+    elif filtro == 'sin_asignar':
+        pacientes = base_filtrada.filter(centro_medico__isnull=True)
+    elif filtro.isdigit():
+        pacientes = base_filtrada.filter(centro_medico_id=int(filtro))
+    else:
+        pacientes = base_filtrada.all()
+
+    conteos = queryset.aggregate(
+        total_activa=Count('id', filter=Q(centro_medico=clinica_actual, user__eliminado=False)) if clinica_actual else Count('id', filter=Q(pk__isnull=True)),
+        total_sin_asignar=Count('id', filter=Q(centro_medico__isnull=True, user__eliminado=False)),
+        total_todas=Count('id', filter=Q(user__eliminado=False)),
+        total_eliminados=Count('id', filter=Q(user__eliminado=True)),
+    )
+    total_activa = conteos['total_activa']
+    total_sin_asignar = conteos['total_sin_asignar']
+    total_todas = conteos['total_todas']
+    total_eliminados = conteos['total_eliminados']
+
+    return render(request, 'usuarios/pacientes.html', {
+        'pacientes': pacientes,
+        'filtro_actual': filtro,
+        'estado_actual': estado,
+        'clinica_actual': clinica_actual,
+        'total_activa': total_activa,
+        'total_sin_asignar': total_sin_asignar,
+        'total_todas': total_todas,
+        'total_eliminados': total_eliminados,
+    })
+
+
+@login_required
+@requiere_roles(CustomUser.Roles.ADMIN, CustomUser.Roles.RECEPCIONISTA)
+def registrar_paciente(request):
+    """
+    Formulario completo para registrar un nuevo paciente o editar uno existente.
+    Exclusivo para Administrador y Recepcionista.
+    """
+    from .forms import PacienteClinicaForm
+    edit_mode = False
+    persona_obj = None
+    user_obj = None
+
+    edit_id = request.POST.get('edit_id') or request.GET.get('edit')
+    if edit_id:
+        persona_obj = get_object_or_404(Persona, pk=edit_id)
+        user_obj = persona_obj.user
+        edit_mode = True
+
+    if request.method == 'POST':
+        form = PacienteClinicaForm(request.POST, request.FILES, instance=persona_obj)
+        if form.is_valid():
+            try:
+                with transaction.atomic():
+                    email = form.cleaned_data.get('email')
+                    password = form.cleaned_data.get('password')
+                    telefono = form.cleaned_data.get('telefono_principal')
+
+                    if edit_mode:
+                        if email:
+                            user_obj.email = email
+                        if telefono:
+                            user_obj.phone = telefono
+                        if password:
+                            user_obj.set_password(password)
+                        user_obj.save()
+                    else:
+                        ci_val = form.cleaned_data.get('numero_documento') or ''
+                        default_pwd = password or ci_val or '12345'
+                        if not email:
+                            import re
+                            import uuid
+                            ci_clean = re.sub(r'[^0-9a-zA-Z]', '', str(ci_val)).lower()
+                            if ci_clean:
+                                base_email = f"paciente{ci_clean}@centroescobar.com"
+                                if not CustomUser.objects.filter(email=base_email).exists():
+                                    email = base_email
+                                else:
+                                    email = f"paciente{ci_clean}_{uuid.uuid4().hex[:4]}@centroescobar.com"
+                        user_obj = CustomUser.objects.create_user(
+                            email=email or None,
+                            password=default_pwd,
+                            role=CustomUser.Roles.PACIENTE,
+                            phone=telefono,
+                            is_active=True
+                        )
+
+                    persona = form.save(commit=False)
+                    persona.user = user_obj
+                    sede_activa = obtener_sede_activa(request)
+                    if not persona.centro_medico and sede_activa:
+                        persona.centro_medico = sede_activa
+                    elif sede_activa:
+                        persona.centro_medico = sede_activa
+                    persona.save()
+
+                    # Guardar contacto de emergencia si se proporcionó
+                    emerg_nombres = form.cleaned_data.get('emergencia_nombres')
+                    if emerg_nombres:
+                        ContactoEmergencia.objects.update_or_create(
+                            persona=persona,
+                            defaults={
+                                'nombres': emerg_nombres,
+                                'apellido_paterno': form.cleaned_data.get('emergencia_apellido_paterno', ''),
+                                'apellido_materno': form.cleaned_data.get('emergencia_apellido_materno', ''),
+                                'parentesco': form.cleaned_data.get('emergencia_parentesco', ''),
+                                'telefono': form.cleaned_data.get('emergencia_telefono', '')
+                            }
+                        )
+                    elif edit_mode and hasattr(persona, 'contacto_emergencia'):
+                        persona.contacto_emergencia.delete()
+
+                    # Si tiene correo electrónico real, enviar enlace de verificación
+                    if email and '@' in email and not email.endswith('@centroescobar.com') and not edit_mode:
+                        from .email_service import enviar_correo_verificacion
+                        enviar_correo_verificacion(request, user_obj)
+
+                    # Auditoría
+                    accion_log = LogAuditoria.Acciones.MODIFICACION if edit_mode else LogAuditoria.Acciones.CREACION
+                    registrar_log_auditoria(
+                        request,
+                        accion=accion_log,
+                        modulo='Usuarios - Registro de Pacientes',
+                        descripcion=f"{'Modificó' if edit_mode else 'Registró'} al paciente {persona.get_nombre_completo()} (Doc: {persona.get_documento_formateado()})",
+                        metadatos={'paciente_id': user_obj.id, 'ci': persona.numero_documento}
+                    )
+
+                    messages.success(request, f"Paciente '{persona.get_nombre_completo()}' {'modificado' if edit_mode else 'registrado'} con éxito.")
+
+                    next_url = request.GET.get('next') or request.POST.get('next')
+                    if next_url == 'agenda':
+                        return redirect(f"{reverse('agenda_hub')}?paciente_id={user_obj.id}")
+
+                    return redirect('gestion_pacientes')
+            except Exception as e:
+                messages.error(request, f"Error al procesar el registro del paciente: {str(e)}")
+        else:
+            messages.error(request, 'Por favor revise los errores señalados en el formulario.')
+    else:
+        sede_activa = obtener_sede_activa(request)
+        initial_data = {}
+        if edit_mode and user_obj:
+            initial_data['email'] = user_obj.email
+            if persona_obj:
+                if persona_obj.numero_documento:
+                    initial_data['password'] = persona_obj.numero_documento
+                    initial_data['confirm_password'] = persona_obj.numero_documento
+                if persona_obj.fecha_nacimiento:
+                    initial_data['fecha_nacimiento'] = persona_obj.fecha_nacimiento.strftime('%Y-%m-%d')
+                if persona_obj.centro_medico_id:
+                    initial_data['centro_medico'] = persona_obj.centro_medico_id
+                elif sede_activa:
+                    initial_data['centro_medico'] = sede_activa.id
+            if hasattr(persona_obj, 'contacto_emergencia') and persona_obj.contacto_emergencia:
+                c = persona_obj.contacto_emergencia
+                initial_data['emergencia_nombres'] = c.nombres
+                initial_data['emergencia_apellido_paterno'] = c.apellido_paterno
+                initial_data['emergencia_apellido_materno'] = c.apellido_materno
+                initial_data['emergencia_parentesco'] = c.parentesco
+                initial_data['emergencia_telefono'] = c.telefono
+        else:
+            if sede_activa:
+                initial_data['centro_medico'] = sede_activa.id
+
+        form = PacienteClinicaForm(instance=persona_obj, initial=initial_data)
+
+    sede_activa = obtener_sede_activa(request)
+    next_param = request.GET.get('next') or request.POST.get('next') or ''
+    return render(request, 'usuarios/registrar_paciente.html', {
+        'form': form,
+        'edit_mode': edit_mode,
+        'persona_obj': persona_obj,
+        'clinica_activa': getattr(persona_obj, 'centro_medico', None) or sede_activa,
+        'next_param': next_param,
+    })
+
+
+
+@login_required
+@requiere_roles(CustomUser.Roles.ADMIN)
 def registrar_personal(request):
     """
     Registra una nueva cuenta de personal clínico o edita la información de un perfil existente.
@@ -228,7 +452,7 @@ def registrar_personal(request):
     persona_obj = None
     user_obj = None
 
-    edit_id = request.GET.get('edit')
+    edit_id = request.POST.get('edit_id') or request.GET.get('edit')
     if edit_id:
         persona_obj = get_object_or_404(Persona, pk=edit_id)
         user_obj = persona_obj.user
@@ -237,47 +461,57 @@ def registrar_personal(request):
     if request.method == 'POST':
         form = PersonalClinicaForm(request.POST, request.FILES, instance=persona_obj)
         if form.is_valid():
-            email = form.cleaned_data['email']
-            password = form.cleaned_data.get('password')
-            role = form.cleaned_data['role']
-            if edit_mode:
-                user_obj.email = email
-                user_obj.role = role
-                if password:
-                    user_obj.set_password(password)
-                user_obj.save()
-            else:
-                user_obj = CustomUser.objects.create_user(
-                    email=email,
-                    password=password,
-                    role=role,
-                    is_active=True
-                )
+            try:
+                with transaction.atomic():
+                    email = form.cleaned_data['email']
+                    password = form.cleaned_data.get('password')
+                    role = form.cleaned_data['role']
+                    telefono = form.cleaned_data.get('telefono_principal')
+                    if edit_mode:
+                        user_obj.email = email
+                        user_obj.role = role
+                        if telefono:
+                            user_obj.phone = telefono
+                        if password:
+                            user_obj.set_password(password)
+                        user_obj.save()
+                    else:
+                        user_obj = CustomUser.objects.create_user(
+                            email=email,
+                            password=password,
+                            role=role,
+                            phone=telefono,
+                            is_active=True
+                        )
 
-            persona = form.save(commit=False)
-            persona.user = user_obj
-            
-            if form.cleaned_data.get('firma_digital'):
-                persona.fecha_aceptacion_confidencialidad = timezone.now()
+                    persona = form.save(commit=False)
+                    persona.user = user_obj
+                    
+                    if form.cleaned_data.get('firma_digital'):
+                        persona.fecha_aceptacion_confidencialidad = timezone.now()
 
-            persona.save()
+                    persona.save()
 
-            emerg_nombres = form.cleaned_data.get('emergencia_nombres')
-            if emerg_nombres:
-                ContactoEmergencia.objects.update_or_create(
-                    persona=persona,
-                    defaults={
-                        'nombres': emerg_nombres,
-                        'apellido_paterno': form.cleaned_data.get('emergencia_apellido_paterno', ''),
-                        'apellido_materno': form.cleaned_data.get('emergencia_apellido_materno', ''),
-                        'parentesco': form.cleaned_data.get('emergencia_parentesco', ''),
-                        'telefono': form.cleaned_data.get('emergencia_telefono', '')
-                    }
-                )
+                    emerg_nombres = form.cleaned_data.get('emergencia_nombres')
+                    if emerg_nombres:
+                        ContactoEmergencia.objects.update_or_create(
+                            persona=persona,
+                            defaults={
+                                'nombres': emerg_nombres,
+                                'apellido_paterno': form.cleaned_data.get('emergencia_apellido_paterno', ''),
+                                'apellido_materno': form.cleaned_data.get('emergencia_apellido_materno', ''),
+                                'parentesco': form.cleaned_data.get('emergencia_parentesco', ''),
+                                'telefono': form.cleaned_data.get('emergencia_telefono', '')
+                            }
+                        )
+                    elif edit_mode and hasattr(persona, 'contacto_emergencia'):
+                        persona.contacto_emergencia.delete()
 
-            msg_log = f"Personal '{persona.get_nombre_completo()}' ({user_obj.get_role_display()}) {'modificado' if edit_mode else 'registrado'} con éxito."
-            messages.success(request, msg_log)
-            return redirect('gestion_usuarios')
+                    msg_log = f"Personal '{persona.get_nombre_completo()}' ({user_obj.get_role_display()}) {'modificado' if edit_mode else 'registrado'} con éxito."
+                    messages.success(request, msg_log)
+                    return redirect('gestion_usuarios')
+            except Exception as e:
+                messages.error(request, f"Error al procesar el registro del personal: {str(e)}")
         else:
             messages.error(request, 'Por favor revise los errores del formulario.')
     else:
@@ -312,19 +546,27 @@ def registrar_personal(request):
 
 
 @login_required
-@user_passes_test(es_administrador)
 def detalle_usuario(request, pk):
     """
     Visualiza la ficha de información detallada de un usuario junto con su historial de auditoría.
 
     Parámetros:
-        request (HttpRequest): Petición del administrador.
+        request (HttpRequest): Petición del usuario.
         pk (int): Identificador primario de la Persona.
 
     Retorna:
         HttpResponse: Render del template 'usuarios/detalle.html' con los últimos 10 logs del usuario.
     """
-    persona = get_object_or_404(Persona.objects.select_related('user', 'centro_medico'), pk=pk)
+    persona = get_object_or_404(
+        Persona.objects.select_related('user', 'centro_medico', 'contacto_emergencia'),
+        pk=pk
+    )
+
+    # Permitir acceso al Administrador, Superusuario o al propio usuario dueño del perfil
+    if not (request.user.is_superuser or request.user.role == CustomUser.Roles.ADMIN or (hasattr(request.user, 'persona') and request.user.persona.pk == pk)):
+        messages.error(request, 'No tiene permisos para ver este perfil.')
+        return redirect('dashboard')
+
     logs_auditoria = LogAuditoria.objects.filter(usuario=persona.user).order_by('-fecha_registro')[:10]
     
     return render(request, 'usuarios/detalle.html', {
@@ -334,7 +576,7 @@ def detalle_usuario(request, pk):
 
 
 @login_required
-@user_passes_test(es_administrador)
+@requiere_roles(CustomUser.Roles.ADMIN)
 def roles_permisos(request):
     """
     Despliega la matriz de administración de roles, asignación de sedes y control de acceso.
@@ -352,7 +594,7 @@ def roles_permisos(request):
     clinica_actual = obtener_sede_activa(request)
     filtro = request.GET.get('sede', 'activa')
 
-    queryset = CustomUser.objects.select_related('persona__centro_medico').order_by('-date_joined')
+    queryset = CustomUser.objects.filter(eliminado=False).select_related('persona__centro_medico').order_by('-date_joined')
 
     if filtro == 'activa' and clinica_actual:
         usuarios = queryset.filter(persona__centro_medico=clinica_actual)
@@ -363,12 +605,17 @@ def roles_permisos(request):
     else:
         usuarios = queryset.all()
 
-    total_activa = queryset.filter(persona__centro_medico=clinica_actual).count() if clinica_actual else 0
-    total_sin_asignar = queryset.filter(persona__centro_medico__isnull=True).count()
-    total_todas = queryset.count()
+    conteos = queryset.aggregate(
+        total_activa=Count('id', filter=Q(persona__centro_medico=clinica_actual)) if clinica_actual else Count('id', filter=Q(pk__isnull=True)),
+        total_sin_asignar=Count('id', filter=Q(persona__centro_medico__isnull=True)),
+        total_todas=Count('id')
+    )
+    total_activa = conteos['total_activa']
+    total_sin_asignar = conteos['total_sin_asignar']
+    total_todas = conteos['total_todas']
 
     roles_choices = CustomUser.Roles.choices
-    sedes = CentroMedico.objects.filter(activo=True)
+    sedes = CentroMedico.objects.filter(activo=True, eliminado=False)
 
     return render(request, 'usuarios/roles.html', {
         'usuarios': usuarios,
@@ -383,7 +630,7 @@ def roles_permisos(request):
 
 
 @login_required
-@user_passes_test(es_administrador)
+@requiere_roles(CustomUser.Roles.ADMIN)
 def cambiar_rol_usuario(request, pk):
     """
     Actualiza el rol del sistema y la sede médica asignada a la cuenta de un usuario.
@@ -419,7 +666,7 @@ def cambiar_rol_usuario(request, pk):
 
 
 @login_required
-@user_passes_test(es_administrador)
+@requiere_roles(CustomUser.Roles.ADMIN)
 def reset_password_usuario(request, pk):
     """
     Restablece la contraseña de acceso para una cuenta de usuario sin requerir la anterior.
@@ -444,35 +691,127 @@ def reset_password_usuario(request, pk):
 
 
 @login_required
-@user_passes_test(es_administrador)
+@require_POST
+@requiere_roles(CustomUser.Roles.ADMIN, CustomUser.Roles.RECEPCIONISTA)
 def toggle_usuario_activo(request, pk):
     """
-    Alterna el estado de activación de una cuenta de usuario (Activa / Inactiva).
-
-    Manejo de seguridad: Impide que el administrador desactive su propia cuenta activa.
-
-    Parámetros:
-        request (HttpRequest): Petición POST.
-        pk (int): Identificador primario del CustomUser.
-
-    Retorna:
-        HttpResponse: Redirección a la página previa o a `roles_permisos`.
+    Gestiona el estado de una cuenta de usuario: Pausar, Reactivar o Eliminar (exclusivo para pacientes).
+    Permitido para Administradores y Recepcionistas (sobre cuentas de pacientes).
+    Exclusivo vía peticiones HTTP POST para salvaguardar la integridad y evitar ataques CSRF / prefetch.
     """
-    if request.method == 'POST':
-        usr = get_object_or_404(CustomUser, pk=pk)
-        if usr == request.user and usr.is_active:
-            messages.error(request, 'No puedes pausar tu propia cuenta activa.')
-            return redirect(request.META.get('HTTP_REFERER', 'roles_permisos'))
+    user = request.user
+    usr = get_object_or_404(CustomUser, pk=pk)
 
-        usr.is_active = not usr.is_active
-        usr.save()
-        estado = "activada" if usr.is_active else "desactivada"
-        messages.success(request, f"La cuenta de usuario '{usr.email}' ha sido {estado}.")
-    
-    return redirect(request.META.get('HTTP_REFERER', 'roles_permisos'))
+    # Las recepcionistas solo tienen permitido gestionar pacientes
+    if user.role == CustomUser.Roles.RECEPCIONISTA and usr.role != CustomUser.Roles.PACIENTE:
+        messages.error(request, 'Solo el administrador puede pausar o reactivar cuentas de personal médico o administrativo.')
+        return redirect(request.META.get('HTTP_REFERER', 'gestion_pacientes'))
+
+    if usr == request.user and usr.is_active:
+        messages.error(request, 'No puedes pausar tu propia cuenta activa.')
+        return redirect(request.META.get('HTTP_REFERER', 'gestion_pacientes'))
+
+    nombre_paciente = usr.persona.get_nombre_completo() if hasattr(usr, 'persona') and usr.persona else usr.email
+
+    accion = request.POST.get('accion')
+    if not accion:
+        accion = 'pausar' if usr.is_active else 'activar'
+
+    referer = request.META.get('HTTP_REFERER') or 'gestion_pacientes'
+
+    if accion == 'eliminar':
+        # 1. Validación de 2 pasos: primero debe estar pausado / desactivado
+        if usr.is_active:
+            messages.warning(request, f"No se puede mover a papelera una cuenta activa. Primero debe pausar la cuenta del usuario.")
+            return redirect(referer)
+
+        # 2. Validación de citas activas pendientes (no históricas)
+        from apps.clinica.models import CitaMedica
+        hoy = timezone.localdate()
+        citas_pendientes = CitaMedica.objects.filter(
+            Q(paciente=usr) | Q(medico=usr),
+            estado__in=[CitaMedica.Estados.PROGRAMADA, CitaMedica.Estados.EN_ESPERA],
+            fecha__gte=hoy
+        ).exists()
+        if citas_pendientes:
+            messages.error(
+                request,
+                f"No es posible mover a papelera a '{nombre_paciente}' debido a que cuenta con citas médicas activas pendientes o en sala de espera. Atiéndalas, cancólelas o reasígnelas antes de proceder."
+            )
+            return redirect(referer)
+
+        # 3. Borrado Lógico en base de datos
+        usr.eliminado = True
+        usr.fecha_eliminacion = timezone.now()
+        usr.is_active = False
+        usr.save(update_fields=['eliminado', 'fecha_eliminacion', 'is_active'])
+
+        modulo_str = 'Usuarios - Gestión de Pacientes' if usr.role == CustomUser.Roles.PACIENTE else 'Usuarios - Gestión de Personal'
+        registrar_log_auditoria(
+            request,
+            accion=LogAuditoria.Acciones.ELIMINACION,
+            modulo=modulo_str,
+            descripcion=f"Movió a la papelera (borrado lógico) la cuenta de '{nombre_paciente}' ({usr.get_role_display()})",
+            metadatos={'usuario_id': pk, 'email': usr.email, 'eliminado': True}
+        )
+        messages.success(request, f"La cuenta de '{nombre_paciente}' ha sido enviada a la papelera.")
+
+    elif accion == 'restaurar':
+        # Exclusivo para rol ADMIN
+        if not (user.is_superuser or user.role == CustomUser.Roles.ADMIN):
+            messages.error(request, 'Solo un Administrador puede restaurar cuentas desde la papelera.')
+            return redirect(referer)
+
+        usr.eliminado = False
+        usr.fecha_eliminacion = None
+        usr.is_active = False  # Se restaura pausado por precaución
+        usr.save(update_fields=['eliminado', 'fecha_eliminacion', 'is_active'])
+
+        modulo_str = 'Usuarios - Gestión de Pacientes' if usr.role == CustomUser.Roles.PACIENTE else 'Usuarios - Gestión de Personal'
+        registrar_log_auditoria(
+            request,
+            accion=LogAuditoria.Acciones.ACTIVACION,
+            modulo=modulo_str,
+            descripcion=f"Restauró desde la papelera la cuenta de '{nombre_paciente}' ({usr.get_role_display()}) en estado pausado",
+            metadatos={'usuario_id': pk, 'email': usr.email, 'eliminado': False}
+        )
+        messages.success(request, f"La cuenta de '{nombre_paciente}' ha sido restaurada con éxito en estado Pausado.")
+
+    elif accion == 'activar':
+        if usr.eliminado:
+            messages.error(request, 'No se puede activar directamente una cuenta que está en la papelera. Restáurela primero.')
+            return redirect(referer)
+
+        usr.is_active = True
+        usr.save(update_fields=['is_active'])
+        modulo_str = 'Usuarios - Gestión de Pacientes' if usr.role == CustomUser.Roles.PACIENTE else 'Usuarios - Gestión de Personal'
+        registrar_log_auditoria(
+            request,
+            accion=LogAuditoria.Acciones.MODIFICACION,
+            modulo=modulo_str,
+            descripcion=f"Reactivó la cuenta de '{nombre_paciente}'",
+            metadatos={'usuario_id': pk, 'estado': 'ACTIVO'}
+        )
+        messages.success(request, f"La cuenta de '{nombre_paciente}' ha sido reactivada con éxito.")
+
+    elif accion == 'pausar':
+        usr.is_active = False
+        usr.save(update_fields=['is_active'])
+        modulo_str = 'Usuarios - Gestión de Pacientes' if usr.role == CustomUser.Roles.PACIENTE else 'Usuarios - Gestión de Personal'
+        registrar_log_auditoria(
+            request,
+            accion=LogAuditoria.Acciones.MODIFICACION,
+            modulo=modulo_str,
+            descripcion=f"Pausó el acceso de '{nombre_paciente}'",
+            metadatos={'usuario_id': pk, 'estado': 'PAUSADO'}
+        )
+        messages.success(request, f"El acceso de '{nombre_paciente}' ha sido pausado. No podrá solicitar nuevas citas médicas.")
+
+    return redirect(referer)
 
 
 @login_required
+@requiere_roles(CustomUser.Roles.ADMIN)
 def configuracion_diseno(request):
     """
     Renderiza la vista de personalización de temas visuales (paleta de colores, modo oscuro/claro).
@@ -483,14 +822,11 @@ def configuracion_diseno(request):
     Retorna:
         HttpResponse: Render del template 'configuracion/diseno.html'.
     """
-    if getattr(request.user, 'role', None) != 'ADMIN':
-        messages.error(request, 'No tiene permisos para acceder a la configuración de diseño.')
-        return redirect('dashboard')
-        
     return render(request, 'configuracion/diseno.html')
 
 
 @login_required
+@requiere_roles(CustomUser.Roles.ADMIN)
 def configuracion_mantenimiento(request):
     """
     Renderiza el panel de mantenimiento del sistema (purga de caché y optimizaciones web).
@@ -501,10 +837,6 @@ def configuracion_mantenimiento(request):
     Retorna:
         HttpResponse: Render del template 'configuracion/mantenimiento.html'.
     """
-    if getattr(request.user, 'role', None) != 'ADMIN':
-        messages.error(request, 'No tiene permisos para acceder a la configuración de mantenimiento.')
-        return redirect('dashboard')
-        
     return render(request, 'configuracion/mantenimiento.html')
 
 
@@ -534,12 +866,25 @@ def pwa_manifest(request):
     Retorna:
         HttpResponse: JSON estructurado con encabezado `application/json`.
     """
+    from urllib.parse import unquote
     theme = request.COOKIES.get('cm-theme', 'teal')
+    custom_color = request.COOKIES.get('cm-custom-color', '#2e7d32')
+
     theme_colors = {
         'teal': '#0f766e', 'blue': '#1d4ed8', 'rose': '#e11d48',
-        'purple': '#7c3aed', 'green': '#16a34a', 'orange': '#ea580c', 'yellow': '#ca8a04'
+        'purple': '#7c3aed', 'green': '#16a34a', 'orange': '#ea580c',
+        'yellow': '#ca8a04', 'slate': '#475569', 'indigo': '#4f46e5',
+        'red': '#dc2626', 'cyan': '#0891b2', 'emerald': '#059669',
+        'violet': '#6d28d9', 'brown': '#78350f', 'pink': '#db2777'
     }
-    theme_color = theme_colors.get(theme, '#0f766e')
+    
+    if theme == 'custom' and custom_color:
+        theme_color = unquote(custom_color)
+    else:
+        theme_color = theme_colors.get(theme, '#0f766e')
+    
+    mode = request.COOKIES.get('cm-mode', 'light')
+    bg_color = '#09090b' if mode == 'dark' else '#f8fafc'
     
     clinica = obtener_sede_activa(request)
     nombre = clinica.nombre if clinica else "Centro Médico"
@@ -552,7 +897,7 @@ def pwa_manifest(request):
         "start_url": "/dashboard/",
         "scope": "/",
         "display": "standalone",
-        "background_color": "#09090b",
+        "background_color": bg_color,
         "theme_color": theme_color,
         "orientation": "any",
         "icons": [
@@ -630,8 +975,7 @@ def purga_cache(request):
 
     Acciones ejecutadas:
     1. Limpia `cache.clear()` de Django en el servidor.
-    2. Registra el evento en la bitácora de auditoría mediante MVT (`registrar_log_auditoria`).
-    3. Retorna timestamp para que el cliente desregistre Service Workers y fuerce el recargue completo.
+    2. Retorna timestamp para que el cliente desregistre Service Workers y fuerce el recargue completo.
 
     Parámetros:
         request (HttpRequest): Petición POST/GET autenticada.
@@ -642,15 +986,6 @@ def purga_cache(request):
     try:
         from django.core.cache import cache
         cache.clear()
-        
-        if hasattr(request, 'user') and request.user.is_authenticated:
-            registrar_log_auditoria(
-                request=request,
-                accion=LogAuditoria.Acciones.MODIFICACION,
-                modulo='Mantenimiento y Caché',
-                descripcion='Limpieza y purga manual de caché del sistema y navegador ejecutada.',
-                user=request.user
-            )
             
         return JsonResponse({
             'status': 'ok',
@@ -659,5 +994,52 @@ def purga_cache(request):
         })
     except Exception as e:
         return JsonResponse({'status': 'error', 'message': str(e)}, status=500)
+
+
+def verificar_correo_paciente(request, uidb64, token):
+    """
+    Valida el token criptográfico enviado al correo del paciente para confirmar su dirección de email.
+    """
+    from django.utils.http import urlsafe_base64_decode
+    from django.contrib.auth.tokens import default_token_generator
+    
+    try:
+        uid = urlsafe_base64_decode(uidb64).decode()
+        user = CustomUser.objects.get(pk=uid)
+    except (TypeError, ValueError, OverflowError, CustomUser.DoesNotExist):
+        user = None
+
+    if user and default_token_generator.check_token(user, token):
+        user.email_verificado = True
+        user.fecha_verificacion_email = timezone.now()
+        user.save(update_fields=['email_verificado', 'fecha_verificacion_email'])
+        
+        nombre = user.persona.get_nombre_completo() if hasattr(user, 'persona') and user.persona else user.email
+        return render(request, 'usuarios/verificacion_exitosa.html', {
+            'usuario': user,
+            'nombre': nombre
+        })
+    else:
+        return render(request, 'usuarios/verificacion_fallida.html')
+
+
+@login_required
+def solicitar_reenvio_verificacion(request):
+    """
+    Permite al usuario autenticado reenviarse el correo de verificación.
+    """
+    user = request.user
+    if user.email_verificado:
+        messages.info(request, "Tu correo electrónico ya se encuentra verificado.")
+        return redirect('dashboard')
+    
+    from .email_service import enviar_correo_verificacion
+    ok, error = enviar_correo_verificacion(request, user)
+    if ok:
+        messages.success(request, f"Hemos enviado un enlace de verificación a tu correo ({user.email}). Por favor revisa tu bandeja de entrada.")
+    else:
+        messages.error(request, f"No se pudo enviar el correo: {error}")
+    return redirect('dashboard')
+
 
 

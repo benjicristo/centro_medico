@@ -1,0 +1,789 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{% if edit_mode %}Modificar Paciente{% else %}Registrar Paciente{% endif %} - Centro Médico{% endblock %}
+{% block breadcrumb %}Usuarios / {% if edit_mode %}Modificar Paciente{% else %}Registro de Pacientes{% endif %}{% endblock %}
+
+{% block extra_css %}
+<!-- Leaflet CSS CDN -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+    /* Estilos del Stepper Wizard M3 por Nodos */
+    .stepper-node {
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .stepper-node.active .stepper-icon {
+        background-color: var(--primary-color, #0284c7);
+        color: #ffffff;
+        box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.2);
+    }
+    .stepper-node.completed .stepper-icon {
+        background-color: #10b981;
+        color: #ffffff;
+    }
+    .password-strength-bar {
+        height: 4px;
+        border-radius: 2px;
+        transition: all 0.3s ease;
+        width: 0%;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto space-y-6">
+    <!-- Header -->
+    <div class="p-4 sm:p-6 rounded-2xl bg-card border border-card shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 transition-all duration-300">
+        <div class="space-y-1">
+            <h2 class="text-lg sm:text-xl font-black text-title-custom m-0">
+                <i class="fa-solid fa-hospital-user text-primary mr-2"></i>
+                {% if edit_mode %}Modificar Paciente{% else %}Registro de Pacientes del Centro Médico{% endif %}
+            </h2>
+            <p class="text-xs text-muted-custom font-medium m-0">
+                Formulario clínico para pacientes pediátricos, adultos y adultos mayores. Control exclusivo para Administración y Recepción.
+            </p>
+        </div>
+        {% if next_param == 'agenda' %}
+        <a href="{% url 'agenda_hub' %}" class="w-full sm:w-auto btn btn-outline-secondary px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 min-h-[42px]">
+            <i class="fa-solid fa-arrow-left"></i> Volver a Agenda Médica
+        </a>
+        {% else %}
+        <a href="{% url 'gestion_pacientes' %}" class="w-full sm:w-auto btn btn-outline-secondary px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 min-h-[42px]">
+            <i class="fa-solid fa-arrow-left"></i> Volver a Pacientes
+        </a>
+        {% endif %}
+    </div>
+
+    <!-- Stepper Navigation Bar -->
+    <div class="p-3 sm:p-4 rounded-2xl bg-card border border-card shadow-sm">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-4">
+            <!-- Node 1 -->
+            <button type="button" class="stepper-node active flex items-center gap-2 sm:gap-3 p-2 sm:p-3 rounded-xl hover:bg-slate-500/5 transition-all text-left" id="step-btn-1" onclick="switchStep(1)">
+                <div class="stepper-icon w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-extrabold flex items-center justify-center text-xs sm:text-sm shrink-0">
+                    1
+                </div>
+                <div class="min-w-0">
+                    <h4 class="text-[11px] sm:text-xs font-black text-title-custom m-0 uppercase tracking-wide truncate">Identificación</h4>
+                    <p class="hidden sm:block text-[10px] text-muted-custom font-medium m-0 truncate">Datos personales & Doc</p>
+                </div>
+            </button>
+
+            <!-- Node 2 -->
+            <button type="button" class="stepper-node flex items-center gap-2 sm:gap-3 p-2 sm:p-3 rounded-xl hover:bg-slate-500/5 transition-all text-left opacity-60" id="step-btn-2" onclick="switchStep(2)">
+                <div class="stepper-icon w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-extrabold flex items-center justify-center text-xs sm:text-sm shrink-0">
+                    2
+                </div>
+                <div class="min-w-0">
+                    <h4 class="text-[11px] sm:text-xs font-black text-title-custom m-0 uppercase tracking-wide truncate">Ubicación</h4>
+                    <p class="hidden sm:block text-[10px] text-muted-custom font-medium m-0 truncate">Contacto & Domicilio</p>
+                </div>
+            </button>
+
+            <!-- Node 3 -->
+            <button type="button" class="stepper-node flex items-center gap-2 sm:gap-3 p-2 sm:p-3 rounded-xl hover:bg-slate-500/5 transition-all text-left opacity-60" id="step-btn-3" onclick="switchStep(3)">
+                <div class="stepper-icon w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-extrabold flex items-center justify-center text-xs sm:text-sm shrink-0">
+                    3
+                </div>
+                <div class="min-w-0">
+                    <h4 class="text-[11px] sm:text-xs font-black text-title-custom m-0 uppercase tracking-wide truncate">Portal</h4>
+                    <p class="hidden sm:block text-[10px] text-muted-custom font-medium m-0 truncate">Email & Acceso</p>
+                </div>
+            </button>
+
+            <!-- Node 4 -->
+            <button type="button" class="stepper-node flex items-center gap-2 sm:gap-3 p-2 sm:p-3 rounded-xl hover:bg-slate-500/5 transition-all text-left opacity-60" id="step-btn-4" onclick="switchStep(4)">
+                <div class="stepper-icon w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-extrabold flex items-center justify-center text-xs sm:text-sm shrink-0">
+                    4
+                </div>
+                <div class="min-w-0">
+                    <h4 class="text-[11px] sm:text-xs font-black text-title-custom m-0 uppercase tracking-wide truncate">Familiar</h4>
+                    <p class="hidden sm:block text-[10px] text-muted-custom font-medium m-0 truncate">Contacto Emergencia</p>
+                </div>
+            </button>
+        </div>
+    </div>
+
+    <!-- Multi-step Form -->
+    <form method="POST" enctype="multipart/form-data" id="form-paciente" novalidate class="space-y-6">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next_param }}">
+        {% if edit_mode and persona_obj %}
+            <input type="hidden" name="edit_id" value="{{ persona_obj.pk }}">
+        {% endif %}
+
+        <!-- ==================== NODO 1: IDENTIFICACIÓN ==================== -->
+        <div class="step-pane p-4 sm:p-6 rounded-2xl bg-card border border-card shadow-sm space-y-4 sm:space-y-6" id="step-pane-1">
+            <div class="flex items-center gap-3 pb-4 border-b border-card">
+                <div class="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-bold">
+                    <i class="fa-solid fa-id-card"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0">Nodo 1: Identificación y Perfil del Paciente</h3>
+                    <p class="text-xs text-muted-custom font-medium m-0">Registre nombres completos, documento de identidad (nacional o extranjero) y fecha de nacimiento.</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Nombres del Paciente *</label>
+                    {{ form.nombres }}
+                    {% if form.nombres.errors %}<span class="text-xs text-rose-500 font-semibold">{{ form.nombres.errors.0 }}</span>{% endif %}
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Apellido Paterno</label>
+                    {{ form.apellido_paterno }}
+                    {% if form.apellido_paterno.errors %}<span class="text-xs text-rose-500 font-semibold">{{ form.apellido_paterno.errors.0 }}</span>{% endif %}
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Apellido Materno</label>
+                    {{ form.apellido_materno }}
+                    {% if form.apellido_materno.errors %}<span class="text-xs text-rose-500 font-semibold">{{ form.apellido_materno.errors.0 }}</span>{% endif %}
+                </div>
+            </div>
+
+            <!-- Configuración Dinámica de Documento de Identidad -->
+            <div class="p-4 rounded-xl bg-slate-500/5 border border-slate-200/50 dark:border-slate-700/50 space-y-4">
+                <h4 class="text-xs font-black text-title-custom uppercase tracking-wide m-0 flex items-center gap-2">
+                    <i class="fa-solid fa-passport text-primary"></i> Documento de Identidad
+                </h4>
+                
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Tipo de Documento *</label>
+                        {{ form.tipo_documento }}
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Número de Documento *</label>
+                        {{ form.numero_documento }}
+                        {% if form.numero_documento.errors %}<span class="text-xs text-rose-500 font-semibold">{{ form.numero_documento.errors.0 }}</span>{% endif %}
+                    </div>
+
+                    <div id="campo-expedido-ci">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Expedido (Departamento)</label>
+                        <select id="select_expedido_ci" class="form-select m3-input w-full" onchange="syncExpedidoField()">
+                            <option value="">Seleccione...</option>
+                            <option value="LP" {% if form.expedido_pais.value == 'LP' %}selected{% endif %}>La Paz (LP)</option>
+                            <option value="SC" {% if form.expedido_pais.value == 'SC' %}selected{% endif %}>Santa Cruz (SC)</option>
+                            <option value="CB" {% if form.expedido_pais.value == 'CB' %}selected{% endif %}>Cochabamba (CB)</option>
+                            <option value="OR" {% if form.expedido_pais.value == 'OR' %}selected{% endif %}>Oruro (OR)</option>
+                            <option value="PT" {% if form.expedido_pais.value == 'PT' %}selected{% endif %}>Potosí (PT)</option>
+                            <option value="TJ" {% if form.expedido_pais.value == 'TJ' %}selected{% endif %}>Tarija (TJ)</option>
+                            <option value="CH" {% if form.expedido_pais.value == 'CH' %}selected{% endif %}>Chuquisaca (CH)</option>
+                            <option value="BE" {% if form.expedido_pais.value == 'BE' %}selected{% endif %}>Beni (BE)</option>
+                            <option value="PA" {% if form.expedido_pais.value == 'PA' %}selected{% endif %}>Pando (PA)</option>
+                        </select>
+                    </div>
+
+                    <div id="campo-complemento-ci">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Complemento</label>
+                        {{ form.complemento_doc }}
+                    </div>
+
+                    <div id="campo-expedido-extranjero" class="hidden md:col-span-2">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">País Emisor del Documento</label>
+                        <input type="text" id="input_expedido_extranjero" class="form-control m3-input w-full" placeholder="Ej. Argentina, Brasil, Perú, España..." value="{{ form.expedido_pais.value|default:'' }}" oninput="syncExpedidoField()">
+                    </div>
+                </div>
+                <input type="hidden" name="expedido_pais" value="{{ form.expedido_pais.value|default:'' }}">
+            </div>
+
+            <!-- Fecha de Nacimiento (3 Selects integrados en un solo cuadro compacto, idéntico a Personal) y Género -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Fecha de Nacimiento (Día / Mes / Año) *</label>
+                    <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-500/5 border border-slate-200/60 dark:border-slate-700/60">
+                        <select id="dob_day" onchange="syncBirthDate()" class="form-select m3-input text-xs font-bold py-2 border-0 bg-transparent">
+                            <option value="">Día</option>
+                            {% for d in "x"|rjust:"31" %}
+                                <option value="{{ forloop.counter }}">{{ forloop.counter }}</option>
+                            {% endfor %}
+                        </select>
+                        <select id="dob_month" onchange="syncBirthDate()" class="form-select m3-input text-xs font-bold py-2 border-0 bg-transparent">
+                            <option value="">Mes</option>
+                            <option value="01">Enero</option>
+                            <option value="02">Febrero</option>
+                            <option value="03">Marzo</option>
+                            <option value="04">Abril</option>
+                            <option value="05">Mayo</option>
+                            <option value="06">Junio</option>
+                            <option value="07">Julio</option>
+                            <option value="08">Agosto</option>
+                            <option value="09">Septiembre</option>
+                            <option value="10">Octubre</option>
+                            <option value="11">Noviembre</option>
+                            <option value="12">Diciembre</option>
+                        </select>
+                        <select id="dob_year" onchange="syncBirthDate()" class="form-select m3-input text-xs font-bold py-2 border-0 bg-transparent">
+                            <option value="">Año</option>
+                        </select>
+                    </div>
+                    {{ form.fecha_nacimiento }}
+                    {% if form.fecha_nacimiento.errors %}<span class="text-xs text-rose-500 font-semibold">{{ form.fecha_nacimiento.errors.0 }}</span>{% endif %}
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Sexo / Género *</label>
+                    {{ form.genero }}
+                </div>
+            </div>
+
+            <!-- Foto de Perfil del Paciente (Con Thumbnail de Previsualización Actual en Edición) -->
+            <div class="space-y-2">
+                <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Fotografía del Paciente (Opcional)</label>
+                <div class="flex items-center gap-4">
+                    <div class="flex-1">
+                        {{ form.foto_perfil }}
+                    </div>
+                    {% if form.instance.foto_perfil %}
+                        <div class="text-center shrink-0">
+                            <span class="text-[9px] font-bold text-muted-custom uppercase block mb-1">Actual:</span>
+                            <img src="{{ form.instance.foto_perfil.url }}" class="w-12 h-12 rounded-full object-cover border border-primary/20 shadow-sm" alt="Foto Paciente">
+                        </div>
+                    {% endif %}
+                </div>
+                <p class="text-[10px] text-muted-custom font-semibold">
+                    * Formatos permitidos: JPG, PNG, WEBP.
+                </p>
+            </div>
+
+            <div class="flex justify-end pt-4 border-t border-card">
+                <button type="button" onclick="switchStep(2)" class="w-full sm:w-auto btn btn-primary px-6 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 min-h-[42px]">
+                    Continuar a Ubicación <i class="fa-solid fa-arrow-right"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- ==================== NODO 2: UBICACIÓN Y CONTACTO ==================== -->
+        <div class="step-pane hidden p-4 sm:p-6 rounded-2xl bg-card border border-card shadow-sm space-y-4 sm:space-y-6" id="step-pane-2">
+            <div class="flex items-center gap-3 pb-4 border-b border-card">
+                <div class="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-bold">
+                    <i class="fa-solid fa-map-location-dot"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0">Nodo 2: Ubicación y Contacto</h3>
+                    <p class="text-xs text-muted-custom font-medium m-0">Establecimiento de atención asignado, teléfonos de contacto y georreferenciación domiciliaria.</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <!-- Sede Asignada Automática (Informativa, sin dropdown editable) -->
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Establecimiento / Sede Asignada</label>
+                    <div class="flex items-center gap-2 p-2.5 rounded-xl bg-teal-500/10 border border-teal-500/20 text-xs font-bold text-teal-800 dark:text-teal-300">
+                        <i class="fa-solid fa-hospital text-teal-600"></i>
+                        <span>{{ clinica_activa.nombre|default:"Centro Médico Escóbar" }}</span>
+                    </div>
+                    <span class="text-[10px] text-muted-custom font-medium mt-1 block">Asignado automáticamente al centro médico donde se atiende.</span>
+                    {{ form.centro_medico }}
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Teléfono Principal / Celular</label>
+                    {{ form.telefono_principal }}
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Teléfono Secundario / Fijo</label>
+                    {{ form.telefono_secundario }}
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Departamento de Residencia</label>
+                    {{ form.departamento_residencia }}
+                </div>
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Dirección Domiciliaria</label>
+                    {{ form.direccion_residencia }}
+                </div>
+            </div>
+
+            <!-- Mapa Leaflet Interactivo -->
+            <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                    <label class="text-xs font-bold uppercase tracking-wider text-muted-custom flex items-center gap-2">
+                        <i class="fa-solid fa-location-crosshairs text-primary"></i> Ubicación en Mapa (Haga clic en el mapa para fijar coordenadas)
+                    </label>
+                    <span id="coords-display" class="text-[11px] font-mono text-muted-custom font-bold">Sin coordenadas</span>
+                </div>
+                <div id="map-residencia" class="w-full h-64 rounded-xl border border-card overflow-hidden shadow-inner bg-slate-100 dark:bg-slate-800"></div>
+                {{ form.latitud_residencia }}
+                {{ form.longitud_residencia }}
+            </div>
+
+            <div class="flex flex-col-reverse sm:flex-row items-center justify-between gap-3 pt-4 border-t border-card">
+                <button type="button" onclick="switchStep(1)" class="w-full sm:w-auto btn btn-outline-secondary px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 min-h-[42px]">
+                    <i class="fa-solid fa-arrow-left"></i> Anterior
+                </button>
+                <button type="button" onclick="switchStep(3)" class="w-full sm:w-auto btn btn-primary px-6 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 min-h-[42px]">
+                    Continuar a Portal & Notificaciones <i class="fa-solid fa-arrow-right"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- ==================== NODO 3: PORTAL Y ACCESO ==================== -->
+        <div class="step-pane hidden p-4 sm:p-6 rounded-2xl bg-card border border-card shadow-sm space-y-4 sm:space-y-6" id="step-pane-3">
+            <div class="flex items-center gap-3 pb-4 border-b border-card">
+                <div class="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-bold">
+                    <i class="fa-solid fa-envelope-circle-check"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0">Nodo 3: Acceso al Portal y Notificaciones</h3>
+                    <p class="text-xs text-muted-custom font-medium m-0">Configure el correo para verificación, avisos de citas y recepción de comprobantes térmicos digitales.</p>
+                </div>
+            </div>
+
+            <div class="p-4 rounded-xl bg-blue-500/10 border border-blue-500/20 text-xs text-blue-700 dark:text-blue-300 space-y-1">
+                <p class="font-bold m-0 flex items-center gap-2">
+                    <i class="fa-solid fa-circle-info"></i> Información Importante de Seguridad:
+                </p>
+                <p class="m-0 text-[11px] leading-relaxed">
+                    Si ingresa un correo electrónico real, el sistema enviará un enlace para que el paciente confirme su dirección antes de ingresar a su portal personal. Si no dispone de correo, se generará una cuenta interna basada en su C.I.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="md:col-span-3">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Correo Electrónico (Para verificación y tickets digitales)</label>
+                    {{ form.email }}
+                    {% if form.email.errors %}<span class="text-xs text-rose-500 font-semibold">{{ form.email.errors.0 }}</span>{% endif %}
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Contraseña de Acceso *</label>
+                    <div class="relative">
+                        {{ form.password }}
+                        <button type="button" onclick="togglePasswordVisibility('password-input-paciente', this)" class="absolute right-3 top-2.5 text-muted-custom hover:text-primary">
+                            <i class="fa-solid fa-eye text-xs"></i>
+                        </button>
+                    </div>
+                    <!-- Línea Tricolor Verificadora de Fortaleza (Idéntico a Registro de Personal) -->
+                    <div class="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden mt-1.5">
+                        <div id="password-strength-bar" class="password-strength-bar bg-rose-500"></div>
+                    </div>
+                    <p class="text-[10px] font-bold text-muted-custom flex items-center justify-between m-0 mt-1" id="password-strength-text">
+                        <span>Fortaleza:</span>
+                        <span id="strength-label" class="text-rose-500 font-extrabold">Insegura (Rojo)</span>
+                    </p>
+                    <span class="text-[10px] text-muted-custom font-medium mt-1 block">Por defecto cargada con su número de C.I.</span>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Confirmar Contraseña *</label>
+                    <div class="relative">
+                        {{ form.confirm_password }}
+                        <button type="button" onclick="togglePasswordVisibility('confirm-password-input-paciente', this)" class="absolute right-3 top-2.5 text-muted-custom hover:text-primary">
+                            <i class="fa-solid fa-eye text-xs"></i>
+                        </button>
+                    </div>
+                    {% if form.confirm_password.errors %}<span class="text-xs text-rose-500 font-semibold">{{ form.confirm_password.errors.0 }}</span>{% endif %}
+                </div>
+            </div>
+
+            <div class="flex flex-col-reverse sm:flex-row items-center justify-between gap-3 pt-4 border-t border-card">
+                <button type="button" onclick="switchStep(2)" class="w-full sm:w-auto btn btn-outline-secondary px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 min-h-[42px]">
+                    <i class="fa-solid fa-arrow-left"></i> Anterior
+                </button>
+                <button type="button" onclick="switchStep(4)" class="w-full sm:w-auto btn btn-primary px-6 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 min-h-[42px]">
+                    Continuar a Familiar / Tutor <i class="fa-solid fa-arrow-right"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- ==================== NODO 4: FAMILIAR / TUTOR ==================== -->
+        <div class="step-pane hidden p-4 sm:p-6 rounded-2xl bg-card border border-card shadow-sm space-y-4 sm:space-y-6" id="step-pane-4">
+            <div class="flex items-center gap-3 pb-4 border-b border-card">
+                <div class="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-bold">
+                    <i class="fa-solid fa-people-roof"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0">Nodo 4: Familiar Responsable / Tutor / Emergencia</h3>
+                    <p class="text-xs text-muted-custom font-medium m-0">Persona responsable de contacto en caso de emergencia médica o tutor en pacientes pediátricos.</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Nombres del Tutor / Responsable</label>
+                    {{ form.emergencia_nombres }}
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Apellido Paterno</label>
+                    {{ form.emergencia_apellido_paterno }}
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Apellido Materno</label>
+                    {{ form.emergencia_apellido_materno }}
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Parentesco / Relación (Ej. Madre, Padre, Cónyuge, Hijo)</label>
+                    {{ form.emergencia_parentesco }}
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Teléfono / Celular de Emergencia</label>
+                    {{ form.emergencia_telefono }}
+                </div>
+            </div>
+
+            <!-- Botones de Acción -->
+            <div class="flex flex-col-reverse sm:flex-row items-center justify-between gap-3 pt-6 border-t border-card">
+                <button type="button" onclick="switchStep(3)" class="w-full sm:w-auto btn btn-outline-secondary px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 min-h-[42px]">
+                    <i class="fa-solid fa-arrow-left"></i> Anterior
+                </button>
+                <button type="submit" id="btn-save-paciente" class="w-full sm:w-auto btn btn-success px-8 py-3 rounded-xl text-xs font-black uppercase tracking-wider shadow-lg bg-emerald-600 hover:bg-emerald-700 text-white border-0 flex items-center justify-center gap-2 min-h-[44px]">
+                    <i class="fa-solid fa-floppy-disk text-sm"></i> Guardar Paciente
+                </button>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- Leaflet JS CDN -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    let currentStep = 1;
+    let mapInitialized = false;
+    let map, marker;
+
+    const deptCoords = {
+        'LP': [-16.5000, -68.1500],
+        'CB': [-17.3895, -66.1568],
+        'SC': [-17.7833, -63.1821],
+        'OR': [-17.9647, -67.1060],
+        'PT': [-19.5836, -65.7531],
+        'TJ': [-21.5355, -64.7296],
+        'CH': [-19.0333, -65.2627],
+        'BE': [-14.8333, -64.9000],
+        'PA': [-11.0267, -68.7692]
+    };
+
+    function switchStep(step) {
+        if (step < 1 || step > 4) return;
+        currentStep = step;
+
+        for (let i = 1; i <= 4; i++) {
+            const pane = document.getElementById(`step-pane-${i}`);
+            const btn = document.getElementById(`step-btn-${i}`);
+            if (i === currentStep) {
+                pane.classList.remove('hidden');
+                btn.classList.add('active');
+                btn.classList.remove('opacity-60');
+            } else {
+                pane.classList.add('hidden');
+                btn.classList.remove('active');
+                if (i > currentStep) btn.classList.add('opacity-60');
+            }
+        }
+
+        if (currentStep === 2 && !mapInitialized) {
+            setTimeout(initResidenciaMap, 200);
+        }
+    }
+
+    function toggleTipoDocumentoFields() {
+        const tipoDoc = document.getElementById('id_tipo_documento').value;
+        const divExpCI = document.getElementById('campo-expedido-ci');
+        const divCompCI = document.getElementById('campo-complemento-ci');
+        const divExpExt = document.getElementById('campo-expedido-extranjero');
+
+        if (tipoDoc === 'CI') {
+            divExpCI.classList.remove('hidden');
+            divCompCI.classList.remove('hidden');
+            divExpExt.classList.add('hidden');
+        } else {
+            divExpCI.classList.add('hidden');
+            divCompCI.classList.add('hidden');
+            divExpExt.classList.remove('hidden');
+        }
+        syncExpedidoField();
+    }
+
+    function initExpedidoField() {
+        const tipoDoc = document.getElementById('id_tipo_documento') ? document.getElementById('id_tipo_documento').value : 'CI';
+        const expedidoInputHidden = document.getElementsByName('expedido_pais')[0];
+        const val = expedidoInputHidden ? expedidoInputHidden.value : '';
+
+        if (tipoDoc === 'CI') {
+            const selectCI = document.getElementById('select_expedido_ci');
+            if (selectCI && val) {
+                selectCI.value = val;
+            }
+        } else {
+            const inputExt = document.getElementById('input_expedido_extranjero');
+            if (inputExt && val) {
+                inputExt.value = val;
+            }
+        }
+    }
+
+    function syncExpedidoField() {
+        const tipoDoc = document.getElementById('id_tipo_documento').value;
+        const expedidoInputHidden = document.getElementsByName('expedido_pais')[0];
+
+        if (tipoDoc === 'CI') {
+            const selectCI = document.getElementById('select_expedido_ci');
+            if (expedidoInputHidden && selectCI) expedidoInputHidden.value = selectCI.value;
+        } else {
+            const inputExt = document.getElementById('input_expedido_extranjero');
+            if (expedidoInputHidden && inputExt) expedidoInputHidden.value = inputExt.value;
+        }
+    }
+
+    // UX/UI Fecha de Nacimiento 3 Selects con validación dinámica de días (Idéntico a Personal)
+    function getDaysInMonth(month, year) {
+        if (!month) return 31;
+        const m = parseInt(month, 10);
+        if ([1, 3, 5, 7, 8, 10, 12].includes(m)) return 31;
+        if ([4, 6, 9, 11].includes(m)) return 30;
+        if (m === 2) {
+            if (!year) return 29;
+            const y = parseInt(year, 10);
+            const isLeap = (y % 4 === 0 && y % 100 !== 0) || (y % 400 === 0);
+            return isLeap ? 29 : 28;
+        }
+        return 31;
+    }
+
+    function updateDaysDropdown() {
+        const daySelect = document.getElementById('dob_day');
+        if (!daySelect) return;
+
+        const monthSelect = document.getElementById('dob_month');
+        const yearSelect = document.getElementById('dob_year');
+        const month = monthSelect ? monthSelect.value : '';
+        const year = yearSelect ? yearSelect.value : '';
+        const currentSelected = parseInt(daySelect.value, 10) || null;
+
+        const maxDays = getDaysInMonth(month, year);
+
+        daySelect.innerHTML = '<option value="">Día</option>';
+        for (let i = 1; i <= maxDays; i++) {
+            const opt = document.createElement('option');
+            opt.value = i;
+            opt.textContent = i;
+            daySelect.appendChild(opt);
+        }
+
+        if (currentSelected) {
+            if (currentSelected <= maxDays) {
+                daySelect.value = currentSelected;
+            } else {
+                daySelect.value = maxDays;
+            }
+        }
+    }
+
+    function populateYearsDropdown() {
+        const yearSelect = document.getElementById('dob_year');
+        if (!yearSelect) return;
+        const currentYear = new Date().getFullYear();
+        const maxYear = currentYear; // Pacientes desde recién nacidos
+        const minYear = currentYear - 115;
+        const selectedVal = yearSelect.value;
+        yearSelect.innerHTML = '<option value="">Año</option>';
+        for (let y = maxYear; y >= minYear; y--) {
+            const opt = document.createElement('option');
+            opt.value = y;
+            opt.textContent = y;
+            yearSelect.appendChild(opt);
+        }
+        if (selectedVal) {
+            yearSelect.value = selectedVal;
+        }
+    }
+
+    function syncBirthDate() {
+        updateDaysDropdown();
+        const day = document.getElementById('dob_day').value;
+        const month = document.getElementById('dob_month').value;
+        const year = document.getElementById('dob_year').value;
+        const hiddenInput = document.getElementById('id_fecha_nacimiento_hidden');
+
+        if (day && month && year) {
+            const formattedDay = String(day).padStart(2, '0');
+            hiddenInput.value = `${year}-${month}-${formattedDay}`;
+        } else {
+            if (hiddenInput) hiddenInput.value = '';
+        }
+    }
+
+    function initResidenciaMap() {
+        const mapContainer = document.getElementById('map-residencia');
+        if (!mapContainer || mapInitialized) return;
+
+        const latInput = document.getElementById('id_latitud_residencia');
+        const lngInput = document.getElementById('id_longitud_residencia');
+        const coordsDisplay = document.getElementById('coords-display');
+
+        let initLat = parseFloat(latInput.value) || -19.0333; // Default Sucre / Chuquisaca
+        let initLng = parseFloat(lngInput.value) || -65.2627;
+        let initZoom = (latInput.value && lngInput.value) ? 15 : 12;
+
+        map = L.map('map-residencia').setView([initLat, initLng], initZoom);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '© OpenStreetMap'
+        }).addTo(map);
+
+        if (latInput.value && lngInput.value) {
+            marker = L.marker([initLat, initLng], { draggable: true }).addTo(map);
+            coordsDisplay.textContent = `${initLat.toFixed(6)}, ${initLng.toFixed(6)}`;
+            attachMarkerEvents();
+        }
+
+        map.on('click', function(e) {
+            const lat = e.latlng.lat;
+            const lng = e.latlng.lng;
+            latInput.value = lat.toFixed(6);
+            lngInput.value = lng.toFixed(6);
+            coordsDisplay.textContent = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+
+            if (marker) {
+                marker.setLatLng(e.latlng);
+            } else {
+                marker = L.marker(e.latlng, { draggable: true }).addTo(map);
+                attachMarkerEvents();
+            }
+        });
+
+        // Cambio reactivo al seleccionar departamento
+        const deptoSelect = document.getElementById('id_departamento_residencia');
+        if (deptoSelect) {
+            deptoSelect.addEventListener('change', function() {
+                const coords = deptCoords[this.value];
+                if (coords && map) {
+                    map.setView(coords, 13);
+                }
+            });
+        }
+
+        mapInitialized = true;
+    }
+
+    function attachMarkerEvents() {
+        const latInput = document.getElementById('id_latitud_residencia');
+        const lngInput = document.getElementById('id_longitud_residencia');
+        const coordsDisplay = document.getElementById('coords-display');
+
+        marker.on('dragend', function(e) {
+            const pos = marker.getLatLng();
+            latInput.value = pos.lat.toFixed(6);
+            lngInput.value = pos.lng.toFixed(6);
+            coordsDisplay.textContent = `${pos.lat.toFixed(6)}, ${pos.lng.toFixed(6)}`;
+        });
+    }
+
+    function togglePasswordVisibility(inputId, btn) {
+        const input = document.getElementById(inputId);
+        const icon = btn.querySelector('i');
+        if (input.type === 'password') {
+            input.type = 'text';
+            icon.classList.remove('fa-eye');
+            icon.classList.add('fa-eye-slash');
+        } else {
+            input.type = 'password';
+            icon.classList.remove('fa-eye-slash');
+            icon.classList.add('fa-eye');
+        }
+    }
+
+    // Medidor de Fortaleza de Contraseña (Línea Tricolor)
+    function evaluarFortaleza(val) {
+        const bar = document.getElementById('password-strength-bar');
+        const label = document.getElementById('strength-label');
+        if (!bar || !label) return;
+
+        if (!val) {
+            bar.style.width = '0%';
+            label.innerText = 'Insegura (Rojo)';
+            label.className = 'text-rose-500 font-extrabold';
+            bar.className = 'password-strength-bar bg-rose-500';
+            return;
+        }
+
+        let score = 0;
+        if (val.length >= 6) score += 25;
+        if (val.length >= 10) score += 15;
+        if (/[A-Z]/.test(val)) score += 20;
+        if (/[0-9]/.test(val)) score += 20;
+        if (/[^A-Za-z0-9]/.test(val)) score += 20;
+
+        bar.style.width = `${score}%`;
+
+        if (score < 40) {
+            bar.className = 'password-strength-bar bg-rose-500';
+            label.innerText = 'Insegura (Rojo)';
+            label.className = 'text-rose-500 font-extrabold';
+        } else if (score < 75) {
+            bar.className = 'password-strength-bar bg-amber-500';
+            label.innerText = 'Aceptable (Amarillo)';
+            label.className = 'text-amber-500 font-extrabold';
+        } else {
+            bar.className = 'password-strength-bar bg-emerald-500';
+            label.innerText = 'Fuerte (Verde)';
+            label.className = 'text-emerald-600 font-extrabold';
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        populateYearsDropdown();
+        initExpedidoField();
+
+        const tipoDocSelect = document.getElementById('id_tipo_documento');
+        if (tipoDocSelect) {
+            tipoDocSelect.addEventListener('change', toggleTipoDocumentoFields);
+            toggleTipoDocumentoFields();
+        }
+
+        // Inicializar fecha de nacimiento en 3 selects si existe valor previo (modo edición)
+        const hiddenDob = document.getElementById('id_fecha_nacimiento_hidden');
+        if (hiddenDob && hiddenDob.value && hiddenDob.value.includes('-')) {
+            const parts = hiddenDob.value.split('-');
+            document.getElementById('dob_year').value = parts[0];
+            document.getElementById('dob_month').value = parts[1];
+            updateDaysDropdown();
+            document.getElementById('dob_day').value = parseInt(parts[2], 10);
+        } else {
+            updateDaysDropdown();
+        }
+
+        // Configuración de Password y Medidor
+        const passwordInput = document.getElementById('password-input-paciente');
+        const confirmPassInput = document.getElementById('confirm-password-input-paciente');
+        const ciInput = document.getElementById('id_numero_documento');
+        let passManuallyEdited = {% if edit_mode %}true{% else %}false{% endif %};
+
+        if (passwordInput) {
+            passwordInput.addEventListener('input', function() {
+                passManuallyEdited = true;
+                evaluarFortaleza(this.value);
+            });
+
+            // Evaluar valor inicial al cargar la página (ej. en edición o prellenado)
+            if (passwordInput.value) {
+                evaluarFortaleza(passwordInput.value);
+            }
+        }
+
+        // En creación de nuevo paciente, precargar y sincronizar con el C.I.
+        if (ciInput && passwordInput && !passManuallyEdited) {
+            ciInput.addEventListener('input', function() {
+                if (!passManuallyEdited) {
+                    passwordInput.value = this.value;
+                    if (confirmPassInput) confirmPassInput.value = this.value;
+                    evaluarFortaleza(this.value);
+                }
+            });
+
+            // Si el C.I. ya tenía un valor y la clave estaba vacía, precargarla
+            if (ciInput.value && !passwordInput.value) {
+                passwordInput.value = ciInput.value;
+                if (confirmPassInput) confirmPassInput.value = ciInput.value;
+                evaluarFortaleza(ciInput.value);
+            }
+        }
+    });
+</script>
+{% endblock %}

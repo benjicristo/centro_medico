@@ -1,25 +1,1158 @@
 {% extends 'base.html' %}
+{% load static %}
 
-{% block title %}Consultorios y Salas - Centro Médico{% endblock %}
+{% block title %}Consultorios y Salas - Centro Médico Escóbar{% endblock %}
 {% block breadcrumb %}Estructura Médica / Consultorios y Salas{% endblock %}
 
-{% block content %}
-<div class="space-y-6">
-    <!-- Header info -->
-    <div class="p-6 rounded-2xl bg-card border border-card shadow-sm flex flex-col md:flex-row items-center justify-between gap-6 transition-all duration-300">
-        <div class="space-y-1">
-            <h2 class="text-xl font-black text-title-custom m-0">Consultorios y Salas de Atención</h2>
-            <p class="text-xs text-muted-custom font-medium m-0">
-                Gestione la distribución física de consultorios, quirófanos y salas de espera.
-            </p>
-        </div>
-    </div>
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'vendor/datatables/jquery.dataTables.min.css' %}">
+<link rel="stylesheet" href="{% static 'vendor/datatables/buttons.dataTables.min.css' %}">
+<link rel="stylesheet" href="{% static 'vendor/datatables/responsive.dataTables.min.css' %}">
+<link rel="stylesheet" href="{% static 'css/libs/datatables.css' %}?v=1.0.9">
+<style>
+    /* Píldoras interactivas de piso y filtros */
+    .floor-pill.active {
+        background-color: rgb(var(--color-primary, 13 148 136));
+        color: #ffffff;
+        border-color: transparent;
+        box-shadow: 0 2px 6px rgba(13, 148, 136, 0.25);
+    }
+    .kpi-filter-card.ring-active {
+        ring: 2px solid rgb(var(--color-primary, 13 148 136));
+        transform: translateY(-2px);
+    }
+    /* Ocultar el buscador nativo de DataTables para usar nuestra barra unificada */
+    #list-view-container .dataTables_filter {
+        display: none;
+    }
+    /* Asegurar que la tabla y contenedor ocupen el 100% real sin espacios vacíos */
+    #tabla-consultorios {
+        width: 100% !important;
+    }
+    #list-view-container .dataTables_wrapper {
+        width: 100% !important;
+    }
+</style>
+{% endblock %}
 
-    <!-- Info Card -->
-    <div class="p-6 rounded-2xl bg-card border border-card shadow-sm transition-all duration-300">
-        <p class="text-sm text-subtitle-custom">
-            Sección en desarrollo. Próximamente se integrará el panel de distribución en tiempo real.
-        </p>
+{% block content %}
+<div class="space-y-6 pt-2">
+
+    <!-- Contenedor Principal -->
+    <div class="p-4 sm:p-6 md:p-7 rounded-2xl sm:rounded-3xl bg-card border border-card shadow-sm space-y-6">
+        
+        <!-- 1. Encabezado Principal -->
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-card pb-5">
+            <div class="flex items-start sm:items-center gap-3 sm:gap-4">
+                <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center text-lg sm:text-xl shrink-0 border border-primary/20">
+                    <i class="fa-solid fa-hospital-user"></i>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h1 class="text-base sm:text-lg font-bold text-title-custom tracking-tight m-0">
+                            Consultorios y Salas de Atención
+                        </h1>
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-primary/10 text-primary border border-primary/20 flex items-center gap-1.5">
+                            <i class="fa-solid fa-location-dot text-[10px]"></i> {{ clinica_actual.nombre }}
+                        </span>
+                    </div>
+                    <p class="text-xs text-muted-custom mt-1 m-0">
+                        Administra la distribución física por pisos, áreas de triaje, consultorios externos y salas operativas.
+                    </p>
+                </div>
+            </div>
+            
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
+                <!-- Indicador de Ocupación Física de la Sede -->
+                <div class="hidden sm:flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-500/5 border border-card text-xs font-bold text-subtitle-custom">
+                    <i class="fa-solid fa-chart-pie text-primary"></i>
+                    <span>Capacidad: <strong class="text-title-custom">{{ total_salas }} / {{ capacidad_total }}</strong></span>
+                </div>
+
+                <button type="button" class="w-full sm:w-auto px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 bg-slate-500/5 border border-card text-subtitle-custom hover:bg-primary/10 hover:text-primary hover:border-primary/30 transition-all cursor-pointer min-h-[42px]" data-bs-toggle="modal" data-bs-target="#tiposModal">
+                    <i class="fa-solid fa-tags text-primary"></i>
+                    <span>Tipos de Sala ({{ tipos_disponibles|length }})</span>
+                </button>
+
+                <button type="button" id="btn-nuevo-consultorio" class="w-full sm:w-auto btn btn-primary px-4 py-2.5 rounded-xl text-xs font-bold shadow-sm flex items-center justify-center gap-2 border-0 transition-all cursor-pointer min-h-[42px]">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>Nuevo Consultorio / Sala</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Pestañas de Navegación Principal (Salas Operativas vs Papelera) -->
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 border-b border-card pb-4">
+            <a href="{% url 'clinica_consultorios' %}" class="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center justify-between sm:justify-start gap-2 border {% if not estado_actual %}bg-primary text-white border-primary shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-card hover:bg-primary/10 hover:text-primary{% endif %}">
+                <span class="flex items-center gap-2"><i class="fa-solid fa-hospital-user text-xs"></i> Salas Operativas</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if not estado_actual %}bg-white/20 text-white{% else %}bg-primary/10 text-primary{% endif %}">{{ total_salas }}</span>
+            </a>
+
+            {% if is_admin %}
+            <a href="?estado=papelera" class="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center justify-between sm:justify-start gap-2 border {% if estado_actual == 'papelera' %}bg-rose-600 text-white border-rose-600 shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-card hover:bg-rose-500/10 hover:text-rose-600{% endif %}">
+                <span class="flex items-center gap-2"><i class="fa-solid fa-trash-can text-xs"></i> Papelera</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if estado_actual == 'papelera' %}bg-white/20 text-white{% else %}bg-rose-500/10 text-rose-600{% endif %}">{{ total_eliminados }}</span>
+            </a>
+            {% endif %}
+        </div>
+
+        {% if estado_actual == 'papelera' %}
+        <!-- VISTA DE PAPELERA DE RECICLAJE (SOLO ADMIN) -->
+        <div class="space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm font-black text-rose-600 dark:text-rose-400 uppercase tracking-wider m-0 flex items-center gap-2">
+                    <i class="fa-solid fa-trash-can"></i> Consultorios y Salas en Papelera de Reciclaje
+                </h3>
+                <span class="text-xs text-muted-custom font-semibold">{{ consultorios|length }} sala(s) en papelera</span>
+            </div>
+            {% if consultorios %}
+                <div class="overflow-x-auto w-full">
+                    <table class="table table-hover align-middle w-full min-w-[700px]">
+                        <thead>
+                            <tr class="border-b border-card">
+                                <th class="py-3 px-4 text-xs font-bold uppercase tracking-wider text-muted-custom text-start">ID</th>
+                                <th class="py-3 px-4 text-xs font-bold uppercase tracking-wider text-muted-custom text-start">Espacio / Sala</th>
+                                <th class="py-3 px-4 text-xs font-bold uppercase tracking-wider text-muted-custom text-start">Categoría</th>
+                                <th class="py-3 px-4 text-xs font-bold uppercase tracking-wider text-muted-custom text-start">Ubicación</th>
+                                <th class="py-3 px-4 text-xs font-bold uppercase tracking-wider text-muted-custom text-start">Fecha Eliminación</th>
+                                <th class="py-3 px-4 text-xs font-bold uppercase tracking-wider text-muted-custom text-end">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for c in consultorios %}
+                            <tr class="border-b border-card hover:bg-slate-500/5">
+                                <td class="py-3 px-4 font-mono font-semibold text-muted-custom">#{{ c.id }}</td>
+                                <td class="py-3 px-4 font-black text-title-custom">{{ c.nombre }}</td>
+                                <td class="py-3 px-4 text-xs font-semibold text-primary">{{ c.tipo.nombre|default:"Sin tipo" }}</td>
+                                <td class="py-3 px-4 text-xs text-subtitle-custom">{% if c.piso == 0 %}Planta Baja (PB){% else %}Piso {{ c.piso }}{% endif %}</td>
+                                <td class="py-3 px-4 text-xs text-muted-custom font-semibold">{{ c.fecha_eliminacion|date:"d/m/Y H:i"|default:"-" }}</td>
+                                <td class="py-3 px-4 text-end">
+                                    <form method="POST" action="{% url 'clinica_consultorio_restaurar' c.pk %}" class="inline">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-sm btn-outline-success rounded-xl text-xs font-black px-3 py-1.5 inline-flex items-center gap-1.5 shadow-xs">
+                                            <i class="fa-solid fa-trash-arrow-up"></i> Restaurar
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="text-center p-8 text-slate-400">
+                    <i class="fa-solid fa-trash-can text-3xl mb-2 opacity-40"></i>
+                    <p class="text-xs font-bold uppercase tracking-wider">La papelera de consultorios está vacía</p>
+                </div>
+            {% endif %}
+        </div>
+        {% else %}
+        <!-- 2. Tarjetas KPI Interactivas (Filtran al hacer clic) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-3.5">
+            <!-- Total -->
+            <button type="button" data-filter-status="all" class="kpi-filter-card text-left p-4 rounded-2xl bg-slate-500/5 border border-card hover:border-primary/40 transition-all flex items-center justify-between group cursor-pointer">
+                <div>
+                    <span class="text-[11px] font-semibold text-muted-custom uppercase tracking-wider block">Salas Registradas</span>
+                    <span class="text-2xl font-black text-title-custom mt-0.5 block">{{ total_salas }} <span class="text-sm font-semibold text-muted-custom">/ {{ capacidad_total }}</span></span>
+                    <span class="text-[10px] text-primary font-semibold">
+                        {% if salas_restantes > 0 %}
+                            {{ salas_restantes }} disponible{{ salas_restantes|pluralize:"s" }} para nombrar
+                        {% else %}
+                            Capacidad física completa
+                        {% endif %}
+                    </span>
+                </div>
+                <div class="w-11 h-11 rounded-xl bg-primary/10 text-primary flex items-center justify-center text-base shrink-0 group-hover:scale-105 transition-transform">
+                    <i class="fa-solid fa-door-open"></i>
+                </div>
+            </button>
+
+            <!-- Activos -->
+            <button type="button" data-filter-status="activo" class="kpi-filter-card text-left p-4 rounded-2xl bg-slate-500/5 border border-card hover:border-emerald-500/40 transition-all flex items-center justify-between group cursor-pointer">
+                <div>
+                    <span class="text-[11px] font-semibold text-muted-custom uppercase tracking-wider block">Operativos</span>
+                    <span class="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5 block">{{ total_activas }}</span>
+                    <span class="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">Habilitados para turnos</span>
+                </div>
+                <div class="w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-base shrink-0 group-hover:scale-105 transition-transform">
+                    <i class="fa-solid fa-circle-check"></i>
+                </div>
+            </button>
+
+            <!-- Inactivos -->
+            <button type="button" data-filter-status="inactivo" class="kpi-filter-card text-left p-4 rounded-2xl bg-slate-500/5 border border-card hover:border-amber-500/40 transition-all flex items-center justify-between group cursor-pointer">
+                <div>
+                    <span class="text-[11px] font-semibold text-muted-custom uppercase tracking-wider block">En Pausa / Mant.</span>
+                    <span class="text-2xl font-black text-amber-600 dark:text-amber-400 mt-0.5 block">{{ total_inactivas }}</span>
+                    <span class="text-[10px] text-muted-custom font-semibold">Fuera de servicio</span>
+                </div>
+                <div class="w-11 h-11 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center text-base shrink-0 group-hover:scale-105 transition-transform">
+                    <i class="fa-solid fa-circle-pause"></i>
+                </div>
+            </button>
+
+            <!-- Pisos / Plantas -->
+            <div class="p-4 rounded-2xl bg-slate-500/5 border border-card flex items-center justify-between">
+                <div>
+                    <span class="text-[11px] font-semibold text-muted-custom uppercase tracking-wider block">Niveles del Edificio</span>
+                    <span class="text-2xl font-black text-title-custom mt-0.5 block">{{ max_pisos }}</span>
+                    <span class="text-[10px] text-muted-custom font-semibold">{% if max_pisos == 1 %}Planta Única{% else %}{{ max_pisos }} pisos configurados{% endif %}</span>
+                </div>
+                <div class="w-11 h-11 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-base shrink-0">
+                    <i class="fa-solid fa-layer-group"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. Barra de Herramientas Instantánea (Sin recargar página) -->
+        <div class="p-4 rounded-2xl bg-slate-500/5 border border-card space-y-3.5">
+            <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+                
+                <!-- Buscador Instantáneo + Selector de Tipo -->
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
+                    <div class="relative flex-1">
+                        <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-muted-custom text-xs">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                        </span>
+                        <input type="text" id="filtro-busqueda" value="{{ q }}" placeholder="Buscar por nombre de sala, especialidad, piso o ID..." class="form-input w-full pl-9 pr-8 py-2 text-xs rounded-xl bg-card border-card">
+                        <button type="button" id="btn-clear-search" class="hidden absolute inset-y-0 right-0 pr-3 flex items-center text-muted-custom hover:text-title-custom text-xs">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+
+                    <div class="w-full sm:w-56">
+                        <select id="filtro-tipo" class="form-select w-full px-3 py-2 text-xs rounded-xl bg-card border-card">
+                            <option value="">Todas las categorías ({{ tipos_disponibles|length }})</option>
+                            {% for t in tipos_disponibles %}
+                                <option value="{{ t.nombre|lower }}" {% if tipo_filtro == t.id|stringformat:"i" %}selected{% endif %}>{{ t.nombre }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <button type="button" id="btn-reset-filtros" class="hidden px-3 py-2 rounded-xl text-xs font-semibold border border-card bg-card text-muted-custom hover:text-primary transition-colors shrink-0 cursor-pointer">
+                        <i class="fa-solid fa-rotate-left"></i> Restablecer
+                    </button>
+                </div>
+
+                <!-- Switcher de Vista: Tarjeta vs Lista -->
+                <div class="flex items-center justify-between sm:justify-end gap-2">
+                    <span id="contador-resultados" class="text-[11px] font-semibold text-muted-custom mr-1">
+                        Mostrando {{ consultorios|length }} espacio{{ consultorios|length|pluralize }}
+                    </span>
+                    <div class="flex items-center gap-1 bg-card p-1 rounded-xl border border-card shrink-0">
+                        <button type="button" id="btn-toggle-grid" class="px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer">
+                            <i class="fa-solid fa-grip"></i> <span>Tarjeta</span>
+                        </button>
+                        <button type="button" id="btn-toggle-list" class="px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer">
+                            <i class="fa-solid fa-list-ul"></i> <span>Lista</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Navegador Rápido por Pisos (Estilo Plano Hospitalario) -->
+            {% if pisos_disponibles|length > 1 %}
+            <div class="flex items-center gap-1.5 flex-wrap pt-2 border-t border-card">
+                <span class="text-[11px] font-bold text-muted-custom mr-1 flex items-center gap-1">
+                    <i class="fa-solid fa-layer-group text-primary"></i> Nivel:
+                </span>
+                <button type="button" data-floor="" class="floor-pill active px-3 py-1 rounded-lg text-xs font-semibold border border-card bg-card text-subtitle-custom hover:border-primary/40 transition-all cursor-pointer">
+                    Todos los pisos <span class="text-[10px] opacity-75 font-normal">({{ total_salas }})</span>
+                </button>
+                {% for pd in pisos_detalle %}
+                <button type="button" data-floor="{{ pd.piso }}" class="floor-pill px-3 py-1 rounded-lg text-xs font-semibold border border-card bg-card text-subtitle-custom hover:border-primary/40 transition-all cursor-pointer">
+                    {{ pd.nombre }} <span class="text-[10px] opacity-75 font-normal">({{ pd.count }})</span>
+                </button>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- 4A. VISTA EN CUADRÍCULA (TARJETAS CLÍNICAS INTELIGENTES) -->
+        <!-- ========================================================= -->
+        <div id="grid-view-container">
+            {% if consultorios %}
+            <div id="grid-cards-wrapper" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                {% for c in consultorios %}
+                <div class="consultorio-item bg-card border border-card rounded-2xl p-4 shadow-xs hover:shadow-md hover:border-primary/40 transition-all duration-200 flex flex-col justify-between group relative {% if not c.activo %}opacity-75 bg-slate-500/5{% endif %}"
+                     data-search="{{ c.nombre|lower }} {{ c.tipo.nombre|lower }} piso {{ c.piso }} #{{ c.id }}"
+                     data-tipo="{{ c.tipo.nombre|lower }}"
+                     data-piso="{{ c.piso }}"
+                     data-status="{% if c.activo %}activo{% else %}inactivo{% endif %}">
+                    
+                    <div>
+                        <!-- Cabecera de tarjeta: Categoría + Estado -->
+                        <div class="flex items-center justify-between gap-2 mb-3">
+                            <span class="px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-primary/10 text-primary border border-primary/20 truncate max-w-[65%]">
+                                {{ c.tipo.nombre }}
+                            </span>
+
+                            {% if c.activo %}
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center gap-1 shrink-0">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Activo
+                                </span>
+                            {% else %}
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center gap-1 shrink-0">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Inactivo
+                                </span>
+                            {% endif %}
+                        </div>
+
+                        <!-- Nombre e Ícono Clínico Contextual (Asignado por JS según especialidad) -->
+                        <div class="flex items-start gap-3 my-2">
+                            <div class="room-smart-icon w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center text-base shrink-0 border border-primary/15"
+                                 data-room-text="{{ c.nombre|lower }} {{ c.tipo.nombre|lower }}">
+                                <i class="fa-solid fa-stethoscope"></i>
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <h3 class="text-sm font-bold text-title-custom m-0 truncate group-hover:text-primary transition-colors" title="{{ c.nombre }}">
+                                    {{ c.nombre }}
+                                </h3>
+                                <p class="text-[11px] text-muted-custom m-0 mt-0.5 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-layer-group text-primary text-[10px]"></i>
+                                    <span>{% if c.piso == 0 %}Planta Baja (PB){% else %}Piso {{ c.piso }}{% endif %}</span>
+                                    <span>·</span>
+                                    <span class="font-mono text-[10px]">#{{ c.id }}</span>
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Barra de Acciones -->
+                    <div class="flex items-center gap-1.5 pt-3 mt-3 border-t border-card">
+                        <button type="button" class="btn-editar-consultorio flex-1 py-1.5 px-3 rounded-xl text-xs font-semibold bg-slate-500/5 hover:bg-primary hover:text-white text-subtitle-custom border border-card transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                            data-id="{{ c.id }}"
+                            data-nombre="{{ c.nombre }}"
+                            data-tipo-id="{{ c.tipo.id }}"
+                            data-piso="{{ c.piso }}"
+                            data-activo="{{ c.activo|yesno:'true,false' }}">
+                            <i class="fa-solid fa-pen-to-square text-[11px]"></i> Editar
+                        </button>
+
+                        <button type="button" class="btn-toggle-consultorio btn-action-icon rounded-xl transition-all cursor-pointer
+                            {% if c.activo %}bg-emerald-500/10 hover:bg-amber-500 hover:text-white text-emerald-600 border border-emerald-500/20{% else %}bg-slate-500/10 hover:bg-emerald-600 hover:text-white text-slate-500 border border-slate-500/20{% endif %}"
+                            data-id="{{ c.id }}"
+                            data-nombre="{{ c.nombre }}"
+                            data-activo="{{ c.activo|yesno:'true,false' }}"
+                            title="{% if c.activo %}Pausar / Desactivar sala{% else %}Reactivar sala{% endif %}">
+                            <i class="fa-solid {% if c.activo %}fa-toggle-on{% else %}fa-toggle-off{% endif %}"></i>
+                        </button>
+
+                        {% if not c.activo %}
+                        <button type="button" class="btn-eliminar-consultorio btn-action-icon rounded-xl bg-rose-500/10 hover:bg-rose-600 hover:text-white text-rose-600 dark:text-rose-400 border border-rose-500/20 transition-all cursor-pointer"
+                            data-id="{{ c.id }}"
+                            data-nombre="{{ c.nombre }}"
+                            title="Mover a Papelera">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+
+            <!-- Aviso cuando el filtro en vivo no encuentra coincidencias en las tarjetas -->
+            <div id="grid-no-results" class="hidden py-10 px-4 text-center rounded-2xl bg-slate-500/5 border border-dashed border-card mt-2">
+                <i class="fa-solid fa-filter-circle-xmark text-2xl text-muted-custom mb-2"></i>
+                <h4 class="text-sm font-bold text-title-custom m-0">Sin coincidencias para este filtro</h4>
+                <p class="text-xs text-muted-custom mt-1 mb-3">No se encontraron consultorios ni salas con los criterios seleccionados.</p>
+                <button type="button" onclick="resetearFiltros()" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-primary text-white border-0 cursor-pointer">
+                    Mostrar todos los espacios
+                </button>
+            </div>
+            {% else %}
+            <div class="py-12 px-4 text-center rounded-2xl bg-slate-500/5 border border-dashed border-card">
+                <div class="w-14 h-14 rounded-2xl bg-primary/10 text-primary mx-auto flex items-center justify-center text-xl mb-3">
+                    <i class="fa-solid fa-door-closed"></i>
+                </div>
+                <h4 class="text-sm font-bold text-title-custom mb-1">Aún no hay consultorios ni salas registrados</h4>
+                <p class="text-xs text-muted-custom max-w-md mx-auto mb-4">
+                    Registra los consultorios médicos, salas de triaje o ambientes de atención de esta sede.
+                </p>
+                <button type="button" class="btn btn-sm btn-primary px-4 py-2 rounded-xl text-xs font-bold" onclick="document.getElementById('btn-nuevo-consultorio').click();">
+                    <i class="fa-solid fa-plus mr-1"></i> Registrar Primer Consultorio
+                </button>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- 4B. VISTA EN LISTA (DATATABLES COMPLETO Y ORDENABLE)      -->
+        <!-- ========================================================= -->
+        <div id="list-view-container" class="hidden">
+            {% if consultorios %}
+            <div class="overflow-x-auto w-full">
+                <table id="tabla-consultorios" class="table table-hover align-middle w-full min-w-[720px]" style="width: 100% !important;">
+                    <thead>
+                        <tr class="border-b border-card">
+                            <th class="py-3 px-4 text-[11px] font-semibold text-muted-custom uppercase tracking-wider">ID</th>
+                            <th class="py-3 px-4 text-[11px] font-semibold text-muted-custom uppercase tracking-wider">Espacio / Sala</th>
+                            <th class="py-3 px-4 text-[11px] font-semibold text-muted-custom uppercase tracking-wider">Categoría / Tipo</th>
+                            <th class="py-3 px-4 text-[11px] font-semibold text-muted-custom uppercase tracking-wider">Ubicación</th>
+                            <th class="py-3 px-4 text-[11px] font-semibold text-muted-custom uppercase tracking-wider">Estado</th>
+                            <th class="py-3 px-4 text-[11px] font-semibold text-muted-custom uppercase tracking-wider text-end">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-card text-xs">
+                        {% for c in consultorios %}
+                        <tr class="consultorio-row hover:bg-slate-500/5 transition-colors"
+                            data-search="{{ c.nombre|lower }} {{ c.tipo.nombre|lower }} piso {{ c.piso }} #{{ c.id }}"
+                            data-tipo="{{ c.tipo.nombre|lower }}"
+                            data-piso="{{ c.piso }}"
+                            data-status="{% if c.activo %}activo{% else %}inactivo{% endif %}">
+                            
+                            <td class="py-3 px-4 font-mono font-semibold text-muted-custom" data-order="{{ c.id }}">
+                                #{{ c.id }}
+                            </td>
+
+                            <td class="py-3 px-4 font-bold text-title-custom">
+                                <div class="flex items-center gap-2.5">
+                                    <div class="room-smart-icon w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center text-xs shrink-0"
+                                         data-room-text="{{ c.nombre|lower }} {{ c.tipo.nombre|lower }}">
+                                        <i class="fa-solid fa-stethoscope"></i>
+                                    </div>
+                                    <span>{{ c.nombre }}</span>
+                                </div>
+                            </td>
+
+                            <td class="py-3 px-4">
+                                <span class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-primary/10 text-primary border border-primary/20">
+                                    {{ c.tipo.nombre }}
+                                </span>
+                            </td>
+
+                            <td class="py-3 px-4 font-semibold text-subtitle-custom" data-order="{{ c.piso }}">
+                                <i class="fa-solid fa-layer-group text-primary mr-1 text-[11px]"></i>
+                                {% if c.piso == 0 %}Planta Baja (PB){% else %}Piso {{ c.piso }}{% endif %}
+                            </td>
+
+                            <td class="py-3 px-4" data-order="{% if c.activo %}1{% else %}0{% endif %}">
+                                {% if c.activo %}
+                                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                                        Activo
+                                    </span>
+                                {% else %}
+                                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                                        Inactivo
+                                    </span>
+                                {% endif %}
+                            </td>
+
+                            <td class="py-3 px-4 text-end whitespace-nowrap">
+                                <div class="inline-flex items-center gap-1.5">
+                                    <button type="button" class="btn-editar-consultorio btn-action-icon rounded-xl bg-card hover:bg-primary hover:text-white border border-card text-subtitle-custom"
+                                        data-id="{{ c.id }}"
+                                        data-nombre="{{ c.nombre }}"
+                                        data-tipo-id="{{ c.tipo.id }}"
+                                        data-piso="{{ c.piso }}"
+                                        data-activo="{{ c.activo|yesno:'true,false' }}"
+                                        title="Editar">
+                                        <i class="fa-solid fa-pen-to-square"></i>
+                                    </button>
+
+                                    <button type="button" class="btn-toggle-consultorio btn-action-icon rounded-xl transition-all
+                                        {% if c.activo %}bg-emerald-500/10 hover:bg-amber-500 hover:text-white text-emerald-600 border border-emerald-500/20{% else %}bg-slate-500/10 hover:bg-emerald-600 hover:text-white text-slate-500 border border-slate-500/20{% endif %}"
+                                        data-id="{{ c.id }}"
+                                        data-nombre="{{ c.nombre }}"
+                                        data-activo="{{ c.activo|yesno:'true,false' }}"
+                                        title="{% if c.activo %}Desactivar{% else %}Activar{% endif %}">
+                                        <i class="fa-solid {% if c.activo %}fa-toggle-on{% else %}fa-toggle-off{% endif %}"></i>
+                                    </button>
+
+                                    {% if not c.activo %}
+                                    <button type="button" class="btn-eliminar-consultorio btn-action-icon rounded-xl bg-rose-500/10 hover:bg-rose-600 hover:text-white text-rose-600 border border-rose-500/20"
+                                        data-id="{{ c.id }}"
+                                        data-nombre="{{ c.nombre }}"
+                                        title="Mover a Papelera">
+                                        <i class="fa-solid fa-trash-can"></i>
+                                    </button>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+
     </div>
 </div>
+{% endblock %}
+
+{% block modals %}
+<!-- ========================================================= -->
+<!-- MODAL 1: CREAR / EDITAR CONSULTORIO O SALA                -->
+<!-- ========================================================= -->
+<div class="modal fade" id="consultorioFormModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-md">
+        <div class="modal-content bg-card border border-card rounded-[28px] shadow-2xl overflow-hidden">
+            <div class="modal-header border-b border-card px-4 sm:px-6 py-4 flex items-center justify-between bg-card">
+                <div>
+                    <h5 class="modal-title text-sm font-bold text-title-custom m-0" id="consultorioFormModalLabel">
+                        Registrar Nuevo Consultorio / Sala
+                    </h5>
+                    <p class="text-[11px] text-muted-custom m-0 mt-0.5">Establecimiento: <strong class="text-primary">{{ clinica_actual.nombre }}</strong></p>
+                </div>
+                <button type="button" class="text-muted-custom hover:text-title-custom border-0 bg-transparent text-base" data-bs-dismiss="modal">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            
+            <form method="POST" id="consultorio-form" action="{% url 'clinica_consultorios' %}">
+                <div class="modal-body p-4 sm:p-6 space-y-4 bg-card">
+                    {% csrf_token %}
+                    <input type="hidden" name="consultorio_id" id="modal-consultorio-id" value="">
+
+                    <!-- Nombre de la Sala -->
+                    <div class="space-y-1.5">
+                        <label class="text-xs font-bold text-subtitle-custom block">
+                            Nombre o Número del Espacio <span class="text-rose-500">*</span>
+                        </label>
+                        {{ form.nombre }}
+                    </div>
+
+                    <!-- Tipo de Sala + Creación Rápida Inline -->
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between">
+                            <label class="text-xs font-bold text-subtitle-custom">
+                                Tipo de Consultorio / Área <span class="text-rose-500">*</span>
+                            </label>
+                            <button type="button" id="btn-inline-toggle-tipo" class="text-[11px] font-bold text-primary hover:underline flex items-center gap-1 cursor-pointer">
+                                <i class="fa-solid fa-plus-circle"></i> Crear nuevo tipo
+                            </button>
+                        </div>
+                        {{ form.tipo }}
+
+                        <!-- Mini-panel para agregar tipo sin salir del modal -->
+                        <div id="inline-nuevo-tipo-panel" class="hidden p-3.5 rounded-xl bg-slate-500/5 border border-card space-y-2.5 mt-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[11px] font-bold text-title-custom">Nuevo Tipo de Sala en caliente</span>
+                                <button type="button" id="btn-inline-cerrar-tipo" class="text-xs text-muted-custom hover:text-title-custom">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                            </div>
+                            <div class="flex gap-2">
+                                <input type="text" id="inline-tipo-nombre" placeholder="Ej. Triaje de Enfermería, Ecografía..." class="form-input flex-1 px-3 py-1.5 text-xs rounded-lg">
+                                <button type="button" id="btn-inline-guardar-tipo" class="btn btn-sm btn-primary px-3.5 py-1.5 rounded-lg text-xs font-bold border-0 cursor-pointer">
+                                    Añadir
+                                </button>
+                            </div>
+                            <p id="inline-tipo-feedback" class="text-[11px] text-rose-500 m-0 hidden"></p>
+                        </div>
+                    </div>
+
+                    <!-- Piso o Nivel de Ubicación en la Sede -->
+                    <div class="space-y-1.5">
+                        <label class="text-xs font-bold text-subtitle-custom block">
+                            Piso / Planta de Ubicación <span class="text-rose-500">*</span>
+                        </label>
+                        {{ form.piso }}
+                        <p class="text-[10px] text-muted-custom m-0 pl-0.5 flex items-center gap-1.5">
+                            <i class="fa-solid fa-layer-group text-primary"></i>
+                            {% if max_pisos == 1 %}
+                                Esta sede cuenta únicamente con Planta Baja (PB).
+                            {% else %}
+                                Sede con {{ max_pisos }} niveles: Planta Baja (PB) y {{ max_pisos|add:"-1" }} piso{{ max_pisos|add:"-1"|pluralize:"s" }} alto{{ max_pisos|add:"-1"|pluralize:"s" }}.
+                            {% endif %}
+                        </p>
+                    </div>
+
+                    <!-- Estado Activo (Usamos label envolvente para evitar colisión de IDs) -->
+                    <div class="pt-1">
+                        <label class="flex items-center gap-3 p-3.5 rounded-xl bg-slate-500/5 border border-card cursor-pointer">
+                            {{ form.activo }}
+                            <div>
+                                <span class="text-xs font-bold text-title-custom block">Espacio Operativo / Habilitado</span>
+                                <span class="text-[11px] text-muted-custom block">Permite asignar turnos y fichas médicas en este ambiente.</span>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="modal-footer border-t border-card px-6 py-3.5 bg-slate-500/5 flex items-center justify-end gap-2">
+                    <button type="button" class="px-4 py-2 rounded-xl text-xs font-semibold border border-card text-subtitle-custom hover:bg-slate-500/10" data-bs-dismiss="modal">
+                        Cancelar
+                    </button>
+                    <button type="submit" id="btn-submit-consultorio" class="btn btn-primary px-5 py-2 rounded-xl text-xs font-bold shadow-sm border-0 flex items-center gap-2">
+                        <i class="fa-solid fa-floppy-disk"></i>
+                        <span id="submit-btn-text">Guardar Espacio</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ========================================================= -->
+<!-- MODAL 2: GESTIONAR CATEGORÍAS / TIPOS DE SALA             -->
+<!-- ========================================================= -->
+<div class="modal fade" id="tiposModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content bg-card border border-card rounded-[28px] shadow-2xl overflow-hidden">
+            <div class="modal-header border-b border-card px-4 sm:px-6 py-4 flex items-center justify-between bg-card">
+                <div>
+                    <h5 class="modal-title text-sm font-bold text-title-custom m-0">
+                        Categorías y Tipos de Sala
+                    </h5>
+                    <p class="text-[11px] text-muted-custom m-0 mt-0.5">Define las clasificaciones de ambientes para {{ clinica_actual.nombre }}.</p>
+                </div>
+                <button type="button" class="text-muted-custom hover:text-title-custom border-0 bg-transparent text-base" data-bs-dismiss="modal">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            
+            <div class="modal-body p-4 sm:p-6 space-y-5 bg-card">
+                <!-- Formulario de Creación / Edición de Tipo -->
+                <form method="POST" action="{% url 'clinica_tipo_consultorio_guardar' %}" id="tipo-crud-form" class="p-4 rounded-2xl bg-slate-500/5 border border-card space-y-3.5">
+                    {% csrf_token %}
+                    <input type="hidden" name="tipo_id" id="crud-tipo-id" value="">
+                    
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-title-custom flex items-center gap-1.5" id="tipo-form-heading">
+                            <i class="fa-solid fa-tag text-primary"></i> Registrar Nuevo Tipo de Sala
+                        </span>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="text-[11px] font-bold text-subtitle-custom block mb-1">Nombre del Tipo *</label>
+                            {{ tipo_form.nombre }}
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-bold text-subtitle-custom block mb-1">Descripción o Función</label>
+                            {{ tipo_form.descripcion }}
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between pt-1">
+                        <!-- Label envolvente sin for="id_activo" para no chocar con el otro modal -->
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            {{ tipo_form.activo }}
+                            <span class="text-xs font-semibold text-subtitle-custom">Categoría activa</span>
+                        </label>
+
+                        <div class="flex items-center gap-2">
+                            <button type="button" id="btn-cancelar-edicion-tipo" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-card text-subtitle-custom hidden">
+                                Cancelar edición
+                            </button>
+                            <button type="submit" class="btn btn-sm btn-primary px-4 py-1.5 rounded-lg text-xs font-bold border-0 flex items-center gap-1.5">
+                                <i class="fa-solid fa-floppy-disk"></i>
+                                <span id="btn-guardar-tipo-txt">Guardar Tipo</span>
+                            </button>
+                        </div>
+                    </div>
+                </form>
+
+                <!-- Tabla de Tipos Registrados -->
+                <div class="space-y-2">
+                    <div class="overflow-x-auto rounded-xl border border-card">
+                        <table class="table table-hover align-middle w-full text-left mb-0 text-xs">
+                            <thead>
+                                <tr class="border-b border-card bg-slate-500/5 text-[11px] font-semibold text-muted-custom uppercase">
+                                    <th class="py-2.5 px-3.5">Categoría</th>
+                                    <th class="py-2.5 px-3.5">Descripción</th>
+                                    <th class="py-2.5 px-3.5">Salas Vinculadas</th>
+                                    <th class="py-2.5 px-3.5 text-end">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-card">
+                                {% for t in tipos_disponibles %}
+                                <tr class="hover:bg-slate-500/5">
+                                    <td class="py-2.5 px-3.5 font-bold text-title-custom">
+                                        {{ t.nombre }}
+                                    </td>
+                                    <td class="py-2.5 px-3.5 text-muted-custom">
+                                        {{ t.descripcion|default:"Sin descripción" }}
+                                    </td>
+                                    <td class="py-2.5 px-3.5">
+                                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-primary/10 text-primary border border-primary/20">
+                                            {{ t.consultorios.count }} espacio{{ t.consultorios.count|pluralize }}
+                                        </span>
+                                    </td>
+                                    <td class="py-2.5 px-3.5 text-end">
+                                        <div class="inline-flex items-center gap-1">
+                                            <button type="button" class="btn-editar-tipo-fila btn-action-icon rounded-lg bg-card hover:bg-primary hover:text-white border border-card text-subtitle-custom"
+                                                data-id="{{ t.id }}"
+                                                data-nombre="{{ t.nombre }}"
+                                                data-descripcion="{{ t.descripcion|default:'' }}"
+                                                data-activo="{{ t.activo|yesno:'true,false' }}"
+                                                title="Editar tipo">
+                                                <i class="fa-solid fa-pen-to-square"></i>
+                                            </button>
+                                            <button type="button" class="btn-eliminar-tipo btn-action-icon rounded-lg bg-rose-500/10 text-rose-600 hover:bg-rose-600 hover:text-white border border-rose-500/20"
+                                                data-id="{{ t.id }}"
+                                                data-nombre="{{ t.nombre }}"
+                                                data-count="{{ t.consultorios.count }}"
+                                                title="Eliminar tipo">
+                                                <i class="fa-solid fa-trash-can"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="4" class="py-6 text-center text-muted-custom text-xs">
+                                        No hay tipos de sala registrados todavía.
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer border-t border-card px-6 py-3 bg-slate-500/5 flex justify-end">
+                <button type="button" class="px-4 py-1.5 rounded-xl text-xs font-semibold border border-card text-subtitle-custom" data-bs-dismiss="modal">
+                    Cerrar ventana
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Formularios Ocultos para Acciones POST -->
+<form id="delete-consultorio-form" method="POST" class="hidden">{% csrf_token %}</form>
+<form id="toggle-consultorio-form" method="POST" class="hidden">{% csrf_token %}</form>
+<form id="delete-tipo-form" method="POST" class="hidden">{% csrf_token %}</form>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'vendor/datatables/jquery.dataTables.min.js' %}"></script>
+<script src="{% static 'vendor/datatables/dataTables.buttons.min.js' %}"></script>
+<script src="{% static 'vendor/datatables/buttons.html5.min.js' %}"></script>
+<script src="{% static 'vendor/datatables/buttons.print.min.js' %}"></script>
+<script src="{% static 'vendor/datatables/jszip.min.js' %}"></script>
+<script src="{% static 'js/datatables-config.js' %}?v=5.0.0"></script>
+<script>
+    let tablaConsultoriosDT = null;
+    let estadoFiltroActual = {
+        search: '',
+        tipo: '',
+        piso: '',
+        status: 'all'
+    };
+
+    // 1. Asignador inteligente de íconos médicos según el nombre/categoría de la sala
+    function aplicarIconosClinicos() {
+        document.querySelectorAll('.room-smart-icon').forEach(box => {
+            const text = (box.getAttribute('data-room-text') || '').toLowerCase();
+            let iconClass = 'fa-solid fa-stethoscope';
+
+            if (text.includes('triaje') || text.includes('enfermer') || text.includes('signos')) {
+                iconClass = 'fa-solid fa-heart-pulse';
+            } else if (text.includes('farmacia') || text.includes('medicamento') || text.includes('dispens')) {
+                iconClass = 'fa-solid fa-pills';
+            } else if (text.includes('emergencia') || text.includes('urgencia') || text.includes('choque')) {
+                iconClass = 'fa-solid fa-truck-medical';
+            } else if (text.includes('laboratorio') || text.includes('muestra') || text.includes('sangre')) {
+                iconClass = 'fa-solid fa-flask-vial';
+            } else if (text.includes('ecograf') || text.includes('rayos') || text.includes('imagen')) {
+                iconClass = 'fa-solid fa-wave-square';
+            } else if (text.includes('odont') || text.includes('dental')) {
+                iconClass = 'fa-solid fa-tooth';
+            } else if (text.includes('quir') || text.includes('cirug')) {
+                iconClass = 'fa-solid fa-Kit-medical';
+            } else if (text.includes('espera') || text.includes('recepci')) {
+                iconClass = 'fa-solid fa-users';
+            }
+            box.innerHTML = `<i class="${iconClass}"></i>`;
+        });
+    }
+
+    // 2. Motor de Filtrado Unificado (Filtra Tarjetas y DataTable al mismo tiempo sin recargar)
+    function aplicarFiltrosEnVivo() {
+        const { search, tipo, piso, status } = estadoFiltroActual;
+        let visiblesCount = 0;
+
+        // A. Filtrar Tarjetas (Grid View)
+        document.querySelectorAll('.consultorio-item').forEach(card => {
+            const matchSearch = !search || card.dataset.search.includes(search);
+            const matchTipo = !tipo || card.dataset.tipo === tipo;
+            const matchPiso = piso === '' || card.dataset.piso === String(piso);
+            const matchStatus = status === 'all' || card.dataset.status === status;
+
+            if (matchSearch && matchTipo && matchPiso && matchStatus) {
+                card.classList.remove('hidden');
+                visiblesCount++;
+            } else {
+                card.classList.add('hidden');
+            }
+        });
+
+        // Mostrar estado vacío si ninguna tarjeta coincide
+        const noResultsEl = document.getElementById('grid-no-results');
+        if (noResultsEl) {
+            noResultsEl.classList.toggle('hidden', visiblesCount > 0);
+        }
+
+        // B. Filtrar DataTable (List View)
+        if (tablaConsultoriosDT) {
+            tablaConsultoriosDT.draw();
+        }
+
+        // Actualizar contador y botón de restablecer
+        const contadorEl = document.getElementById('contador-resultados');
+        if (contadorEl) {
+            contadorEl.textContent = `Mostrando ${visiblesCount} espacio${visiblesCount === 1 ? '' : 's'}`;
+        }
+
+        const hayFiltrosActivos = search !== '' || tipo !== '' || piso !== '' || status !== 'all';
+        const btnReset = document.getElementById('btn-reset-filtros');
+        if (btnReset) {
+            if (hayFiltrosActivos) {
+                btnReset.classList.remove('hidden');
+                btnReset.classList.add('inline-flex', 'items-center', 'justify-center', 'gap-1.5');
+            } else {
+                btnReset.classList.add('hidden');
+                btnReset.classList.remove('inline-flex', 'items-center', 'justify-center', 'gap-1.5');
+            }
+        }
+        document.getElementById('btn-clear-search')?.classList.toggle('hidden', search === '');
+    }
+
+    function resetearFiltros() {
+        estadoFiltroActual = { search: '', tipo: '', piso: '', status: 'all' };
+        $('#filtro-busqueda').val('');
+        $('#filtro-tipo').val('');
+        $('.floor-pill').removeClass('active');
+        $('.floor-pill[data-floor=""]').addClass('active');
+        $('.kpi-filter-card').removeClass('ring-active');
+        aplicarFiltrosEnVivo();
+    }
+
+    $(document).ready(function() {
+        aplicarIconosClinicos();
+
+        // Inicializar filtro personalizado de DataTables vinculado a nuestro motor
+        $.fn.dataTable.ext.search.push(function(settings, data, dataIndex) {
+            if (settings.nTable.id !== 'tabla-consultorios') return true;
+            const rowNode = settings.aoData[dataIndex].nTr;
+            if (!rowNode) return true;
+
+            const { search, tipo, piso, status } = estadoFiltroActual;
+            const matchSearch = !search || (rowNode.dataset.search || '').includes(search);
+            const matchTipo = !tipo || rowNode.dataset.tipo === tipo;
+            const matchPiso = piso === '' || rowNode.dataset.piso === String(piso);
+            const matchStatus = status === 'all' || rowNode.dataset.status === status;
+
+            return matchSearch && matchTipo && matchPiso && matchStatus;
+        });
+
+        // Inicializar DataTable en la tabla de consultorios
+        if ($('#tabla-consultorios').length) {
+            tablaConsultoriosDT = $('#tabla-consultorios').DataTable({
+                autoWidth: false,
+                pageLength: 10,
+                order: [[3, 'asc'], [1, 'asc']], // Ordenar por Ubicación y luego por Nombre
+                columnDefs: [
+                    { orderable: false, targets: 5 } // Columna 5: Acciones (no ordenable)
+                ]
+            });
+        }
+
+        // --- Eventos de Filtros Instantáneos ---
+        $('#filtro-busqueda').on('input', function() {
+            estadoFiltroActual.search = $(this).val().trim().toLowerCase();
+            aplicarFiltrosEnVivo();
+        });
+
+        $('#btn-clear-search').on('click', function() {
+            $('#filtro-busqueda').val('').trigger('input');
+        });
+
+        $('#filtro-tipo').on('change', function() {
+            estadoFiltroActual.tipo = $(this).val();
+            aplicarFiltrosEnVivo();
+        });
+
+        $('.floor-pill').on('click', function() {
+            $('.floor-pill').removeClass('active');
+            $(this).addClass('active');
+            estadoFiltroActual.piso = $(this).attr('data-floor');
+            aplicarFiltrosEnVivo();
+        });
+
+        $('.kpi-filter-card').on('click', function() {
+            const targetStatus = $(this).data('filter-status');
+            $('.kpi-filter-card').removeClass('ring-active');
+            if (targetStatus !== 'all') $(this).addClass('ring-active');
+            estadoFiltroActual.status = targetStatus;
+            aplicarFiltrosEnVivo();
+        });
+
+        $('#btn-reset-filtros').on('click', resetearFiltros);
+
+        // --- Alternar Vista Cuadrícula vs DataTable ---
+        const btnToggleGrid = $('#btn-toggle-grid');
+        const btnToggleList = $('#btn-toggle-list');
+        const gridView = $('#grid-view-container');
+        const listView = $('#list-view-container');
+
+        function setViewMode(mode) {
+            if (mode === 'list') {
+                gridView.addClass('hidden');
+                listView.removeClass('hidden');
+                btnToggleList.addClass('bg-primary text-white shadow-xs').removeClass('text-muted-custom');
+                btnToggleGrid.removeClass('bg-primary text-white shadow-xs').addClass('text-muted-custom');
+                localStorage.setItem('consultorios_view_mode', 'list');
+                // Recalcular ancho de columnas de DataTables al hacerse visible
+                if (tablaConsultoriosDT) {
+                    tablaConsultoriosDT.columns.adjust();
+                    setTimeout(function() {
+                        tablaConsultoriosDT.columns.adjust();
+                    }, 50);
+                }
+            } else {
+                listView.addClass('hidden');
+                gridView.removeClass('hidden');
+                btnToggleGrid.addClass('bg-primary text-white shadow-xs').removeClass('text-muted-custom');
+                btnToggleList.removeClass('bg-primary text-white shadow-xs').addClass('text-muted-custom');
+                localStorage.setItem('consultorios_view_mode', 'grid');
+            }
+        }
+
+        setViewMode(localStorage.getItem('consultorios_view_mode') || 'grid');
+        if (localStorage.getItem('consultorios_view_mode') === 'list' && tablaConsultoriosDT) {
+            setTimeout(function() {
+                tablaConsultoriosDT.columns.adjust();
+            }, 80);
+        }
+        btnToggleGrid.on('click', () => setViewMode('grid'));
+        btnToggleList.on('click', () => setViewMode('list'));
+
+        // --- Modal de Creación / Edición de Consultorio (Selectores aislados al formulario) ---
+        const modalEl = document.getElementById('consultorioFormModal');
+        const modal = new bootstrap.Modal(modalEl);
+        const $formConsultorio = $('#consultorio-form');
+        const modalTitle = $('#consultorioFormModalLabel');
+        const submitBtnText = $('#submit-btn-text');
+        const hiddenId = $('#modal-consultorio-id');
+        const inputNombre = $formConsultorio.find('[name="nombre"]');
+        const selectTipo = $formConsultorio.find('[name="tipo"]');
+        const inputPiso = $formConsultorio.find('[name="piso"]');
+        const checkActivo = $formConsultorio.find('[name="activo"]');
+
+        const totalSalasActuales = {{ total_salas }};
+        const capacidadTotalSede = {{ capacidad_total }};
+
+        $('#btn-nuevo-consultorio').on('click', function() {
+            if (totalSalasActuales >= capacidadTotalSede) {
+                Swal.fire({
+                    icon: 'info',
+                    title: 'Capacidad de Salas Completa',
+                    html: `Esta sede ya tiene registradas todas sus <strong>${capacidadTotalSede} salas planificadas</strong>.<br><br>Si el establecimiento cuenta con más consultorios o ambientes físicos, puede ampliar la capacidad total en la configuración de la sede (<strong>Estructura Médica &gt; Centros Médicos</strong>).`,
+                    confirmButtonText: 'Entendido',
+                    customClass: {
+                        popup: 'rounded-2xl',
+                        confirmButton: 'btn btn-primary rounded-xl px-5 py-2.5 font-bold text-xs'
+                    }
+                });
+                return;
+            }
+            modalTitle.text('Registrar Nuevo Consultorio / Sala');
+            submitBtnText.text('Guardar Espacio');
+            hiddenId.val('');
+            inputNombre.val('');
+            inputPiso.val(0);
+            checkActivo.prop('checked', true);
+            $('#inline-nuevo-tipo-panel').addClass('hidden');
+            modal.show();
+        });
+
+        $(document).on('click', '.btn-editar-consultorio', function() {
+            const btn = $(this);
+            const activo = btn.data('activo') === true || btn.data('activo') === 'true';
+
+            modalTitle.text('Modificar Consultorio o Sala');
+            submitBtnText.text('Actualizar Espacio');
+            hiddenId.val(btn.data('id'));
+            inputNombre.val(btn.data('nombre'));
+            selectTipo.val(btn.data('tipo-id'));
+            inputPiso.val(btn.data('piso'));
+            checkActivo.prop('checked', activo);
+            $('#inline-nuevo-tipo-panel').addClass('hidden');
+            modal.show();
+        });
+
+        {% if edit_mode and instance %}
+            modalTitle.text('Modificar Consultorio o Sala');
+            submitBtnText.text('Actualizar Espacio');
+            hiddenId.val('{{ instance.id }}');
+            inputNombre.val('{{ instance.nombre|escapejs }}');
+            selectTipo.val('{{ instance.tipo.id }}');
+            inputPiso.val('{{ instance.piso }}');
+            checkActivo.prop('checked', {% if instance.activo %}true{% else %}false{% endif %});
+            modal.show();
+        {% endif %}
+
+        // --- Creación en Caliente de un Tipo de Sala desde el Modal ---
+        $('#btn-inline-toggle-tipo').on('click', function() {
+            $('#inline-nuevo-tipo-panel').toggleClass('hidden');
+            $('#inline-tipo-nombre').val('').focus();
+            $('#inline-tipo-feedback').addClass('hidden').text('');
+        });
+
+        $('#btn-inline-cerrar-tipo').on('click', function() {
+            $('#inline-nuevo-tipo-panel').addClass('hidden');
+        });
+
+        $('#btn-inline-guardar-tipo').on('click', function() {
+            const nombre = $('#inline-tipo-nombre').val().trim();
+            const feedback = $('#inline-tipo-feedback');
+            const $btn = $(this);
+            
+            if (!nombre) {
+                feedback.text('Ingrese el nombre del tipo de sala.').removeClass('hidden');
+                return;
+            }
+
+            $btn.prop('disabled', true).text('Guardando...');
+
+            $.ajax({
+                url: '{% url "clinica_tipo_consultorio_guardar" %}',
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': '{{ csrf_token }}',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                data: { nombre: nombre, activo: 'on' },
+                success: function(resp) {
+                    if (resp.status === 'ok') {
+                        const newOption = new Option(resp.nombre, resp.id, true, true);
+                        selectTipo.append(newOption).trigger('change');
+                        $('#filtro-tipo').append(new Option(resp.nombre, resp.nombre.toLowerCase()));
+                        $('#inline-nuevo-tipo-panel').addClass('hidden');
+                        
+                        Swal.fire({
+                            toast: true,
+                            position: 'top-end',
+                            icon: 'success',
+                            title: `Categoría "${resp.nombre}" añadida`,
+                            showConfirmButton: false,
+                            timer: 2500
+                        });
+                    }
+                },
+                error: function(xhr) {
+                    const err = xhr.responseJSON ? xhr.responseJSON.message : 'Error al registrar la categoría.';
+                    feedback.text(err).removeClass('hidden');
+                },
+                complete: function() {
+                    $btn.prop('disabled', false).text('Añadir');
+                }
+            });
+        });
+
+        // --- Gestión de Categorías / Tipos de Sala (Delegación de Eventos) ---
+        const $formTipo = $('#tipo-crud-form');
+
+        $(document).on('click', '.btn-editar-tipo-fila', function() {
+            const btn = $(this);
+            const activo = btn.data('activo') === true || btn.data('activo') === 'true';
+
+            $('#tipo-form-heading').html('<i class="fa-solid fa-pen text-primary"></i> Modificar Categoría de Sala');
+            $('#crud-tipo-id').val(btn.data('id'));
+            $formTipo.find('[name="nombre"]').val(btn.data('nombre')).focus();
+            $formTipo.find('[name="descripcion"]').val(btn.data('descripcion'));
+            $formTipo.find('[name="activo"]').prop('checked', activo);
+            $('#btn-guardar-tipo-txt').text('Actualizar Categoría');
+            $('#btn-cancelar-edicion-tipo').removeClass('hidden');
+        });
+
+        $('#btn-cancelar-edicion-tipo').on('click', function() {
+            $('#tipo-form-heading').html('<i class="fa-solid fa-tag text-primary"></i> Registrar Nuevo Tipo de Sala');
+            $('#crud-tipo-id').val('');
+            $formTipo.find('[name="nombre"]').val('');
+            $formTipo.find('[name="descripcion"]').val('');
+            $formTipo.find('[name="activo"]').prop('checked', true);
+            $('#btn-guardar-tipo-txt').text('Guardar Tipo');
+            $(this).addClass('hidden');
+        });
+
+        $(document).on('click', '.btn-eliminar-tipo', function() {
+            const id = $(this).data('id');
+            const nombre = $(this).data('nombre');
+            const count = parseInt($(this).data('count')) || 0;
+
+            if (count > 0) {
+                Swal.fire({
+                    title: 'Categoría en uso',
+                    text: `El tipo "${nombre}" tiene ${count} sala(s) vinculada(s). Reasigna esos espacios antes de eliminarlo.`,
+                    icon: 'warning',
+                    confirmButtonText: 'Entendido',
+                    confirmButtonColor: '#0d9488'
+                });
+                return;
+            }
+
+            Swal.fire({
+                title: '¿Eliminar categoría?',
+                text: `Se eliminará el tipo de sala "${nombre}".`,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Sí, eliminar',
+                cancelButtonText: 'Cancelar',
+                confirmButtonColor: '#ef4444'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    const form = document.getElementById('delete-tipo-form');
+                    form.action = `/clinica/tipos-consultorio/eliminar/${id}/`;
+                    form.submit();
+                }
+            });
+        });
+
+        // --- Alternar Estado y Eliminar Consultorio ---
+        $(document).on('click', '.btn-toggle-consultorio', function(e) {
+            e.preventDefault();
+            const id = $(this).data('id');
+            const nombre = $(this).data('nombre');
+            const activo = $(this).data('activo') === true || $(this).data('activo') === 'true';
+            const accion = activo ? 'desactivar' : 'activar';
+
+            Swal.fire({
+                title: `¿Desea ${accion} este espacio?`,
+                text: `"${nombre}" cambiará a estado ${activo ? 'inactivo' : 'operativo'}.`,
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonText: `Sí, ${accion}`,
+                cancelButtonText: 'Cancelar',
+                confirmButtonColor: activo ? '#f59e0b' : '#10b981'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    const form = document.getElementById('toggle-consultorio-form');
+                    form.action = `/clinica/consultorios/toggle/${id}/`;
+                    form.submit();
+                }
+            });
+        });
+
+        $(document).on('click', '.btn-eliminar-consultorio', function(e) {
+            e.preventDefault();
+            const id = $(this).data('id');
+            const nombre = $(this).data('nombre');
+
+            Swal.fire({
+                title: '¿Mover a papelera de reciclaje?',
+                text: `El consultorio "${nombre}" se moverá a la papelera. Podrá ser restaurado por un administrador cuando sea requerido.`,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Sí, mover a papelera',
+                cancelButtonText: 'Cancelar',
+                confirmButtonColor: '#ef4444'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    const form = document.getElementById('delete-consultorio-form');
+                    form.action = `/clinica/consultorios/eliminar/${id}/`;
+                    form.submit();
+                }
+            });
+        });
+    });
+</script>
 {% endblock %}

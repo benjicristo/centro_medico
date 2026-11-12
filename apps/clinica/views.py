@@ -1,15 +1,36 @@
-from django.shortcuts import render, redirect
+import re
+import json
+from collections import defaultdict
+from datetime import datetime, date, timedelta
+from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
+from django.views.decorators.http import require_POST
 from django.contrib import messages
+from django.http import JsonResponse
 from django.utils import timezone
+from django.db import transaction
+from django.db.models import Count, Q
 
-from .models import CentroMedico, Consultorio, ReportHeaderConfig
-from .forms import CentroMedicoForm, ReportHeaderConfigForm
+from apps.usuarios.models import CustomUser
+from apps.usuarios.decorators import requiere_roles
+from apps.auditoria.services import registrar_log_auditoria
+from apps.auditoria.models import LogAuditoria
+
+from .models import (
+    CentroMedico, Consultorio, ReportHeaderConfig, TipoConsultorio,
+    HorarioMedico, HorarioNoDisponible, TicketConfig, CitaMedica,
+    Especialidad, MedicoEspecialidad
+)
+from .forms import (
+    CentroMedicoForm, ConsultorioForm, ReportHeaderConfigForm, TipoConsultorioForm,
+    HorarioMedicoForm, HorarioNoDisponibleForm, TicketConfigForm, EspecialidadForm
+)
 from .helpers import obtener_sede_activa
 
 
 # Función para la gestión de sedes del centro médico
 @login_required
+@requiere_roles(CustomUser.Roles.ADMIN)
 def clinica_sedes(request):
     """
     Gestiona la creación, edición y visualización del listado de sedes del Centro Médico.
@@ -43,128 +64,1523 @@ def clinica_sedes(request):
     if request.method == 'POST':
         form = CentroMedicoForm(request.POST, request.FILES, instance=instance)
         if form.is_valid():
-            centro = form.save(commit=False)
-            if centro.es_principal:
-                CentroMedico.objects.filter(es_principal=True).update(es_principal=False)
-            centro.save()
+            with transaction.atomic():
+                centro = form.save(commit=False)
+                if centro.es_principal:
+                    CentroMedico.objects.filter(es_principal=True).exclude(pk=centro.pk).update(es_principal=False)
+                centro.save()
             
             estado_txt = "modificado" if edit_mode else "registrado"
             messages.success(request, f"Centro Médico '{centro.nombre}' {estado_txt} con éxito.")
+            
+            accion = LogAuditoria.Acciones.MODIFICACION if edit_mode else LogAuditoria.Acciones.CREACION
+            desc = f"{'Modificó' if edit_mode else 'Registró'} la sede / centro médico '{centro.nombre}'"
+            metadatos = {
+                'id': centro.id,
+                'nombre': centro.nombre,
+                'direccion': centro.direccion,
+                'telefono': centro.telefono,
+                'numero_pisos': centro.numero_pisos,
+                'total_salas': centro.total_salas,
+                'es_principal': centro.es_principal,
+                'activo': centro.activo
+            }
+            registrar_log_auditoria(request, accion=accion, modulo='Clínica - Sedes', descripcion=desc, metadatos=metadatos)
+
             return redirect('clinica_sedes')
         else:
-            messages.error(request, "Por favor corrija los errores del formulario.")
+            errores = []
+            for field, errs in form.errors.items():
+                for err in errs:
+                    errores.append(f"{err}")
+            msg = " ".join(errores) if errores else "Por favor corrija los errores del formulario."
+            messages.error(request, msg)
     else:
         form = CentroMedicoForm(instance=instance)
         
-    principal = CentroMedico.objects.filter(es_principal=True).first() or CentroMedico.objects.first()
-    sub_sedes = CentroMedico.objects.filter(es_principal=False)
-    if principal:
-        sub_sedes = sub_sedes.exclude(pk=principal.pk)
+    estado = request.GET.get('estado', '')
+    is_admin = (request.user.is_superuser or request.user.role == CustomUser.Roles.ADMIN)
+
+    if estado == 'papelera' and is_admin:
+        sedes_eliminadas = CentroMedico.objects.filter(eliminado=True).order_by('-fecha_eliminacion')
+        principal = None
+        sub_sedes = []
+    else:
+        sedes_eliminadas = []
+        principal = CentroMedico.objects.filter(es_principal=True, eliminado=False).first() or CentroMedico.objects.filter(eliminado=False).first()
+        sub_sedes = CentroMedico.objects.filter(es_principal=False, eliminado=False)
+        if principal:
+            sub_sedes = sub_sedes.exclude(pk=principal.pk)
+
+    total_activas = CentroMedico.objects.filter(activo=True, eliminado=False).count()
+    total_inactivas = CentroMedico.objects.filter(activo=False, eliminado=False).count()
+    total_eliminadas = CentroMedico.objects.filter(eliminado=True).count()
             
     return render(request, 'clinica/sedes.html', {
         'form': form,
         'principal': principal,
         'sub_sedes': sub_sedes,
+        'sedes_eliminadas': sedes_eliminadas,
+        'estado_actual': estado,
+        'total_activas': total_activas,
+        'total_inactivas': total_inactivas,
+        'total_eliminadas': total_eliminadas,
         'edit_mode': edit_mode,
+        'is_admin': is_admin,
     })
 
 
 @login_required
+@requiere_roles(CustomUser.Roles.ADMIN)
+@require_POST
 def clinica_sede_toggle_activo(request, pk):
     """
     Alterna el estado operativo (Activo/Inactivo) de una sede del centro médico.
-
     Si la sede desactivada era la principal, la desmarca como principal para prevenir inconsistencias.
-
-    Parámetros:
-        request (HttpRequest): Petición POST.
-        pk (int): Identificador primario de la sede a alternar.
-
-    Retorna:
-        HttpResponse: Redirección a la vista 'clinica_sedes'.
     """
-    if request.method == 'POST':
-        try:
-            centro = CentroMedico.objects.get(pk=pk)
-            centro.activo = not centro.activo
-            if not centro.activo and centro.es_principal:
-                centro.es_principal = False
-            centro.save()
-            estado_txt = "activado" if centro.activo else "desactivado"
-            messages.success(request, f"El Centro Médico '{centro.nombre}' ha sido {estado_txt} con éxito.")
-        except CentroMedico.DoesNotExist:
-            messages.error(request, "El Centro Médico no existe.")
+    try:
+        centro = CentroMedico.objects.get(pk=pk, eliminado=False)
+        centro.activo = not centro.activo
+        if not centro.activo and centro.es_principal:
+            centro.es_principal = False
+        centro.save()
+        estado_txt = "activado" if centro.activo else "desactivado"
+        messages.success(request, f"El Centro Médico '{centro.nombre}' ha sido {estado_txt} con éxito.")
+
+        accion = LogAuditoria.Acciones.ACTIVACION if centro.activo else LogAuditoria.Acciones.DESACTIVACION
+        desc = f"{'Activó' if centro.activo else 'Desactivó'} la sede / centro médico '{centro.nombre}'"
+        metadatos = {
+            'id': centro.id,
+            'nombre': centro.nombre,
+            'activo': centro.activo
+        }
+        registrar_log_auditoria(request, accion=accion, modulo='Clínica - Sedes', descripcion=desc, metadatos=metadatos)
+    except CentroMedico.DoesNotExist:
+        messages.error(request, "El Centro Médico no existe o está en la papelera.")
     return redirect('clinica_sedes')
 
 
 @login_required
+@requiere_roles(CustomUser.Roles.ADMIN)
+@require_POST
 def clinica_sede_eliminar(request, pk):
     """
-    Ejecuta el borrado lógico o permanente de una sede del centro médico.
-
-    Regla de negocio:
-    - Si la sede se encuentra activa, la desactiva primeramente (borrado suave / Soft Delete).
-    - Si la sede ya estaba desactivada, la elimina físicamente de la base de datos.
-
-    Parámetros:
-        request (HttpRequest): Petición POST.
-        pk (int): Identificador primario de la sede.
-
-    Retorna:
-        HttpResponse: Redirección a la vista 'clinica_sedes'.
+    Ejecuta el borrado lógico de una sede del centro médico (2 pasos: Deshabilitar -> Papelera).
     """
-    if request.method == 'POST':
-        try:
-            centro = CentroMedico.objects.get(pk=pk)
-            if centro.activo:
-                centro.activo = False
-                if centro.es_principal:
-                    centro.es_principal = False
-                centro.save()
-                messages.success(request, f"El Centro Médico '{centro.nombre}' ha sido desactivado con éxito.")
-            else:
-                nombre = centro.nombre
-                centro.delete()
-                messages.success(request, f"El Centro Médico '{nombre}' ha sido eliminado con éxito.")
-        except CentroMedico.DoesNotExist:
-            messages.error(request, "El Centro Médico no existe.")
+    try:
+        centro = CentroMedico.objects.get(pk=pk, eliminado=False)
+
+        # 1. Validación de 2 pasos: primero debe estar desactivada
+        if centro.activo:
+            messages.warning(request, f"No se puede mover a papelera una sede activa. Debe desactivar '{centro.nombre}' primero.")
+            return redirect('clinica_sedes')
+
+        # 2. Validación de citas activas pendientes en sus consultorios
+        from apps.clinica.models import CitaMedica
+        hoy = timezone.localdate()
+        citas_activas = CitaMedica.objects.filter(
+            consultorio__centro_medico=centro,
+            estado__in=[CitaMedica.Estados.PROGRAMADA, CitaMedica.Estados.EN_ESPERA],
+            fecha__gte=hoy
+        ).exists()
+        if citas_activas:
+            messages.error(
+                request,
+                f"No se puede mover a papelera la sede '{centro.nombre}' porque contiene consultorios con citas médicas activas pendientes o en sala de espera. Atiéndalas, cancólelas o reasígnelas antes de proceder."
+            )
+            return redirect('clinica_sedes')
+
+        # 3. Borrado lógico
+        nombre = centro.nombre
+        centro_id = centro.id
+        centro.eliminado = True
+        centro.fecha_eliminacion = timezone.now()
+        if centro.es_principal:
+            centro.es_principal = False
+        centro.save(update_fields=['eliminado', 'fecha_eliminacion', 'es_principal'])
+
+        desc = f"Movió a la papelera (borrado lógico) la sede / centro médico '{nombre}'"
+        metadatos = {'id': centro_id, 'nombre': nombre, 'eliminado': True}
+        registrar_log_auditoria(request, accion=LogAuditoria.Acciones.ELIMINACION, modulo='Clínica - Sedes', descripcion=desc, metadatos=metadatos)
+        messages.success(request, f"El Centro Médico '{nombre}' ha sido enviado a la papelera.")
+    except CentroMedico.DoesNotExist:
+        messages.error(request, "El Centro Médico no existe o ya fue eliminado.")
     return redirect('clinica_sedes')
 
 
 @login_required
-def clinica_agenda(request):
+@requiere_roles(CustomUser.Roles.ADMIN)
+@require_POST
+def clinica_sede_restaurar(request, pk):
     """
-    Muestra la interfaz del calendario y agenda médica para la programación de citas.
-
-    Parámetros:
-        request (HttpRequest): Petición HTTP autenticada.
-
-    Retorna:
-        HttpResponse: Render del template 'clinica/agenda.html'.
+    Restaura una sede médica desde la papelera devolviéndola al estado inactivo/pausado.
+    Exclusivo para Administradores.
     """
-    return render(request, 'clinica/agenda.html')
+    centro = get_object_or_404(CentroMedico, pk=pk, eliminado=True)
+    centro.eliminado = False
+    centro.fecha_eliminacion = None
+    centro.activo = False  # Se restaura desactivada por precaución
+    centro.save(update_fields=['eliminado', 'fecha_eliminacion', 'activo'])
+
+    registrar_log_auditoria(
+        request,
+        accion=LogAuditoria.Acciones.ACTIVACION,
+        modulo='Clínica - Sedes',
+        descripcion=f"Restauró la sede '{centro.nombre}' desde la papelera en estado desactivado",
+        metadatos={'id': centro.id, 'nombre': centro.nombre, 'eliminado': False}
+    )
+    messages.success(request, f"La sede '{centro.nombre}' ha sido restaurada con éxito en estado Inactivo.")
+    return redirect('clinica_sedes')
 
 
 @login_required
-def clinica_consultorios(request):
+@requiere_roles(CustomUser.Roles.ADMIN, CustomUser.Roles.MEDICO)
+def medico_asignar_turnos(request):
     """
-    Lista los consultorios médicos asociados a la sede activa seleccionada en la sesión.
+    Gestiona la interfaz interactiva de asignación y visualización de turnos y agendas médicas.
 
-    Parámetros:
-        request (HttpRequest): Petición HTTP autenticada.
-
-    Retorna:
-        HttpResponse: Render del template 'clinica/consultorios.html' con la lista filtrada de consultorios.
+    Control de acceso por rol:
+    - MEDICO: Visualiza estrictamente su propia agenda y puede gestionar sus turnos.
+    - ADMIN / Superusuario: Puede seleccionar cualquier médico registrado y gestionar sus turnos.
     """
+    user = request.user
+    is_admin = user.role == CustomUser.Roles.ADMIN or user.is_superuser
+    is_medico = user.role == CustomUser.Roles.MEDICO
+
     clinica_actual = obtener_sede_activa(request)
-    consultorios = Consultorio.objects.filter(centro_medico=clinica_actual) if clinica_actual else Consultorio.objects.none()
-    return render(request, 'clinica/consultorios.html', {
+    if not clinica_actual:
+        messages.warning(request, "Debe registrar o seleccionar una sede médica antes de gestionar turnos.")
+        return redirect('clinica_sedes')
+
+    if is_medico:
+        medico_sede = getattr(getattr(user, 'persona', None), 'centro_medico', None)
+        if medico_sede and medico_sede.id != clinica_actual.id:
+            selected_medico = None
+            medicos = []
+        else:
+            selected_medico = user
+            medicos = [user]
+    else:
+        # Administrador: filtrar estrictamente personal médico asignado a la sede activa
+        medicos = CustomUser.objects.filter(
+            role=CustomUser.Roles.MEDICO,
+            is_active=True,
+            persona__centro_medico=clinica_actual
+        ).select_related('persona')
+
+        medico_id = request.GET.get('medico_id')
+        if medico_id:
+            try:
+                selected_medico = medicos.get(id=medico_id)
+            except CustomUser.DoesNotExist:
+                selected_medico = medicos.first() if medicos.exists() else None
+        else:
+            selected_medico = medicos.first() if medicos.exists() else None
+
+    horario_form = HorarioMedicoForm(initial={'medico': selected_medico}) if selected_medico else None
+    no_disponible_form = HorarioNoDisponibleForm(initial={'medico': selected_medico}) if selected_medico else None
+
+    # Agendas configuradas del médico con sus colores normalizados para la leyenda dinámica
+    agendas_medico = []
+    if selected_medico:
+        agendas_raw = HorarioMedico.objects.filter(medico=selected_medico, activo=True).select_related('consultorio')
+        agendas_dict = {}
+        for h in agendas_raw:
+            nombre = h.tipo_atencion or 'Consulta General'
+            if nombre not in agendas_dict:
+                agendas_dict[nombre] = {
+                    'tipo_atencion': nombre,
+                    'color': h.color_efectivo,
+                    'total_turnos': 0,
+                    'consultorio': h.consultorio_display
+                }
+            agendas_dict[nombre]['total_turnos'] += 1
+        agendas_medico = list(agendas_dict.values())
+
+    context = {
+        'clinica_actual': clinica_actual,
+        'medicos': medicos,
+        'selected_medico': selected_medico,
+        'agendas_medico': agendas_medico,
+        'horario_form': horario_form,
+        'no_disponible_form': no_disponible_form,
+        'is_admin': is_admin,
+        'is_medico': is_medico,
+    }
+    return render(request, 'clinica/asignar_turnos.html', context)
+
+
+@login_required
+@requiere_roles(CustomUser.Roles.ADMIN, CustomUser.Roles.MEDICO)
+def medico_configurar_horarios(request):
+    """
+    Gestiona la vista dedicada e interactiva para la creación, modificación y listado
+    completo de los turnos semanales de atención médica sin restricciones de espacio de modal.
+    """
+    user = request.user
+    is_admin = user.role == CustomUser.Roles.ADMIN or user.is_superuser
+    is_medico = user.role == CustomUser.Roles.MEDICO
+
+    clinica_actual = obtener_sede_activa(request)
+    if not clinica_actual:
+        messages.warning(request, "Debe registrar o seleccionar una sede médica antes de configurar horarios.")
+        return redirect('clinica_sedes')
+
+    if is_medico:
+        medico_sede = getattr(getattr(user, 'persona', None), 'centro_medico', None)
+        if medico_sede and medico_sede.id != clinica_actual.id:
+            selected_medico = None
+            medicos = []
+        else:
+            selected_medico = user
+            medicos = [user]
+    else:
+        # Administrador: filtrar estrictamente personal médico asignado a la sede activa
+        medicos = CustomUser.objects.filter(
+            role=CustomUser.Roles.MEDICO,
+            is_active=True,
+            persona__centro_medico=clinica_actual
+        ).select_related('persona')
+
+        medico_id = request.GET.get('medico_id')
+        if medico_id:
+            try:
+                selected_medico = medicos.get(id=medico_id)
+            except CustomUser.DoesNotExist:
+                selected_medico = medicos.first() if medicos.exists() else None
+        else:
+            selected_medico = medicos.first() if medicos.exists() else None
+
+    horario_form = HorarioMedicoForm(initial={'medico': selected_medico}) if selected_medico else None
+    turnos = HorarioMedico.objects.filter(
+        medico=selected_medico,
+        activo=True
+    ).select_related('consultorio').order_by('dia_semana', 'hora_inicio') if selected_medico else []
+
+    total_cupos_semanales = sum(t.total_cupos for t in turnos)
+
+    # Consultorios o salas activas de la sede médica para asignación directa
+    consultorios = Consultorio.objects.filter(activo=True, centro_medico=clinica_actual).select_related('tipo', 'centro_medico').order_by('piso', 'nombre')
+
+    # Agrupar los turnos del médico por cada agenda (tipo_atencion)
+    agendas_dict = {}
+    for t in turnos:
+        ag_name = (t.tipo_atencion or 'Consulta General').strip()
+        if ag_name not in agendas_dict:
+            c_clean = t.nota_limpia
+            agendas_dict[ag_name] = {
+                'tipo_atencion': ag_name,
+                'duracion_consulta': t.duracion_consulta,
+                'color': t.color_efectivo,
+                'consultorio_id': t.consultorio_id,
+                'consultorio_nombre': t.consultorio_display,
+                'nota': c_clean,
+                'turnos': []
+            }
+        agendas_dict[ag_name]['turnos'].append(t)
+
+    lista_agendas = []
+    for ag_name, ag_info in agendas_dict.items():
+        lista_agendas.append({
+            'tipo_atencion': ag_name,
+            'duracion_consulta': ag_info['duracion_consulta'],
+            'color': ag_info['color'],
+            'consultorio_id': ag_info['consultorio_id'],
+            'consultorio_nombre': ag_info['consultorio_nombre'],
+            'nota': ag_info['nota'],
+            'total_turnos': len(ag_info['turnos']),
+            'total_cupos': sum(t.total_cupos for t in ag_info['turnos']),
+        })
+
+    # Determinar si se solicita crear una NUEVA agenda o editar una existente
+    nueva_param = request.GET.get('nueva') in ('1', 'true', 'True')
+    agenda_param = (request.GET.get('agenda') or '').strip()
+
+    paleta_sugerida = ['#0b8043', '#d50000', '#f6bf26', '#039be5', '#8e24aa', '#e67c73', '#3f51b5', '#0097a7']
+
+    if nueva_param or not lista_agendas:
+        es_nueva = True
+        current_agenda_nombre = ''
+        turnos_activos = []
+        colores_en_uso = [a['color'].lower() for a in lista_agendas]
+        color_default = next((c for c in paleta_sugerida if c.lower() not in colores_en_uso), '#039be5')
+        config_general = {
+            'tipo_atencion': '',
+            'duracion_consulta': 20,
+            'consultorio_id': None,
+            'nota': '',
+            'color': color_default,
+            'original_tipo_atencion': '',
+        }
+    else:
+        target_agenda = agenda_param if (agenda_param and agenda_param in agendas_dict) else lista_agendas[0]['tipo_atencion']
+        es_nueva = False
+        current_agenda_nombre = target_agenda
+        ag_info = agendas_dict[target_agenda]
+        turnos_activos = ag_info['turnos']
+        config_general = {
+            'tipo_atencion': target_agenda,
+            'duracion_consulta': ag_info['duracion_consulta'],
+            'consultorio_id': ag_info['consultorio_id'],
+            'nota': ag_info['nota'],
+            'color': ag_info['color'],
+            'original_tipo_atencion': target_agenda,
+        }
+
+    # Preparar datos estructurados para el configurador semanal interactivo estilo Google Calendar
+    dias_cortos = ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'DOM']
+    dias_nombres = dict(HorarioMedico.DIAS_SEMANA)
+    agenda_semanal_data = []
+
+    for dia_idx in range(7):
+        turnos_dia = [t for t in turnos_activos if t.dia_semana == dia_idx] if not es_nueva else []
+        intervalos = [
+            {
+                'id': t.id,
+                'hora_inicio': t.hora_inicio.strftime('%H:%M'),
+                'hora_fin': t.hora_fin.strftime('%H:%M'),
+            }
+            for t in turnos_dia
+        ]
+        agenda_semanal_data.append({
+            'dia_semana': dia_idx,
+            'nombre': dias_nombres.get(dia_idx, ''),
+            'corto': dias_cortos[dia_idx],
+            'activo': len(intervalos) > 0 and not es_nueva,
+            'intervalos': intervalos,
+        })
+
+    # Otras agendas asignadas al médico (para mostrar como ocupado en la vista previa del calendario y prevenir colisiones)
+    otros_turnos = [t for t in turnos if t.tipo_atencion != current_agenda_nombre] if current_agenda_nombre else list(turnos)
+    otras_agendas_data = []
+    for t in otros_turnos:
+        c_clean = t.nota_limpia
+        otras_agendas_data.append({
+            'id': t.id,
+            'dia_semana': t.dia_semana,
+            'hora_inicio': t.hora_inicio.strftime('%H:%M'),
+            'hora_fin': t.hora_fin.strftime('%H:%M'),
+            'tipo_atencion': t.tipo_atencion,
+            'color': t.color_efectivo,
+            'consultorio': t.consultorio_display,
+            'nota': c_clean,
+            'duracion': t.duracion_consulta,
+            'total_cupos': t.total_cupos,
+        })
+
+    context = {
+        'medicos': medicos,
+        'selected_medico': selected_medico,
+        'horario_form': horario_form,
+        'turnos': turnos,
         'consultorios': consultorios,
-        'clinica_actual': clinica_actual
+        'clinica_actual': clinica_actual,
+        'total_cupos_semanales': total_cupos_semanales,
+        'agenda_semanal_data': agenda_semanal_data,
+        'agenda_semanal_json': json.dumps(agenda_semanal_data),
+        'config_general': config_general,
+        'config_general_json': json.dumps(config_general),
+        'lista_agendas': lista_agendas,
+        'current_agenda_nombre': current_agenda_nombre,
+        'turnos_activos': turnos_activos,
+        'turnos_activos_count': len(turnos_activos),
+        'es_nueva': es_nueva,
+        'otras_agendas_data': otras_agendas_data,
+        'otras_agendas_json': json.dumps(otras_agendas_data),
+        'is_admin': is_admin,
+        'is_medico': is_medico,
+    }
+    return render(request, 'clinica/configurar_horarios.html', context)
+
+
+
+@login_required
+@requiere_roles(CustomUser.Roles.ADMIN, CustomUser.Roles.MEDICO)
+def medico_turnos_eventos_json(request):
+    """
+    Provee el feed JSON de eventos para FullCalendar según el médico seleccionado y rango visible.
+    Retorna bloques de disponibilidad regular (verde), bloqueos puntuales (gris) o indicador por asignar.
+    """
+    user = request.user
+    is_admin = user.role == CustomUser.Roles.ADMIN or user.is_superuser
+    is_medico = user.role == CustomUser.Roles.MEDICO
+
+    if is_medico:
+        medico_id = user.id
+    else:
+        medico_id = request.GET.get('medico_id')
+
+    if not medico_id:
+        return JsonResponse([], safe=False)
+
+    clinica_actual = obtener_sede_activa(request)
+
+    try:
+        medico_query = CustomUser.objects.select_related('persona').filter(
+            id=medico_id,
+            role=CustomUser.Roles.MEDICO,
+            is_active=True
+        )
+        if clinica_actual and not (is_medico and user.id == int(medico_id)):
+            medico_query = medico_query.filter(persona__centro_medico=clinica_actual)
+        medico = medico_query.get()
+    except (CustomUser.DoesNotExist, ValueError):
+        return JsonResponse([], safe=False)
+
+    start_str = request.GET.get('start', '')
+    end_str = request.GET.get('end', '')
+
+    try:
+        if 'T' in start_str:
+            start_date = datetime.fromisoformat(start_str.split('T')[0]).date()
+        elif start_str:
+            start_date = datetime.strptime(start_str[:10], '%Y-%m-%d').date()
+        else:
+            start_date = timezone.localdate() - timedelta(days=7)
+
+        if 'T' in end_str:
+            end_date = datetime.fromisoformat(end_str.split('T')[0]).date()
+        elif end_str:
+            end_date = datetime.strptime(end_str[:10], '%Y-%m-%d').date()
+        else:
+            end_date = timezone.localdate() + timedelta(days=35)
+    except Exception:
+        start_date = timezone.localdate() - timedelta(days=7)
+        end_date = timezone.localdate() + timedelta(days=35)
+
+    events = []
+    schedules = list(HorarioMedico.objects.filter(medico=medico, activo=True).select_related('consultorio'))
+
+    if not schedules:
+        curr = start_date
+        while curr <= end_date:
+            events.append({
+                'id': f'por_asignar_{curr}',
+                'title': 'Horario por asignar',
+                'start': f'{curr}T00:00:00',
+                'end': f'{curr}T23:59:59',
+                'color': '#94a3b8',
+                'display': 'background',
+                'extendedProps': {
+                    'type': 'por_asignar'
+                }
+            })
+            curr += timedelta(days=1)
+        return JsonResponse(events, safe=False)
+
+    by_weekday = defaultdict(list)
+    for s in schedules:
+        by_weekday[s.dia_semana].append(s)
+
+    curr = start_date
+    while curr <= end_date:
+        weekday = curr.weekday()
+        day_schedules = by_weekday.get(weekday, [])
+        for ds in day_schedules:
+            cupos_str = f" (~{ds.total_cupos} cupos)" if ds.total_cupos > 0 else ""
+            event_color = ds.color_efectivo
+            clean_nota = ds.consultorio_display if ds.consultorio else ds.nota_limpia
+
+            events.append({
+                'id': f'horario_{ds.id}_{curr}',
+                'title': f'{ds.tipo_atencion}{cupos_str}' + (f' - {clean_nota}' if clean_nota else ''),
+                'start': f'{curr}T{ds.hora_inicio.strftime("%H:%M:%S")}',
+                'end': f'{curr}T{ds.hora_fin.strftime("%H:%M:%S")}',
+                'color': event_color,
+                'display': 'auto',
+                'extendedProps': {
+                    'type': 'disponible',
+                    'horario_id': ds.id,
+                    'dia_semana': ds.dia_semana,
+                    'hora_inicio': ds.hora_inicio.strftime('%H:%M'),
+                    'hora_fin': ds.hora_fin.strftime('%H:%M'),
+                    'duracion': ds.duracion_consulta,
+                    'tipo_atencion': ds.tipo_atencion,
+                    'total_cupos': ds.total_cupos,
+                    'tiempo_total': ds.tiempo_total_formateado,
+                    'nota': clean_nota,
+                    'consultorio': ds.consultorio_display,
+                    'color': event_color
+                }
+            })
+        curr += timedelta(days=1)
+
+    no_disponibles = HorarioNoDisponible.objects.filter(
+        medico=medico,
+        fecha__gte=start_date,
+        fecha__lte=end_date
+    )
+    for nd in no_disponibles:
+        is_all_day = (nd.hora_inicio is None and nd.hora_fin is None)
+        if is_all_day:
+            start_val = nd.fecha.strftime('%Y-%m-%d')
+            end_val = nd.fecha.strftime('%Y-%m-%d')
+            title_val = f"No disponible: {nd.motivo}"
+        else:
+            start_t = nd.hora_inicio.strftime('%H:%M:%S') if nd.hora_inicio else '00:00:00'
+            end_t = nd.hora_fin.strftime('%H:%M:%S') if nd.hora_fin else '23:59:59'
+            start_val = f'{nd.fecha}T{start_t}'
+            end_val = f'{nd.fecha}T{end_t}'
+            title_val = f"No disponible ({nd.hora_inicio.strftime('%H:%M')} - {nd.hora_fin.strftime('%H:%M')}): {nd.motivo}"
+
+        events.append({
+            'id': f'nodisponible_{nd.id}',
+            'title': title_val,
+            'start': start_val,
+            'end': end_val,
+            'allDay': is_all_day,
+            'color': '#475569',
+            'display': 'auto',
+            'extendedProps': {
+                'type': 'no_disponible',
+                'no_disponible_id': nd.id,
+                'motivo': nd.motivo,
+                'fecha': nd.fecha.strftime('%Y-%m-%d'),
+                'hora_inicio': nd.hora_inicio.strftime('%H:%M') if nd.hora_inicio else None,
+                'hora_fin': nd.hora_fin.strftime('%H:%M') if nd.hora_fin else None
+            }
+        })
+
+    return JsonResponse(events, safe=False)
+
+
+@login_required
+@requiere_roles(CustomUser.Roles.ADMIN, CustomUser.Roles.MEDICO)
+def horarios_medico_listar_json(request, medico_id):
+    """
+    Retorna la lista de horarios semanales activos configurados para el médico indicado.
+    Permite alimentar dinámicamente la grilla del modal de configuración.
+    """
+    user = request.user
+    is_admin = user.role == CustomUser.Roles.ADMIN or user.is_superuser
+    is_self = user.role == CustomUser.Roles.MEDICO and user.id == medico_id
+
+    if not (is_admin or is_self):
+        return JsonResponse({'ok': False, 'mensaje': 'Acceso denegado.'}, status=403)
+
+    turnos = HorarioMedico.objects.filter(medico_id=medico_id, activo=True).order_by('dia_semana', 'hora_inicio')
+    data = []
+    dias_dict = dict(HorarioMedico.DIAS_SEMANA)
+
+    for t in turnos:
+        data.append({
+            'id': t.id,
+            'dia_semana': t.dia_semana,
+            'dia_nombre': dias_dict.get(t.dia_semana, 'Día'),
+            'hora_inicio': t.hora_inicio.strftime('%H:%M'),
+            'hora_fin': t.hora_fin.strftime('%H:%M'),
+            'duracion_consulta': t.duracion_consulta,
+            'tipo_atencion': t.tipo_atencion,
+            'nota': t.nota or '',
+            'total_cupos': t.total_cupos,
+            'tiempo_total': t.tiempo_total_formateado,
+        })
+
+    return JsonResponse({
+        'ok': True,
+        'turnos': data,
+        'total_cupos_semanales': sum(t.total_cupos for t in turnos)
     })
 
 
 @login_required
+@requiere_roles(CustomUser.Roles.ADMIN, CustomUser.Roles.MEDICO)
+@require_POST
+def horario_guardar(request):
+    """
+    Crea o actualiza un turno semanal de atención médica para el médico seleccionado.
+    """
+    if request.method != 'POST':
+        return JsonResponse({'ok': False, 'mensaje': 'Método no permitido.'}, status=405)
+
+    medico_id = request.POST.get('medico')
+    if not medico_id:
+        return JsonResponse({'ok': False, 'mensaje': 'El identificador del médico es obligatorio.'}, status=400)
+
+    try:
+        medico_id_int = int(medico_id)
+    except ValueError:
+        return JsonResponse({'ok': False, 'mensaje': 'Identificador de médico inválido.'}, status=400)
+
+    is_self = request.user.role == CustomUser.Roles.MEDICO and medico_id_int == request.user.id
+    is_admin = request.user.role == CustomUser.Roles.ADMIN or request.user.is_superuser
+
+    if not (is_admin or is_self):
+        return JsonResponse({'ok': False, 'mensaje': 'Acceso denegado. No posee permisos para configurar horarios.'}, status=403)
+
+    horario_id = request.POST.get('horario_id')
+    instance = None
+    if horario_id:
+        instance = get_object_or_404(HorarioMedico, id=horario_id)
+        if not is_admin and instance.medico.id != request.user.id:
+            return JsonResponse({'ok': False, 'mensaje': 'No puede modificar un horario ajeno.'}, status=403)
+
+    form = HorarioMedicoForm(request.POST, instance=instance)
+    if form.is_valid():
+        horario = form.save()
+        nombre_medico = horario.medico.persona.get_nombre_completo() if hasattr(horario.medico, 'persona') else horario.medico.email
+        accion = LogAuditoria.Acciones.MODIFICACION if instance else LogAuditoria.Acciones.CREACION
+        descripcion = f"{'Modificó' if instance else 'Creó'} horario para Dr. {nombre_medico} el {horario.get_dia_semana_display()} ({horario.hora_inicio.strftime('%H:%M')} - {horario.hora_fin.strftime('%H:%M')})"
+        metadatos = {
+            'id': horario.id,
+            'medico': nombre_medico,
+            'dia_semana': horario.get_dia_semana_display(),
+            'hora_inicio': horario.hora_inicio.strftime('%H:%M'),
+            'hora_fin': horario.hora_fin.strftime('%H:%M'),
+            'tipo_atencion': horario.tipo_atencion,
+            'consultorio': horario.consultorio.nombre if horario.consultorio else None,
+            'duracion_consulta': horario.duracion_consulta,
+            'color': horario.color,
+            'activo': horario.activo
+        }
+        registrar_log_auditoria(request, accion=accion, modulo='Clínica - Horarios Médicos', descripcion=descripcion, metadatos=metadatos)
+
+        return JsonResponse({
+            'ok': True,
+            'mensaje': 'Horario de atención guardado exitosamente.'
+        })
+    else:
+        errores = []
+        for campo, errs in form.errors.items():
+            for e in errs:
+                errores.append(f"{campo}: {e}" if campo != '__all__' else e)
+        return JsonResponse({
+            'ok': False,
+            'mensaje': 'Errores de validación.',
+            'errores': errores
+        }, status=400)
+
+
+@login_required
+@requiere_roles(CustomUser.Roles.ADMIN, CustomUser.Roles.MEDICO)
+@require_POST
+def horario_eliminar(request, pk):
+    """
+    Elimina un turno semanal de atención médica.
+    """
+    if request.method != 'POST':
+        return JsonResponse({'ok': False, 'mensaje': 'Método no permitido.'}, status=405)
+
+    horario = get_object_or_404(HorarioMedico, pk=pk)
+    is_self = request.user.role == CustomUser.Roles.MEDICO and horario.medico.id == request.user.id
+    is_admin = request.user.role == CustomUser.Roles.ADMIN or request.user.is_superuser
+
+    if not (is_admin or is_self):
+        return JsonResponse({'ok': False, 'mensaje': 'Acceso denegado. No posee permisos para eliminar este horario.'}, status=403)
+
+    nombre_medico = horario.medico.persona.get_nombre_completo() if hasattr(horario.medico, 'persona') else horario.medico.email
+    dia_str = horario.get_dia_semana_display()
+    rango_str = f"{horario.hora_inicio.strftime('%H:%M')} - {horario.hora_fin.strftime('%H:%M')}"
+    metadatos = {
+        'id': horario.id,
+        'medico': nombre_medico,
+        'dia_semana': dia_str,
+        'hora_inicio': horario.hora_inicio.strftime('%H:%M'),
+        'hora_fin': horario.hora_fin.strftime('%H:%M'),
+        'tipo_atencion': horario.tipo_atencion,
+        'consultorio': horario.consultorio.nombre if horario.consultorio else None
+    }
+    horario.delete()
+
+    descripcion = f"Eliminó horario de atención de Dr. {nombre_medico} el día {dia_str} ({rango_str})"
+    registrar_log_auditoria(request, accion=LogAuditoria.Acciones.ELIMINACION, modulo='Clínica - Horarios Médicos', descripcion=descripcion, metadatos=metadatos)
+
+    return JsonResponse({'ok': True, 'mensaje': 'Turno de horario eliminado correctamente.'})
+
+
+@login_required
+@requiere_roles(CustomUser.Roles.ADMIN, CustomUser.Roles.MEDICO)
+@require_POST
+def horarios_semanales_guardar_lote(request):
+    """
+    Guarda o actualiza de forma atómica la disponibilidad semanal de atención del médico
+    utilizando el flujo interactivo de 'Agenda de Citas' estilo Google Calendar.
+    Permite configurar múltiples días y rangos en una sola acción transaccional.
+    """
+    if request.method != 'POST':
+        return JsonResponse({'ok': False, 'mensaje': 'Método no permitido.'}, status=405)
+
+    try:
+        if request.content_type == 'application/json':
+            body = json.loads(request.body.decode('utf-8'))
+        else:
+            body = json.loads(request.POST.get('data', '{}'))
+    except Exception as e:
+        return JsonResponse({'ok': False, 'mensaje': f'Formato de datos no válido: {str(e)}'}, status=400)
+
+    medico_id = body.get('medico_id')
+    if not medico_id:
+        return JsonResponse({'ok': False, 'mensaje': 'El identificador del médico es obligatorio.'}, status=400)
+
+    try:
+        medico_id_int = int(medico_id)
+    except (ValueError, TypeError):
+        return JsonResponse({'ok': False, 'mensaje': 'Identificador de médico inválido.'}, status=400)
+
+    user = request.user
+    is_self = user.role == CustomUser.Roles.MEDICO and medico_id_int == user.id
+    is_admin = user.role == CustomUser.Roles.ADMIN or user.is_superuser
+
+    if not (is_admin or is_self):
+        return JsonResponse({'ok': False, 'mensaje': 'Acceso denegado. No posee permisos para configurar horarios.'}, status=403)
+
+    medico = get_object_or_404(CustomUser, id=medico_id_int, role=CustomUser.Roles.MEDICO, is_active=True)
+
+    tipo_atencion = (body.get('tipo_atencion') or 'Consulta General').strip()
+    if not tipo_atencion:
+        return JsonResponse({'ok': False, 'mensaje': 'El tipo de atención o título es obligatorio.'}, status=400)
+
+    original_tipo_atencion = (body.get('original_tipo_atencion') or '').strip()
+    es_nueva = body.get('es_nueva', False)
+    if not es_nueva and not original_tipo_atencion:
+        original_tipo_atencion = tipo_atencion
+
+    # Validar que no se duplique el nombre de la agenda con otra ya existente para este médico
+    duplicado = HorarioMedico.objects.filter(medico=medico, tipo_atencion__iexact=tipo_atencion)
+    if original_tipo_atencion:
+        duplicado = duplicado.exclude(tipo_atencion__iexact=original_tipo_atencion)
+    if duplicado.exists():
+        return JsonResponse({
+            'ok': False,
+            'mensaje': f'El médico ya cuenta con una agenda llamada "{tipo_atencion}". Elija un nombre diferente (ej. Emergencias, Turno Noche, etc.).'
+        }, status=400)
+
+    try:
+        duracion_consulta = int(body.get('duracion_consulta', 20))
+        if duracion_consulta < 5 or duracion_consulta > 240:
+            return JsonResponse({'ok': False, 'mensaje': 'La duración de la consulta debe estar entre 5 y 240 minutos.'}, status=400)
+    except (ValueError, TypeError):
+        return JsonResponse({'ok': False, 'mensaje': 'Duración de consulta inválida.'}, status=400)
+
+    consultorio_id = body.get('consultorio_id')
+    consultorio = None
+    if consultorio_id:
+        try:
+            consultorio = Consultorio.objects.filter(id=int(consultorio_id), activo=True).first()
+        except (ValueError, TypeError):
+            consultorio = None
+
+    nota = (body.get('nota') or '').strip()
+    color = (body.get('color') or '').strip()
+    if not color or not color.startswith('#'):
+        color = '#0b8043'
+
+    dias = body.get('dias', [])
+
+    dias_dict = dict(HorarioMedico.DIAS_SEMANA)
+    turnos_a_crear = []
+
+    # Obtener las demás agendas activas de este médico para validar que no colisionen
+    otros_horarios = HorarioMedico.objects.filter(medico=medico, activo=True)
+    if original_tipo_atencion:
+        otros_horarios = otros_horarios.exclude(tipo_atencion=original_tipo_atencion)
+
+    for dia_item in dias:
+        dia_semana = dia_item.get('dia_semana')
+        if dia_semana is None or dia_semana not in dias_dict:
+            continue
+
+        activo = dia_item.get('activo', False)
+        if not activo:
+            continue
+
+        intervalos = dia_item.get('intervalos', [])
+        intervalos_procesados = []
+
+        for interv in intervalos:
+            h_ini_str = (interv.get('hora_inicio') or '').strip()
+            h_fin_str = (interv.get('hora_fin') or '').strip()
+            if not h_ini_str or not h_fin_str:
+                continue
+
+            try:
+                t_ini = datetime.strptime(h_ini_str, '%H:%M').time()
+                t_fin = datetime.strptime(h_fin_str, '%H:%M').time()
+            except ValueError:
+                return JsonResponse({
+                    'ok': False,
+                    'mensaje': f'Formato de hora inválido en {dias_dict[dia_semana]} ({h_ini_str} - {h_fin_str}). Utilice HH:MM.'
+                }, status=400)
+
+            if t_ini >= t_fin:
+                return JsonResponse({
+                    'ok': False,
+                    'mensaje': f'En {dias_dict[dia_semana]}: la hora de inicio ({h_ini_str}) debe ser menor que la hora de fin ({h_fin_str}).'
+                }, status=400)
+
+            # Verificar solapamiento dentro del mismo día entre los intervalos configurados
+            for prev_ini, prev_fin in intervalos_procesados:
+                max_ini = max(t_ini, prev_ini)
+                min_fin = min(t_fin, prev_fin)
+                if max_ini < min_fin:
+                    return JsonResponse({
+                        'ok': False,
+                        'mensaje': f'Conflicto en {dias_dict[dia_semana]}: los intervalos {h_ini_str}-{h_fin_str} y {prev_ini.strftime("%H:%M")}-{prev_fin.strftime("%H:%M")} se solapan.'
+                    }, status=400)
+
+            # Verificar colisión contra las demás agendas existentes del médico
+            conflicto_otra = otros_horarios.filter(
+                dia_semana=dia_semana,
+                hora_inicio__lt=t_fin,
+                hora_fin__gt=t_ini
+            ).first()
+            if conflicto_otra:
+                dia_nom = dias_dict.get(dia_semana, 'este día')
+                return JsonResponse({
+                    'ok': False,
+                    'mensaje': (
+                        f'Conflicto de horario: El {dia_nom} de {h_ini_str} a {h_fin_str} '
+                        f'choca con la agenda "{conflicto_otra.tipo_atencion}" '
+                        f'({conflicto_otra.hora_inicio.strftime("%H:%M")} - {conflicto_otra.hora_fin.strftime("%H:%M")}). '
+                        f'Modifique el horario para evitar solapamientos.'
+                    )
+                }, status=400)
+
+            intervalos_procesados.append((t_ini, t_fin))
+            turnos_a_crear.append(HorarioMedico(
+                medico=medico,
+                consultorio=consultorio,
+                dia_semana=dia_semana,
+                hora_inicio=t_ini,
+                hora_fin=t_fin,
+                duracion_consulta=duracion_consulta,
+                tipo_atencion=tipo_atencion,
+                color=color,
+                nota=nota,
+                activo=True
+            ))
+
+    # Ejecución atómica y segura
+    with transaction.atomic():
+        # Actualización inteligente en sitio para preservar IDs y llaves foráneas de CitaMedica
+        if original_tipo_atencion:
+            horarios_existentes = list(HorarioMedico.objects.filter(medico=medico, tipo_atencion=original_tipo_atencion))
+            mapa_existentes = {(h.dia_semana, h.hora_inicio): h for h in horarios_existentes}
+
+            turnos_a_crear_nuevos = []
+            turnos_ids_conservados = set()
+
+            for t_nuevo in turnos_a_crear:
+                clave = (t_nuevo.dia_semana, t_nuevo.hora_inicio)
+                if clave in mapa_existentes:
+                    h_existente = mapa_existentes[clave]
+                    h_existente.hora_fin = t_nuevo.hora_fin
+                    h_existente.consultorio = t_nuevo.consultorio
+                    h_existente.duracion_consulta = t_nuevo.duracion_consulta
+                    h_existente.tipo_atencion = t_nuevo.tipo_atencion
+                    h_existente.color = t_nuevo.color
+                    h_existente.nota = t_nuevo.nota
+                    h_existente.activo = True
+                    h_existente.save()
+                    turnos_ids_conservados.add(h_existente.id)
+                else:
+                    turnos_a_crear_nuevos.append(t_nuevo)
+
+            descartados = [h for h in horarios_existentes if h.id not in turnos_ids_conservados]
+            if descartados:
+                descartados_ids = [h.id for h in descartados]
+                citas_en_descartados = CitaMedica.objects.filter(
+                    horario_medico_id__in=descartados_ids,
+                    fecha__gte=timezone.localdate(),
+                    estado__in=[CitaMedica.Estados.PROGRAMADA, CitaMedica.Estados.EN_ESPERA]
+                ).count()
+                if citas_en_descartados > 0:
+                    return JsonResponse({
+                        'ok': False,
+                        'mensaje': f'No se puede modificar la agenda porque {citas_en_descartados} turno(s) que intenta eliminar tienen citas médicas programadas futuras asociadas. Reasigne esas citas antes de modificar la agenda.'
+                    }, status=400)
+
+                HorarioMedico.objects.filter(id__in=descartados_ids).delete()
+
+            if turnos_a_crear_nuevos:
+                HorarioMedico.objects.bulk_create(turnos_a_crear_nuevos)
+        else:
+            if turnos_a_crear:
+                HorarioMedico.objects.bulk_create(turnos_a_crear)
+
+        nombre_medico = medico.persona.get_nombre_completo() if hasattr(medico, 'persona') else medico.email
+        descripcion = f"Configuró agenda '{tipo_atencion}' para Dr. {nombre_medico} ({len(turnos_a_crear)} turnos creados)."
+        metadatos = {
+            'medico': nombre_medico,
+            'agenda': tipo_atencion,
+            'agenda_anterior': original_tipo_atencion or None,
+            'total_turnos': len(turnos_a_crear),
+            'duracion_consulta': duracion_consulta,
+            'consultorio': consultorio.nombre if consultorio else None,
+            'color': color,
+            'dias_configurados': sorted(list(set([t.get_dia_semana_display() for t in turnos_a_crear])))
+        }
+        registrar_log_auditoria(request, accion=LogAuditoria.Acciones.MODIFICACION if original_tipo_atencion else LogAuditoria.Acciones.CREACION, modulo='Clínica - Horarios Médicos', descripcion=descripcion, metadatos=metadatos)
+
+    total_cupos = sum(t.total_cupos for t in turnos_a_crear)
+
+    return JsonResponse({
+        'ok': True,
+        'mensaje': f'Agenda de citas "{tipo_atencion}" guardada exitosamente.',
+        'tipo_atencion': tipo_atencion,
+        'total_turnos': len(turnos_a_crear),
+        'total_cupos_semanales': total_cupos
+    })
+
+
+@login_required
+@requiere_roles(CustomUser.Roles.ADMIN, CustomUser.Roles.MEDICO)
+@require_POST
+def horario_agenda_eliminar(request):
+    """
+    Elimina una agenda específica (todos los turnos con determinado tipo_atencion) de un médico,
+    dejando intactas las demás agendas configuradas.
+    """
+    if request.method != 'POST':
+        return JsonResponse({'ok': False, 'mensaje': 'Método no permitido.'}, status=405)
+
+    try:
+        if request.content_type == 'application/json':
+            body = json.loads(request.body.decode('utf-8'))
+        else:
+            body = json.loads(request.POST.get('data', '{}'))
+    except Exception as e:
+        return JsonResponse({'ok': False, 'mensaje': f'Formato de datos inválido: {str(e)}'}, status=400)
+
+    medico_id = body.get('medico_id')
+    tipo_atencion = (body.get('tipo_atencion') or '').strip()
+
+    if not medico_id or not tipo_atencion:
+        return JsonResponse({'ok': False, 'mensaje': 'El identificador del médico y la agenda a eliminar son obligatorios.'}, status=400)
+
+    try:
+        medico_id_int = int(medico_id)
+    except (ValueError, TypeError):
+        return JsonResponse({'ok': False, 'mensaje': 'Identificador de médico inválido.'}, status=400)
+
+    user = request.user
+    is_self = user.role == CustomUser.Roles.MEDICO and medico_id_int == user.id
+    is_admin = user.role == CustomUser.Roles.ADMIN or user.is_superuser
+
+    if not (is_admin or is_self):
+        return JsonResponse({'ok': False, 'mensaje': 'Acceso denegado.'}, status=403)
+
+    medico = get_object_or_404(CustomUser, id=medico_id_int, role=CustomUser.Roles.MEDICO, is_active=True)
+
+    turnos_ids = list(HorarioMedico.objects.filter(medico=medico, tipo_atencion=tipo_atencion).values_list('id', flat=True))
+    citas_futuras = CitaMedica.objects.filter(
+        horario_medico_id__in=turnos_ids,
+        fecha__gte=timezone.localdate(),
+        estado__in=[CitaMedica.Estados.PROGRAMADA, CitaMedica.Estados.EN_ESPERA]
+    ).count()
+    if citas_futuras > 0:
+        return JsonResponse({
+            'ok': False,
+            'mensaje': f'No se puede eliminar la agenda "{tipo_atencion}" porque existen {citas_futuras} cita(s) médica(s) programada(s) asociadas a estos horarios. Reasigne o cancele las citas antes de eliminar la agenda.'
+        }, status=400)
+
+    with transaction.atomic():
+        eliminados, _ = HorarioMedico.objects.filter(id__in=turnos_ids).delete()
+        nombre_medico = medico.persona.get_nombre_completo() if hasattr(medico, 'persona') else medico.email
+        descripcion = f"Eliminó la agenda '{tipo_atencion}' de Dr. {nombre_medico} ({eliminados} turnos eliminados)."
+        metadatos = {
+            'medico': nombre_medico,
+            'agenda_eliminada': tipo_atencion,
+            'turnos_eliminados': eliminados
+        }
+        registrar_log_auditoria(request, accion=LogAuditoria.Acciones.ELIMINACION, modulo='Clínica - Horarios Médicos', descripcion=descripcion, metadatos=metadatos)
+
+    return JsonResponse({'ok': True, 'mensaje': f'Agenda "{tipo_atencion}" eliminada exitosamente.', 'eliminados': eliminados})
+
+
+@login_required
+@requiere_roles(CustomUser.Roles.ADMIN, CustomUser.Roles.MEDICO)
+@require_POST
+def horario_no_disponible_guardar(request):
+    """
+    Registra un bloqueo o ausencia temporal para el médico en una fecha específica.
+    """
+    if request.method != 'POST':
+        return JsonResponse({'ok': False, 'mensaje': 'Método no permitido.'}, status=405)
+
+    medico_id = request.POST.get('medico')
+    if not medico_id:
+        return JsonResponse({'ok': False, 'mensaje': 'El identificador del médico es obligatorio.'}, status=400)
+
+    try:
+        medico_id_int = int(medico_id)
+    except ValueError:
+        return JsonResponse({'ok': False, 'mensaje': 'Identificador de médico inválido.'}, status=400)
+
+    is_self = request.user.role == CustomUser.Roles.MEDICO and medico_id_int == request.user.id
+    is_admin = request.user.role == CustomUser.Roles.ADMIN or request.user.is_superuser
+
+    if not (is_admin or is_self):
+        return JsonResponse({'ok': False, 'mensaje': 'Acceso denegado. No tiene permisos para registrar ausencias.'}, status=403)
+
+    form = HorarioNoDisponibleForm(request.POST)
+    if form.is_valid():
+        nd = form.save()
+        nombre_medico = nd.medico.persona.get_nombre_completo() if hasattr(nd.medico, 'persona') else nd.medico.email
+        rango = f" ({nd.hora_inicio.strftime('%H:%M')} - {nd.hora_fin.strftime('%H:%M')})" if nd.hora_inicio else " (Día completo)"
+        descripcion = f"Registró ausencia para Dr. {nombre_medico} el {nd.fecha.strftime('%d/%m/%Y')}{rango}. Motivo: {nd.motivo}"
+        metadatos = {
+            'id': nd.id,
+            'medico': nombre_medico,
+            'fecha': nd.fecha.strftime('%Y-%m-%d'),
+            'hora_inicio': nd.hora_inicio.strftime('%H:%M') if nd.hora_inicio else None,
+            'hora_fin': nd.hora_fin.strftime('%H:%M') if nd.hora_fin else None,
+            'motivo': nd.motivo
+        }
+        registrar_log_auditoria(request, accion=LogAuditoria.Acciones.CREACION, modulo='Clínica - Horarios Médicos', descripcion=descripcion, metadatos=metadatos)
+
+        return JsonResponse({
+            'ok': True,
+            'mensaje': 'Horario no disponible registrado exitosamente.'
+        })
+    else:
+        errores = []
+        for campo, errs in form.errors.items():
+            for e in errs:
+                errores.append(f"{campo}: {e}" if campo != '__all__' else e)
+        return JsonResponse({
+            'ok': False,
+            'mensaje': 'Errores de validación.',
+            'errores': errores
+        }, status=400)
+
+
+@login_required
+@requiere_roles(CustomUser.Roles.ADMIN, CustomUser.Roles.MEDICO)
+@require_POST
+def horario_no_disponible_eliminar(request, pk):
+    """
+    Elimina un bloqueo de horario no disponible, rehabilitando la atención del médico.
+    """
+    if request.method != 'POST':
+        return JsonResponse({'ok': False, 'mensaje': 'Método no permitido.'}, status=405)
+
+    nd = get_object_or_404(HorarioNoDisponible, pk=pk)
+    is_self = request.user.role == CustomUser.Roles.MEDICO and nd.medico.id == request.user.id
+    is_admin = request.user.role == CustomUser.Roles.ADMIN or request.user.is_superuser
+
+    if not (is_admin or is_self):
+        return JsonResponse({'ok': False, 'mensaje': 'Acceso denegado. No posee permisos para eliminar este bloqueo.'}, status=403)
+
+    nombre_medico = nd.medico.persona.get_nombre_completo() if hasattr(nd.medico, 'persona') else nd.medico.email
+    fecha_str = nd.fecha.strftime('%d/%m/%Y')
+    motivo_str = nd.motivo
+    nd_id = nd.id
+    hora_ini = nd.hora_inicio.strftime('%H:%M') if nd.hora_inicio else None
+    hora_fn = nd.hora_fin.strftime('%H:%M') if nd.hora_fin else None
+    nd.delete()
+
+    descripcion = f"Canceló bloqueo de horario de Dr. {nombre_medico} para la fecha {fecha_str} (Motivo anterior: {motivo_str})"
+    metadatos = {
+        'id': nd_id,
+        'medico': nombre_medico,
+        'fecha': fecha_str,
+        'hora_inicio': hora_ini,
+        'hora_fin': hora_fn,
+        'motivo_anterior': motivo_str
+    }
+    registrar_log_auditoria(request, accion=LogAuditoria.Acciones.ELIMINACION, modulo='Clínica - Horarios Médicos', descripcion=descripcion, metadatos=metadatos)
+
+    return JsonResponse({'ok': True, 'mensaje': 'Bloqueo eliminado y horario rehabilitado exitosamente.'})
+
+
+
+@login_required
+@requiere_roles(CustomUser.Roles.ADMIN)
+def clinica_consultorios(request):
+    """
+    Gestiona la visualización, creación y edición de consultorios y salas de atención.
+    """
+    clinica_actual = obtener_sede_activa(request)
+    if not clinica_actual:
+        messages.warning(request, "Debe registrar o seleccionar una sede médica antes de gestionar sus consultorios.")
+        return redirect('clinica_sedes')
+
+    edit_mode = False
+    instance = None
+    edit_id = request.GET.get('edit') or request.POST.get('consultorio_id')
+    if edit_id:
+        try:
+            instance = Consultorio.objects.get(pk=edit_id, centro_medico=clinica_actual)
+            edit_mode = True
+        except Consultorio.DoesNotExist:
+            messages.error(request, "El consultorio o sala solicitada no existe o no pertenece a esta sede.")
+            return redirect('clinica_consultorios')
+
+    if request.method == 'POST':
+        form = ConsultorioForm(request.POST, instance=instance, centro_medico=clinica_actual)
+        if form.is_valid():
+            consultorio = form.save(commit=False)
+            consultorio.centro_medico = clinica_actual
+            consultorio.save()
+            accion_txt = "actualizado" if edit_mode else "registrado"
+            messages.success(request, f"El espacio '{consultorio.nombre}' fue {accion_txt} con éxito.")
+
+            # Registro de auditoría y trazabilidad
+            accion = LogAuditoria.Acciones.MODIFICACION if edit_mode else LogAuditoria.Acciones.CREACION
+            piso_str = 'Planta Baja (PB)' if consultorio.piso == 0 else f'Piso {consultorio.piso}'
+            desc = f"{'Modificó' if edit_mode else 'Creó'} el consultorio / sala '{consultorio.nombre}' ({piso_str})"
+            metadatos = {
+                'id': consultorio.id,
+                'nombre': consultorio.nombre,
+                'piso': consultorio.piso,
+                'tipo': consultorio.tipo.nombre if consultorio.tipo else 'Sin tipo',
+                'activo': consultorio.activo,
+                'sede': clinica_actual.nombre
+            }
+            registrar_log_auditoria(request, accion=accion, modulo='Clínica - Consultorios y Salas', descripcion=desc, metadatos=metadatos)
+
+            return redirect('clinica_consultorios')
+        else:
+            for field, errs in form.errors.items():
+                for err in errs:
+                    messages.error(request, f"{err}")
+    else:
+        form = ConsultorioForm(instance=instance, centro_medico=clinica_actual)
+
+    estado = request.GET.get('estado', '')
+    is_admin = (request.user.is_superuser or request.user.role == CustomUser.Roles.ADMIN)
+
+    # Base de salas para la sede activa
+    all_cons = Consultorio.objects.filter(centro_medico=clinica_actual)
+    if estado == 'papelera' and is_admin:
+        base_qs = all_cons.filter(eliminado=True).select_related('tipo')
+    else:
+        base_qs = all_cons.filter(eliminado=False).select_related('tipo')
+
+    # Tipos de consultorios/salas configurados por el administrador para esta sede (no eliminados)
+    tipos_disponibles = TipoConsultorio.objects.filter(centro_medico=clinica_actual, eliminado=False).order_by('nombre')
+    tipo_form = TipoConsultorioForm(centro_medico=clinica_actual)
+
+    # Métricas reales y directas según la infraestructura de la sede
+    metricas = all_cons.aggregate(
+        total_salas=Count('id', filter=Q(eliminado=False)),
+        total_activas=Count('id', filter=Q(activo=True, eliminado=False)),
+        total_eliminados=Count('id', filter=Q(eliminado=True))
+    )
+    total_salas = metricas['total_salas'] or 0
+    total_activas = metricas['total_activas'] or 0
+    total_inactivas = total_salas - total_activas
+    total_eliminados = metricas['total_eliminados'] or 0
+    capacidad_total = getattr(clinica_actual, 'total_salas', 10) or 10
+    salas_restantes = max(0, capacidad_total - total_salas)
+
+    # Pisos definidos por la infraestructura física real del establecimiento:
+    # 0 = Planta Baja (PB), 1 = Piso 1, 2 = Piso 2, etc.
+    max_pisos = max(1, getattr(clinica_actual, 'numero_pisos', 1) or 1)
+    pisos_disponibles = list(range(0, max_pisos))
+
+    # Obtener desglose por piso en una sola consulta SQL agrupada
+    conteo_por_piso = dict(base_qs.values('piso').annotate(total=Count('id')).values_list('piso', 'total'))
+
+    for p_bd in conteo_por_piso.keys():
+        if p_bd is not None and p_bd not in pisos_disponibles:
+            pisos_disponibles.append(p_bd)
+    pisos_disponibles.sort()
+
+    pisos_detalle = [
+        {
+            'piso': p,
+            'nombre': 'Planta Baja (PB)' if p == 0 else f'Piso {p}',
+            'count': conteo_por_piso.get(p, 0)
+        }
+        for p in pisos_disponibles
+    ]
+
+    # Filtros de búsqueda
+    q = request.GET.get('q', '').strip()
+    tipo_filtro = request.GET.get('tipo', '').strip()
+    piso_filtro = request.GET.get('piso', '').strip()
+
+    consultorios = base_qs
+    if q:
+        consultorios = consultorios.filter(nombre__icontains=q)
+    if tipo_filtro and tipo_filtro.isdigit():
+        consultorios = consultorios.filter(tipo_id=int(tipo_filtro))
+    if piso_filtro and piso_filtro.isdigit():
+        consultorios = consultorios.filter(piso=int(piso_filtro))
+
+    consultorios = consultorios.order_by('piso', 'nombre')
+
+    return render(request, 'clinica/consultorios.html', {
+        'clinica_actual': clinica_actual,
+        'consultorios': consultorios,
+        'form': form,
+        'tipo_form': tipo_form,
+        'instance': instance,
+        'edit_mode': edit_mode,
+        'tipos_disponibles': tipos_disponibles,
+        'total_salas': total_salas,
+        'capacidad_total': capacidad_total,
+        'salas_restantes': salas_restantes,
+        'max_pisos': max_pisos,
+        'total_activas': total_activas,
+        'total_inactivas': total_inactivas,
+        'total_eliminados': total_eliminados,
+        'estado_actual': estado,
+        'is_admin': is_admin,
+        'pisos_disponibles': pisos_disponibles,
+        'pisos_detalle': pisos_detalle,
+        'q': q,
+        'tipo_filtro': tipo_filtro,
+        'piso_filtro': piso_filtro,
+    })
+
+
+@login_required
+@requiere_roles(CustomUser.Roles.ADMIN)
+@require_POST
+def clinica_tipo_consultorio_guardar(request):
+    """
+    Permite al administrador crear o actualizar un tipo de consultorio/sala para la sede activa.
+    Soporta peticiones AJAX para inserción en caliente desde el formulario.
+    """
+    clinica_actual = obtener_sede_activa(request)
+    if not clinica_actual:
+        if request.headers.get('x-requested-with') == 'XMLHttpRequest':
+            return JsonResponse({'ok': False, 'status': 'error', 'mensaje': 'No hay sede médica activa.', 'message': 'No hay sede médica activa.'}, status=400)
+        messages.error(request, 'No hay sede médica activa.')
+        return redirect('clinica_sedes')
+
+    tipo_id = request.POST.get('tipo_id')
+    instance = None
+    is_edit = False
+    if tipo_id:
+        try:
+            instance = TipoConsultorio.objects.get(pk=tipo_id, centro_medico=clinica_actual)
+            is_edit = True
+        except TipoConsultorio.DoesNotExist:
+            if request.headers.get('x-requested-with') == 'XMLHttpRequest':
+                return JsonResponse({'ok': False, 'status': 'error', 'mensaje': 'El tipo de sala no existe.', 'message': 'El tipo de sala no existe.'}, status=404)
+            messages.error(request, 'El tipo de sala no existe.')
+            return redirect('clinica_consultorios')
+
+    form = TipoConsultorioForm(request.POST, instance=instance, centro_medico=clinica_actual)
+    if form.is_valid():
+        tipo = form.save(commit=False)
+        tipo.centro_medico = clinica_actual
+        tipo.save()
+
+        # Registro de auditoría
+        accion = LogAuditoria.Acciones.MODIFICACION if is_edit else LogAuditoria.Acciones.CREACION
+        desc = f"{'Modificó' if is_edit else 'Creó'} el tipo de consultorio / sala '{tipo.nombre}'"
+        metadatos = {
+            'id': tipo.id,
+            'nombre': tipo.nombre,
+            'descripcion': tipo.descripcion or '',
+            'activo': tipo.activo,
+            'sede': clinica_actual.nombre
+        }
+        registrar_log_auditoria(request, accion=accion, modulo='Clínica - Consultorios y Salas', descripcion=desc, metadatos=metadatos)
+
+        if request.headers.get('x-requested-with') == 'XMLHttpRequest':
+            return JsonResponse({
+                'ok': True,
+                'status': 'ok',
+                'mensaje': f"Tipo de espacio '{tipo.nombre}' guardado exitosamente.",
+                'message': f"Tipo de espacio '{tipo.nombre}' guardado exitosamente.",
+                'id': tipo.id,
+                'nombre': tipo.nombre,
+                'descripcion': tipo.descripcion or '',
+                'activo': tipo.activo
+            })
+
+        messages.success(request, f"Tipo de espacio '{tipo.nombre}' guardado exitosamente.")
+        return redirect('clinica_consultorios')
+    else:
+        err_msg = "; ".join([f"{err}" for field, errs in form.errors.items() for err in errs])
+        if request.headers.get('x-requested-with') == 'XMLHttpRequest':
+            return JsonResponse({'ok': False, 'status': 'error', 'mensaje': err_msg, 'message': err_msg}, status=400)
+        messages.error(request, err_msg)
+
+    return redirect('clinica_consultorios')
+
+
+@login_required
+@requiere_roles(CustomUser.Roles.ADMIN)
+@require_POST
+def clinica_tipo_consultorio_eliminar(request, pk):
+    """
+    Borrado lógico de un tipo de consultorio/sala creado por el administrador.
+    Valida que esté desactivado y que no tenga consultorios no eliminados asignados.
+    """
+    clinica_actual = obtener_sede_activa(request)
+    try:
+        tipo = TipoConsultorio.objects.get(pk=pk, centro_medico=clinica_actual, eliminado=False)
+        if tipo.activo:
+            messages.warning(request, f"No se puede mover a papelera un tipo de sala activo. Debe desactivar '{tipo.nombre}' primero.")
+            return redirect('clinica_consultorios')
+
+        if tipo.consultorios.filter(eliminado=False).exists():
+            count = tipo.consultorios.filter(eliminado=False).count()
+            messages.error(request, f"No se puede mover a papelera el tipo '{tipo.nombre}' porque está asignado a {count} consultorio(s) o sala(s) activo(s) o no eliminados.")
+            return redirect('clinica_consultorios')
+
+        tipo.eliminado = True
+        tipo.fecha_eliminacion = timezone.now()
+        tipo.activo = False
+        tipo.save(update_fields=['eliminado', 'fecha_eliminacion', 'activo'])
+
+        desc = f"Movió a la papelera (borrado lógico) el tipo de consultorio / sala '{tipo.nombre}'"
+        metadatos = {
+            'id': tipo.id,
+            'nombre': tipo.nombre,
+            'sede': clinica_actual.nombre,
+            'eliminado': True
+        }
+        registrar_log_auditoria(request, accion=LogAuditoria.Acciones.ELIMINACION, modulo='Clínica - Consultorios y Salas', descripcion=desc, metadatos=metadatos)
+
+        messages.success(request, f"Tipo de sala '{tipo.nombre}' enviado a la papelera.")
+    except TipoConsultorio.DoesNotExist:
+        messages.error(request, "El tipo de sala solicitado no existe o ya fue eliminado.")
+    return redirect('clinica_consultorios')
+
+
+@login_required
+@requiere_roles(CustomUser.Roles.ADMIN)
+@require_POST
+def clinica_tipo_consultorio_restaurar(request, pk):
+    """
+    Restaura un tipo de consultorio desde la papelera en estado desactivado.
+    """
+    clinica_actual = obtener_sede_activa(request)
+    tipo = get_object_or_404(TipoConsultorio, pk=pk, centro_medico=clinica_actual, eliminado=True)
+    tipo.eliminado = False
+    tipo.fecha_eliminacion = None
+    tipo.activo = False
+    tipo.save(update_fields=['eliminado', 'fecha_eliminacion', 'activo'])
+
+    registrar_log_auditoria(
+        request,
+        accion=LogAuditoria.Acciones.ACTIVACION,
+        modulo='Clínica - Consultorios y Salas',
+        descripcion=f"Restauró el tipo de sala '{tipo.nombre}' desde la papelera en estado desactivado",
+        metadatos={'id': tipo.id, 'nombre': tipo.nombre, 'eliminado': False}
+    )
+    messages.success(request, f"Tipo de sala '{tipo.nombre}' restaurado con éxito en estado Inactivo.")
+    return redirect('clinica_consultorios')
+
+
+@login_required
+@requiere_roles(CustomUser.Roles.ADMIN)
+@require_POST
+def clinica_consultorio_toggle_activo(request, pk):
+    """
+    Alterna el estado operativo (Activo/Inactivo) de un consultorio o sala.
+    """
+    clinica_actual = obtener_sede_activa(request)
+    try:
+        consultorio = Consultorio.objects.get(pk=pk, centro_medico=clinica_actual, eliminado=False)
+        consultorio.activo = not consultorio.activo
+        consultorio.save()
+        estado_txt = "activado" if consultorio.activo else "desactivado"
+
+        accion = LogAuditoria.Acciones.ACTIVACION if consultorio.activo else LogAuditoria.Acciones.DESACTIVACION
+        desc = f"{'Activó' if consultorio.activo else 'Desactivó'} el consultorio / sala '{consultorio.nombre}' (Piso {consultorio.piso})"
+        metadatos = {
+            'id': consultorio.id,
+            'nombre': consultorio.nombre,
+            'piso': consultorio.piso,
+            'tipo': consultorio.tipo.nombre if consultorio.tipo else 'Sin tipo',
+            'activo': consultorio.activo,
+            'sede': clinica_actual.nombre
+        }
+        registrar_log_auditoria(request, accion=accion, modulo='Clínica - Consultorios y Salas', descripcion=desc, metadatos=metadatos)
+
+        messages.success(request, f"El espacio '{consultorio.nombre}' ha sido {estado_txt} con éxito.")
+    except Consultorio.DoesNotExist:
+        messages.error(request, "El consultorio solicitado no existe o está en la papelera.")
+    return redirect('clinica_consultorios')
+
+
+@login_required
+@requiere_roles(CustomUser.Roles.ADMIN)
+@require_POST
+def clinica_consultorio_eliminar(request, pk):
+    """
+    Ejecuta el borrado lógico de un consultorio o sala (2 pasos: Desactivar -> Papelera).
+    """
+    clinica_actual = obtener_sede_activa(request)
+    try:
+        consultorio = Consultorio.objects.get(pk=pk, centro_medico=clinica_actual, eliminado=False)
+
+        # 1. Validación de 2 pasos: primero debe estar desactivado
+        if consultorio.activo:
+            messages.warning(request, f"No se puede mover a papelera un consultorio activo. Debe desactivar '{consultorio.nombre}' primero.")
+            return redirect('clinica_consultorios')
+
+        # 2. Validación de citas activas pendientes (no históricas)
+        from apps.clinica.models import CitaMedica
+        hoy = timezone.localdate()
+        citas_activas = CitaMedica.objects.filter(
+            consultorio=consultorio,
+            estado__in=[CitaMedica.Estados.PROGRAMADA, CitaMedica.Estados.EN_ESPERA],
+            fecha__gte=hoy
+        ).exists()
+        if citas_activas:
+            messages.error(
+                request,
+                f"No se puede mover a papelera el consultorio '{consultorio.nombre}' porque cuenta con citas médicas activas pendientes o en sala de espera."
+            )
+            return redirect('clinica_consultorios')
+
+        # 3. Borrado lógico
+        nombre = consultorio.nombre
+        cons_id = consultorio.id
+        piso = consultorio.piso
+        tipo_nombre = consultorio.tipo.nombre if consultorio.tipo else 'Sin tipo'
+
+        consultorio.eliminado = True
+        consultorio.fecha_eliminacion = timezone.now()
+        consultorio.activo = False
+        consultorio.save(update_fields=['eliminado', 'fecha_eliminacion', 'activo'])
+
+        desc = f"Movió a la papelera (borrado lógico) el consultorio / sala '{nombre}' (Piso {piso})"
+        metadatos = {
+            'id': cons_id,
+            'nombre': nombre,
+            'piso': piso,
+            'tipo': tipo_nombre,
+            'sede': clinica_actual.nombre,
+            'eliminado': True
+        }
+        registrar_log_auditoria(request, accion=LogAuditoria.Acciones.ELIMINACION, modulo='Clínica - Consultorios y Salas', descripcion=desc, metadatos=metadatos)
+
+        messages.success(request, f"El consultorio o sala '{nombre}' ha sido enviado a la papelera.")
+    except Consultorio.DoesNotExist:
+        messages.error(request, "El consultorio solicitado no existe o ya fue eliminado.")
+    return redirect('clinica_consultorios')
+
+
+@login_required
+@requiere_roles(CustomUser.Roles.ADMIN)
+@require_POST
+def clinica_consultorio_restaurar(request, pk):
+    """
+    Restaura un consultorio desde la papelera devolviéndolo al estado inactivo/desactivado.
+    """
+    clinica_actual = obtener_sede_activa(request)
+    consultorio = get_object_or_404(Consultorio, pk=pk, centro_medico=clinica_actual, eliminado=True)
+    consultorio.eliminado = False
+    consultorio.fecha_eliminacion = None
+    consultorio.activo = False  # Se restaura desactivado por precaución
+    consultorio.save(update_fields=['eliminado', 'fecha_eliminacion', 'activo'])
+
+    registrar_log_auditoria(
+        request,
+        accion=LogAuditoria.Acciones.ACTIVACION,
+        modulo='Clínica - Consultorios y Salas',
+        descripcion=f"Restauró el consultorio '{consultorio.nombre}' desde la papelera en estado desactivado",
+        metadatos={'id': consultorio.id, 'nombre': consultorio.nombre, 'eliminado': False}
+    )
+    messages.success(request, f"El consultorio '{consultorio.nombre}' ha sido restaurado con éxito en estado Inactivo.")
+    return redirect('clinica_consultorios')
+
+
+
+
+@login_required
+@requiere_roles(CustomUser.Roles.ADMIN)
 def editar_reporte_config(request):
     """
     Configura el membrete institucional (encabezado) utilizado en todos los reportes impresos e informes PDF.
@@ -181,10 +1597,6 @@ def editar_reporte_config(request):
     Retorna:
         HttpResponse: Render del template 'clinica/reporte_config.html'.
     """
-    if getattr(request.user, 'role', None) != 'ADMIN':
-        messages.error(request, 'No tiene permisos para acceder a la configuración de reportes.')
-        return redirect('dashboard')
-        
     config = ReportHeaderConfig.get_solo()
     
     if not config.centro_medico:
@@ -197,6 +1609,13 @@ def editar_reporte_config(request):
         form = ReportHeaderConfigForm(request.POST, request.FILES, instance=config)
         if form.is_valid():
             form.save()
+            registrar_log_auditoria(
+                request,
+                accion=LogAuditoria.Acciones.MODIFICACION,
+                modulo='Clínica - Membrete de Reportes',
+                descripcion='Actualizó la configuración institucional del membrete y encabezado de reportes médicos',
+                metadatos={'sede': config.centro_medico.nombre if config.centro_medico else None, 'nit': config.centro_medico.nit if config.centro_medico else None}
+            )
             messages.success(request, 'El encabezado de los reportes se ha configurado correctamente.')
             return redirect('editar_reporte_config')
     else:
@@ -209,4 +1628,332 @@ def editar_reporte_config(request):
         'config': config,
         'today_str': today_str
     })
+
+
+@login_required
+@requiere_roles(CustomUser.Roles.ADMIN)
+def editar_ticket_config(request):
+    """
+    Configura el diseño, encabezado, campos visibles y textos promocionales del Ticket Térmico POS (80mm/58mm).
+    """
+    config = TicketConfig.get_solo()
+    
+    if not config.centro_medico:
+        sede = obtener_sede_activa(request)
+        if sede:
+            config.centro_medico = sede
+            config.save()
+            
+    if request.method == 'POST':
+        form = TicketConfigForm(request.POST, instance=config)
+        if form.is_valid():
+            form.save()
+            registrar_log_auditoria(
+                request,
+                accion=LogAuditoria.Acciones.MODIFICACION,
+                modulo='Clínica - Configuración Ticket Térmico',
+                descripcion='Actualizó los parámetros visuales y de impresión del ticket térmico de atención médica',
+                metadatos={'ancho_papel': config.ancho_papel, 'mostrar_qr': config.mostrar_qr}
+            )
+            messages.success(request, 'La configuración del ticket térmico ha sido guardada correctamente.')
+            return redirect('editar_ticket_config')
+    else:
+        form = TicketConfigForm(instance=config)
+        
+    today_str = timezone.localtime(timezone.now()).strftime('%d/%m/%Y %H:%M')
+        
+    return render(request, 'clinica/ticket_config.html', {
+        'form': form,
+        'config': config,
+        'today_str': today_str
+    })
+
+
+# ==============================================================================
+# GESTIÓN DE ESPECIALIDADES MÉDICAS Y ASIGNACIÓN A PROFESIONALES (MÉDICOS)
+# ==============================================================================
+@login_required
+@requiere_roles(CustomUser.Roles.ADMIN, CustomUser.Roles.MEDICO, CustomUser.Roles.RECEPCIONISTA)
+def medico_especialidades(request):
+    """
+    Vista principal del catálogo de especialidades médicas.
+    Permite visualizar la lista completa, estadísticas de cobertura,
+    crear nuevas especialidades y gestionar la asignación de médicos.
+    """
+    user = request.user
+    is_admin = user.role == CustomUser.Roles.ADMIN or user.is_superuser
+    is_medico = user.role == CustomUser.Roles.MEDICO
+    is_recepcion = user.role == CustomUser.Roles.RECEPCIONISTA
+
+    clinica_actual = obtener_sede_activa(request)
+    estado = request.GET.get('estado', '')
+
+    all_esp = Especialidad.objects.all()
+
+    # Filtrar según estado (papelera vs catálogo operativo)
+    if estado == 'papelera' and is_admin:
+        especialidades_qs = all_esp.filter(eliminado=True).annotate(
+            _total_medicos_activos=Count('medicos', filter=Q(medicos__is_active=True, medicos__eliminado=False))
+        ).prefetch_related('medicos__persona').order_by('-fecha_eliminacion')
+    else:
+        especialidades_qs = all_esp.filter(eliminado=False).annotate(
+            _total_medicos_activos=Count('medicos', filter=Q(medicos__is_active=True, medicos__eliminado=False))
+        ).prefetch_related('medicos__persona').order_by('nombre')
+
+    # Lista de todos los médicos activos de la clínica / sistema
+    medicos_qs = CustomUser.objects.filter(
+        role=CustomUser.Roles.MEDICO, is_active=True, eliminado=False
+    ).select_related('persona').order_by('persona__nombres', 'persona__apellido_paterno')
+
+    # Estadísticas consolidadas con ORM
+    stats = all_esp.aggregate(
+        total=Count('id', filter=Q(eliminado=False)),
+        activas=Count('id', filter=Q(activo=True, eliminado=False)),
+        inactivas=Count('id', filter=Q(activo=False, eliminado=False)),
+        papelera=Count('id', filter=Q(eliminado=True))
+    )
+    total_especialidades = stats['total'] or 0
+    activas_count = stats['activas'] or 0
+    inactivas_count = stats['inactivas'] or 0
+    papelera_count = stats['papelera'] or 0
+    
+    # Médicos únicos con al menos 1 especialidad asignada calculado directamente en SQL
+    total_medicos_asignados = MedicoEspecialidad.objects.filter(
+        activo=True, especialidad__activo=True, especialidad__eliminado=False, medico__eliminado=False
+    ).values('medico_id').distinct().count()
+    total_medicos_clinica = medicos_qs.count()
+
+    form = EspecialidadForm()
+
+    return render(request, 'clinica/medicos/especialidades.html', {
+        'especialidades': especialidades_qs,
+        'medicos_disponibles': medicos_qs,
+        'total_especialidades': total_especialidades,
+        'activas_count': activas_count,
+        'inactivas_count': inactivas_count,
+        'papelera_count': papelera_count,
+        'estado_actual': estado,
+        'total_medicos_asignados': total_medicos_asignados,
+        'total_medicos_clinica': total_medicos_clinica,
+        'clinica_actual': clinica_actual,
+        'is_admin': is_admin,
+        'form': form,
+    })
+
+
+@login_required
+@requiere_roles(CustomUser.Roles.ADMIN)
+@require_POST
+def especialidad_guardar(request):
+    """
+    Endpoint AJAX para crear o actualizar una especialidad médica,
+    incluyendo asignación inicial o modificación de médicos.
+    """
+    especialidad_id = request.POST.get('especialidad_id')
+    instancia = None
+    if especialidad_id:
+        instancia = get_object_or_404(Especialidad, pk=especialidad_id)
+
+    form = EspecialidadForm(request.POST, instance=instancia)
+    if form.is_valid():
+        with transaction.atomic():
+            esp = form.save()
+
+            # Procesar lista de médicos asignados (IDs de CustomUser)
+            medicos_ids = request.POST.getlist('medicos_ids')
+            if medicos_ids:
+                medicos_validos = CustomUser.objects.filter(id__in=medicos_ids, role=CustomUser.Roles.MEDICO, is_active=True)
+                esp.medicos.set(medicos_validos)
+            else:
+                esp.medicos.clear()
+
+            accion_txt = 'Actualizó' if instancia else 'Creó'
+            registrar_log_auditoria(
+                request,
+                accion=LogAuditoria.Acciones.MODIFICACION if instancia else LogAuditoria.Acciones.CREACION,
+                modulo='Médicos - Especialidades',
+                descripcion=f"{accion_txt} la especialidad médica '{esp.nombre}' con {esp.medicos.count()} médicos asignados.",
+                metadatos={'especialidad_id': esp.id, 'nombre': esp.nombre, 'medicos_asignados': list(esp.medicos.values_list('id', flat=True))}
+            )
+
+        return JsonResponse({
+            'ok': True,
+            'mensaje': f"Especialidad '{esp.nombre}' guardada exitosamente con {esp.medicos.count()} médico(s) asignado(s).",
+            'data': {
+                'id': esp.id,
+                'nombre': esp.nombre,
+                'codigo': esp.codigo or '',
+                'descripcion': esp.descripcion or '',
+                'icono': esp.icono,
+                'color': esp.color,
+                'activo': esp.activo,
+                'total_medicos': esp.medicos.count()
+            }
+        })
+    else:
+        primer_error = next(iter(form.errors.values()))[0] if form.errors else 'Datos inválidos en el formulario.'
+        return JsonResponse({'ok': False, 'mensaje': str(primer_error), 'errores': form.errors}, status=400)
+
+
+@login_required
+@requiere_roles(CustomUser.Roles.ADMIN)
+@require_POST
+def especialidad_asignar_medicos(request, pk):
+    """
+    Endpoint AJAX dedicado a la asignación / desasignación rápida de médicos a una especialidad.
+    """
+    especialidad = get_object_or_404(Especialidad, pk=pk)
+
+    try:
+        data = json.loads(request.body) if request.body and request.content_type == 'application/json' else request.POST
+        if hasattr(data, 'getlist'):
+            medicos_ids = data.getlist('medicos_ids')
+        elif isinstance(data, dict):
+            medicos_ids = data.get('medicos_ids', [])
+        else:
+            medicos_ids = []
+    except Exception:
+        medicos_ids = request.POST.getlist('medicos_ids')
+
+    with transaction.atomic():
+        medicos_validos = list(CustomUser.objects.filter(id__in=medicos_ids, role=CustomUser.Roles.MEDICO, is_active=True))
+        especialidad.medicos.set(medicos_validos)
+
+        registrar_log_auditoria(
+            request,
+            accion=LogAuditoria.Acciones.MODIFICACION,
+            modulo='Médicos - Especialidades',
+            descripcion=f"Actualizó la asignación de médicos en '{especialidad.nombre}' (Total: {len(medicos_validos)} asignados).",
+            metadatos={'especialidad_id': especialidad.id, 'medicos_asignados': [m.id for m in medicos_validos]}
+        )
+
+    return JsonResponse({
+        'ok': True,
+        'mensaje': f"Se han asignado {len(medicos_validos)} médico(s) a la especialidad '{especialidad.nombre}'.",
+        'total_medicos': len(medicos_validos),
+        'especialidad_id': especialidad.id
+    })
+
+
+@login_required
+@requiere_roles(CustomUser.Roles.ADMIN)
+@require_POST
+def especialidad_toggle_estado(request, pk):
+    """
+    Pausa o reactiva una especialidad médica vía AJAX.
+    """
+    especialidad = get_object_or_404(Especialidad, pk=pk, eliminado=False)
+    especialidad.activo = not especialidad.activo
+    especialidad.save(update_fields=['activo'])
+
+    estado_txt = "activada" if especialidad.activo else "pausada"
+    registrar_log_auditoria(
+        request,
+        accion=LogAuditoria.Acciones.MODIFICACION,
+        modulo='Médicos - Especialidades',
+        descripcion=f"Cambió el estado de la especialidad '{especialidad.nombre}' a {estado_txt.upper()}.",
+        metadatos={'especialidad_id': especialidad.id, 'activo': especialidad.activo}
+    )
+
+    return JsonResponse({
+        'ok': True,
+        'activo': especialidad.activo,
+        'mensaje': f"La especialidad '{especialidad.nombre}' ha sido {estado_txt} correctamente."
+    })
+
+
+@login_required
+@requiere_roles(CustomUser.Roles.ADMIN)
+@require_POST
+def especialidad_eliminar(request, pk):
+    """
+    Mueve una especialidad a la papelera (borrado lógico en 2 pasos).
+    Requiere que primero esté pausada y que no tenga citas futuras pendientes ni turnos activos.
+    """
+    especialidad = get_object_or_404(Especialidad, pk=pk, eliminado=False)
+
+    # Protección de Consulta General como servicio base
+    if especialidad.slug == 'consulta-general' or especialidad.nombre.strip().lower() == 'consulta general':
+        return JsonResponse({
+            'ok': False,
+            'mensaje': "Consulta General es el servicio base institucional de la clínica y no puede ser eliminada."
+        }, status=400)
+
+    # Regla de 2 pasos: primero deshabilitar/pausar
+    if especialidad.activo:
+        return JsonResponse({
+            'ok': False,
+            'mensaje': "Debe pausar o desactivar la especialidad antes de poder moverla a la papelera."
+        }, status=400)
+
+    # Verificar citas activas pendientes (no históricas)
+    hoy = timezone.localdate()
+    citas_pendientes = CitaMedica.objects.filter(
+        especialidad=especialidad,
+        estado__in=[CitaMedica.Estados.PROGRAMADA, CitaMedica.Estados.EN_ESPERA],
+        fecha__gte=hoy
+    ).count()
+    if citas_pendientes > 0:
+        return JsonResponse({
+            'ok': False,
+            'mensaje': f"No se puede mover '{especialidad.nombre}' a la papelera porque tiene {citas_pendientes} cita(s) médica(s) activa(s) o pendiente(s). Cancele o reasigne esas citas primero."
+        }, status=400)
+
+    horarios_activos = HorarioMedico.objects.filter(especialidad=especialidad, activo=True).count()
+    if horarios_activos > 0:
+        return JsonResponse({
+            'ok': False,
+            'mensaje': f"No se puede mover '{especialidad.nombre}' a la papelera porque tiene {horarios_activos} horario(s) médico(s) activo(s). Desactive o reasigne los horarios primero."
+        }, status=400)
+
+    nombre = especialidad.nombre
+    with transaction.atomic():
+        especialidad.activo = False
+        especialidad.eliminado = True
+        especialidad.fecha_eliminacion = timezone.now()
+        especialidad.save(update_fields=['activo', 'eliminado', 'fecha_eliminacion'])
+
+        registrar_log_auditoria(
+            request,
+            accion=LogAuditoria.Acciones.ELIMINACION,
+            modulo='Médicos - Especialidades',
+            descripcion=f"Movió la especialidad médica '{nombre}' a la papelera.",
+            metadatos={'especialidad_id': especialidad.id, 'nombre': nombre}
+        )
+
+    return JsonResponse({
+        'ok': True,
+        'mensaje': f"La especialidad '{nombre}' fue movida a la papelera de reciclaje."
+    })
+
+
+@login_required
+@requiere_roles(CustomUser.Roles.ADMIN)
+@require_POST
+def especialidad_restaurar(request, pk):
+    """
+    Restaura una especialidad desde la papelera de reciclaje a estado pausado/inactivo.
+    """
+    especialidad = get_object_or_404(Especialidad, pk=pk, eliminado=True)
+
+    with transaction.atomic():
+        especialidad.eliminado = False
+        especialidad.fecha_eliminacion = None
+        especialidad.activo = False  # Restaura en estado pausado para verificación del administrador
+        especialidad.save(update_fields=['eliminado', 'fecha_eliminacion', 'activo'])
+
+        registrar_log_auditoria(
+            request,
+            accion=LogAuditoria.Acciones.ACTIVACION,
+            modulo='Médicos - Especialidades',
+            descripcion=f"Restauró la especialidad médica '{especialidad.nombre}' desde la papelera (queda pausada).",
+            metadatos={'especialidad_id': especialidad.id, 'nombre': especialidad.nombre}
+        )
+
+    return JsonResponse({
+        'ok': True,
+        'mensaje': f"La especialidad '{especialidad.nombre}' ha sido restaurada con éxito. Recuerde activarla cuando esté lista para operar."
+    })
+
+
 

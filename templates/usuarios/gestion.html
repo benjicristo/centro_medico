@@ -12,47 +12,49 @@
 {% endblock %}
 
 {% block content %}
-<div class="space-y-6">
-    <!-- Header info -->
-    <div class="p-6 rounded-2xl bg-card border border-card shadow-sm flex flex-col md:flex-row items-center justify-between gap-6 transition-all duration-300">
-        <div class="space-y-1">
-            <h2 class="text-xl font-black text-title-custom m-0">Gestión de Cuentas de Usuario</h2>
-            <p class="text-xs text-muted-custom font-medium m-0">
-                Lista de todos los usuarios registrados con acceso al sistema médico. Usa los botones superiores para exportar.
-            </p>
-        </div>
-        <div class="flex flex-wrap items-center gap-3">
-            
-            <a href="{% url 'registrar_personal' %}" class="btn btn-primary px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-sm flex items-center gap-2">
+<div>
+    <!-- Data Table Card Unificado Estilo Hope UI -->
+    <div class="p-4 sm:p-6 md:p-8 rounded-2xl sm:rounded-[28px] bg-card border border-card shadow-lg transition-all duration-300 space-y-5">
+        
+        <!-- Cabecera de la Tarjeta (Título + Acción Unificada) -->
+        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-card pb-5">
+            <div class="space-y-1">
+                <h2 class="text-lg sm:text-xl md:text-2xl font-black text-title-custom m-0">Gestión de Cuentas de Usuario</h2>
+                <p class="text-xs text-muted-custom font-medium m-0">
+                    Lista de todos los usuarios registrados con acceso al sistema médico.
+                </p>
+            </div>
+            <a href="{% url 'registrar_personal' %}" class="w-full sm:w-auto btn btn-primary px-5 py-2.5 rounded-2xl text-xs font-black uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 min-h-[42px]">
                 <i class="fa-solid fa-user-plus text-sm"></i> Registrar Personal de Clínica
             </a>
         </div>
-    </div>
-
-    <!-- Data Table Card -->
-    <div class="p-6 rounded-2xl bg-card border border-card shadow-sm transition-all duration-300 space-y-4">
         
         <!-- Pestañas de Filtro Rápido por Sede Asignada -->
-        <div class="flex flex-wrap items-center gap-2 border-b border-card pb-4">
-            <a href="?sede=activa" class="px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center gap-2 border {% if filtro_actual == 'activa' %}bg-primary text-white border-primary shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-slate-200 dark:border-slate-800 hover:bg-primary/10 hover:text-primary{% endif %}">
-                <i class="fa-solid fa-hospital text-xs"></i>
-                <span>Sede Activa: {{ clinica_actual.nombre|default:"Sede Actual" }}</span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if filtro_actual == 'activa' %}bg-white/20 text-white{% else %}bg-primary/10 text-primary{% endif %}">{{ total_activa }}</span>
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 border-b border-card pb-4">
+            <a href="?sede=activa" class="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center justify-between sm:justify-start gap-2 border {% if filtro_actual == 'activa' and not estado_actual %}bg-primary text-white border-primary shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-card hover:bg-primary/10 hover:text-primary{% endif %}">
+                <span class="flex items-center gap-2"><i class="fa-solid fa-hospital text-xs"></i> Sede Activa: {{ clinica_actual.nombre|default:"Sede Actual" }}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if filtro_actual == 'activa' and not estado_actual %}bg-white/20 text-white{% else %}bg-primary/10 text-primary{% endif %}">{{ total_activa }}</span>
             </a>
 
-            <a href="?sede=sin_asignar" class="px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center gap-2 border {% if filtro_actual == 'sin_asignar' %}bg-amber-500 text-white border-amber-500 shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-slate-200 dark:border-slate-800 hover:bg-amber-500/10 hover:text-amber-600{% endif %}">
-                <i class="fa-solid fa-triangle-exclamation text-xs"></i>
-                <span>Sin Asignar a Sede</span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if filtro_actual == 'sin_asignar' %}bg-white/20 text-white{% else %}bg-amber-500/10 text-amber-600{% endif %}">{{ total_sin_asignar }}</span>
+            <a href="?sede=sin_asignar" class="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center justify-between sm:justify-start gap-2 border {% if filtro_actual == 'sin_asignar' and not estado_actual %}bg-amber-500 text-white border-amber-500 shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-card hover:bg-amber-500/10 hover:text-amber-600{% endif %}">
+                <span class="flex items-center gap-2"><i class="fa-solid fa-triangle-exclamation text-xs"></i> Sin Asignar a Sede</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if filtro_actual == 'sin_asignar' and not estado_actual %}bg-white/20 text-white{% else %}bg-amber-500/10 text-amber-600{% endif %}">{{ total_sin_asignar }}</span>
             </a>
 
-            <a href="?sede=todas" class="px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center gap-2 border {% if filtro_actual == 'todas' %}bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900 border-slate-800 dark:border-slate-200 shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-slate-200 dark:border-slate-800 hover:bg-slate-500/10{% endif %}">
-                <i class="fa-solid fa-globe text-xs"></i>
-                <span>Todas las Sedes</span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if filtro_actual == 'todas' %}bg-white/20 text-white dark:text-slate-900{% else %}bg-slate-500/20 text-title-custom{% endif %}">{{ total_todas }}</span>
+            <a href="?sede=todas" class="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center justify-between sm:justify-start gap-2 border {% if filtro_actual == 'todas' and not estado_actual %}bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900 border-slate-800 dark:border-slate-200 shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-card hover:bg-slate-500/10{% endif %}">
+                <span class="flex items-center gap-2"><i class="fa-solid fa-globe text-xs"></i> Todas las Sedes</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if filtro_actual == 'todas' and not estado_actual %}bg-white/20 text-white dark:text-slate-900{% else %}bg-slate-500/20 text-title-custom{% endif %}">{{ total_todas }}</span>
             </a>
+
+            {% if request.user.role == 'ADMIN' or request.user.is_superuser %}
+            <a href="?estado=papelera" class="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center justify-between sm:justify-start gap-2 border {% if estado_actual == 'papelera' %}bg-rose-600 text-white border-rose-600 shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-card hover:bg-rose-500/10 hover:text-rose-600{% endif %}">
+                <span class="flex items-center gap-2"><i class="fa-solid fa-trash-can text-xs"></i> Papelera</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if estado_actual == 'papelera' %}bg-white/20 text-white{% else %}bg-rose-500/10 text-rose-600{% endif %}">{{ total_eliminados }}</span>
+            </a>
+            {% endif %}
         </div>
 
+        <div class="overflow-x-auto w-full">
             <table id="tabla-usuarios" class="table table-hover align-middle w-full min-w-[900px]">
                 <thead>
                     <tr class="border-b border-card">
@@ -119,13 +121,17 @@
 
                         <!-- 6. Estado -->
                         <td class="py-3 px-4 whitespace-nowrap">
-                            {% if p.user.is_active %}
+                            {% if p.user.eliminado %}
+                            <span class="badge bg-rose-500/10 text-rose-600 text-[10px] font-black py-1.5 px-3 rounded-full border border-rose-500/20 uppercase whitespace-nowrap">
+                                <i class="fa-solid fa-trash-can mr-1"></i> Papelera
+                            </span>
+                            {% elif p.user.is_active %}
                             <span class="badge bg-emerald-500/10 text-emerald-600 text-[10px] font-black py-1.5 px-3 rounded-full border border-emerald-500/20 uppercase whitespace-nowrap">
                                 <i class="fa-solid fa-circle-check mr-1"></i> Activo
                             </span>
                             {% else %}
-                            <span class="badge bg-rose-500/10 text-rose-600 text-[10px] font-black py-1.5 px-3 rounded-full border border-rose-500/20 uppercase whitespace-nowrap">
-                                <i class="fa-solid fa-circle-xmark mr-1"></i> Pausado
+                            <span class="badge bg-amber-500/10 text-amber-600 text-[10px] font-black py-1.5 px-3 rounded-full border border-amber-500/20 uppercase whitespace-nowrap">
+                                <i class="fa-solid fa-circle-pause mr-1"></i> Pausado
                             </span>
                             {% endif %}
                         </td>
@@ -133,16 +139,58 @@
                         <!-- 7. Acciones -->
                         <td class="py-3 px-4 text-end whitespace-nowrap">
                             <div class="flex items-center justify-end gap-1.5">
-                                <a href="{% url 'detalle_usuario' p.id %}" 
-                                   class="btn-action-icon btn-action-icon-info" 
-                                   title="Ver Ficha Informativa Completa">
-                                    <i class="fa-solid fa-eye"></i>
-                                </a>
-                                <a href="{% url 'registrar_personal' %}?edit={{ p.id }}" 
-                                   class="btn-action-icon btn-action-icon-warning" 
-                                   title="Editar Personal">
-                                    <i class="fa-solid fa-pen-to-square"></i>
-                                </a>
+                                {% if estado_actual == 'papelera' %}
+                                    {% if request.user.role == 'ADMIN' or request.user.is_superuser %}
+                                    <form method="POST" action="{% url 'toggle_usuario_activo' p.user.id %}" class="inline">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="accion" value="restaurar">
+                                        <button type="submit" class="btn-action-icon btn-action-icon-success" title="Restaurar Personal desde Papelera">
+                                            <i class="fa-solid fa-trash-arrow-up"></i>
+                                        </button>
+                                    </form>
+                                    {% endif %}
+                                {% else %}
+                                    <a href="{% url 'detalle_usuario' p.id %}" 
+                                       class="btn-action-icon btn-action-icon-info" 
+                                       title="Ver Ficha Informativa Completa">
+                                        <i class="fa-solid fa-eye"></i>
+                                    </a>
+                                    <a href="{% url 'registrar_personal' %}?edit={{ p.id }}" 
+                                       class="btn-action-icon btn-action-icon-warning" 
+                                       title="Editar Personal">
+                                        <i class="fa-solid fa-pen-to-square"></i>
+                                    </a>
+                                    {% if request.user.role == 'ADMIN' or request.user.is_superuser %}
+                                        {% if p.user.is_active %}
+                                            {% if p.user.id != request.user.id %}
+                                            <form method="POST" action="{% url 'toggle_usuario_activo' p.user.id %}" class="inline">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="accion" value="pausar">
+                                                <button type="submit" class="btn-action-icon btn-action-icon-danger" title="Pausar Acceso">
+                                                    <i class="fa-solid fa-ban"></i>
+                                                </button>
+                                            </form>
+                                            {% endif %}
+                                        {% else %}
+                                            <form method="POST" action="{% url 'toggle_usuario_activo' p.user.id %}" class="inline">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="accion" value="activar">
+                                                <button type="submit" class="btn-action-icon btn-action-icon-success" title="Reactivar Acceso">
+                                                    <i class="fa-solid fa-circle-check"></i>
+                                                </button>
+                                            </form>
+                                            {% if p.user.id != request.user.id %}
+                                            <form method="POST" action="{% url 'toggle_usuario_activo' p.user.id %}" class="inline" onsubmit="return confirm('¿Mover a este usuario a la papelera?');">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="accion" value="eliminar">
+                                                <button type="submit" class="btn-action-icon btn-action-icon-danger" title="Mover a Papelera">
+                                                    <i class="fa-solid fa-trash-can"></i>
+                                                </button>
+                                            </form>
+                                            {% endif %}
+                                        {% endif %}
+                                    {% endif %}
+                                {% endif %}
                             </div>
                         </td>
                     </tr>

@@ -1,69 +1,232 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="es" data-theme="teal" data-mode="light">
+<html lang="es" data-theme="{{ request.COOKIES.cm_theme|default:'teal' }}" data-mode="{{ request.COOKIES.cm_mode|default:'light' }}">
 <head>
     <meta charset="UTF-8">
     <title>{% block title %}Centro Médico{% endblock %}</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/png" href="{% static 'img/icono.png' %}">
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#0f766e">
     <meta name="color-scheme" content="light">
+    <meta name="referrer" content="origin-when-cross-origin">
+
+    <!-- Script Antiparpadeo (Zero FOUC) - Unificado y con Protección de Contraste HSL -->
+    <script>
+        (function() {
+            function getCookie(name) {
+                const value = `; ${document.cookie}`;
+                const parts = value.split(`; ${name}=`);
+                if (parts.length === 2) return decodeURIComponent(parts.pop().split(';').shift());
+                return null;
+            }
+            const savedMode = localStorage.getItem('cm-mode') || getCookie('cm-mode') || getCookie('cm_mode') || 'light';
+            const savedColor = localStorage.getItem('cm-theme') || getCookie('cm-theme') || getCookie('cm_theme') || 'teal';
+            const savedFontScale = localStorage.getItem('cm-font-scale') || getCookie('cm-font-scale') || '100';
+            const savedCustomColor = localStorage.getItem('cm-custom-color') || getCookie('cm-custom-color') || '#0f766e';
+            const savedDirection = localStorage.getItem('cm-direction') || getCookie('cm-direction') || 'ltr';
+            let savedSidebarType = localStorage.getItem('cm-sidebar-type') || getCookie('cm-sidebar-type') || 'full';
+            if (savedSidebarType !== 'boxed') savedSidebarType = 'full';
+            const savedSidebarActiveStyle = localStorage.getItem('cm-sidebar-active-style') || getCookie('cm-sidebar-active-style') || 'pill';
+            const savedNavbarStyle = localStorage.getItem('cm-navbar-style') || getCookie('cm-navbar-style') || 'sticky';
+            const savedDevicePreset = localStorage.getItem('cm-device-preset') || 'laptop';
+            const savedSidebarColor = localStorage.getItem('cm-sidebar-color') || getCookie('cm-sidebar-color') || 'default';
+            
+            let effectiveMode = savedMode;
+            if (savedMode === 'device') {
+                effectiveMode = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+            }
+            
+            const docEl = document.documentElement;
+            docEl.setAttribute('data-mode', effectiveMode);
+            docEl.setAttribute('data-theme', savedColor);
+            docEl.setAttribute('dir', savedDirection);
+            docEl.setAttribute('data-sidebar-color', savedSidebarColor);
+            docEl.setAttribute('data-sidebar-type', savedSidebarType);
+            docEl.setAttribute('data-sidebar-active-style', savedSidebarActiveStyle);
+            docEl.setAttribute('data-navbar-style', savedNavbarStyle);
+            docEl.setAttribute('data-device-preset', savedDevicePreset);
+            docEl.style.setProperty('--app-font-scale', (parseFloat(savedFontScale) / 100).toString());
+            
+            const themeHexMap = {
+                'teal': '#0f766e', 'blue': '#1d4ed8', 'rose': '#e11d48',
+                'purple': '#7c3aed', 'green': '#16a34a', 'orange': '#ea580c',
+                'yellow': '#b45309', 'slate': '#475569', 'indigo': '#4f46e5',
+                'red': '#dc2626', 'cyan': '#0891b2', 'emerald': '#059669',
+                'violet': '#6d28d9', 'brown': '#78350f', 'pink': '#db2777'
+            };
+            let activeHex = (savedColor === 'custom') ? savedCustomColor : (themeHexMap[savedColor] || '#0f766e');
+            const metaTheme = document.querySelector('meta[name="theme-color"]');
+            if (metaTheme) metaTheme.setAttribute('content', activeHex);
+            const metaScheme = document.querySelector('meta[name="color-scheme"]');
+            if (metaScheme) metaScheme.setAttribute('content', effectiveMode);
+
+            if (effectiveMode === 'dark') {
+                docEl.classList.add('dark');
+            } else {
+                docEl.classList.remove('dark');
+            }
+
+            if (savedColor === 'custom' && savedCustomColor) {
+                try {
+                    let hex = savedCustomColor;
+                    let rInt = parseInt(hex.slice(1, 3), 16), gInt = parseInt(hex.slice(3, 5), 16), bInt = parseInt(hex.slice(5, 7), 16);
+                    let r = rInt / 255, g = gInt / 255, b = bInt / 255;
+                    let max = Math.max(r, g, b), min = Math.min(r, g, b);
+                    let h, s, l = (max + min) / 2;
+                    if (max === min) { h = s = 0; } else {
+                        let d = max - min;
+                        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+                        switch (max) {
+                            case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+                            case g: h = (b - r) / d + 2; break;
+                            case b: h = (r - g) / d + 4; break;
+                        }
+                        h /= 6;
+                    }
+                    h = Math.round(h * 360); s = Math.round(s * 100);
+                    let safeL = Math.min(Math.max(Math.round(l * 100), 22), 62);
+                    let safePrimary = `hsl(${h}, ${s}%, ${safeL}%)`;
+                    let primaryLight = `hsl(${h}, ${s}%, ${Math.min(safeL + 12, 88)}%)`;
+                    let primaryDark = `hsl(${h}, ${s}%, ${Math.max(safeL - 14, 12)}%)`;
+                    let primaryRgba = `hsla(${h}, ${s}%, ${safeL}%, 0.14)`;
+                    let bgMainLight = `hsl(${h}, ${Math.min(s, 15)}%, 98%)`;
+                    let bgPanelLight = `hsl(${h}, ${Math.min(s, 20)}%, 95%)`;
+                    let bgMainDark = `hsl(${h}, ${Math.min(s, 15)}%, 4%)`;
+                    let bgPanelDark = `hsl(${h}, ${Math.min(s, 15)}%, 8%)`;
+
+                    let styleEl = document.createElement('style');
+                    styleEl.id = 'custom-theme-style';
+                    styleEl.textContent = `
+                        :root[data-theme="custom"] {
+                            --primary: ${safePrimary} !important;
+                            --primary-light: ${primaryLight} !important;
+                            --primary-dark: ${primaryDark} !important;
+                            --primary-rgba: ${primaryRgba} !important;
+                        }
+                        :root[data-mode="light"][data-theme="custom"] {
+                            --bg-main: ${bgMainLight} !important;
+                            --sidebar-panel-bg: ${bgPanelLight} !important;
+                        }
+                        :root[data-mode="dark"][data-theme="custom"] {
+                            --bg-main: ${bgMainDark} !important;
+                            --sidebar-panel-bg: ${bgPanelDark} !important;
+                        }
+                    `;
+                    document.head.appendChild(styleEl);
+                } catch(e) {}
+            }
+        })();
+    </script>
     
-    <!-- CSS de Terceros -->
+    <!-- CSS de Terceros (Carga única sin duplicidad) -->
     <link href="{% static 'vendor/bootstrap/css/bootstrap.min.css' %}" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
-    <link href="{% static 'vendor/fontawesome/css/all.min.css' %}" rel="stylesheet">
+    <link href="{% static 'vendor/fontawesome/css/all.min.css' %}" rel="stylesheet" onerror="this.href='https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css'">
     
     <!-- Tailwind CSS dynamic configuration -->
     <script>
         window.tailwind = window.tailwind || {};
         tailwind.config = {
             darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        primary: 'var(--primary)',
+                        'primary-light': 'var(--primary-light)',
+                        'primary-dark': 'var(--primary-dark)',
+                        'primary-rgba': 'var(--primary-rgba)',
+                        main: 'var(--bg-main)',
+                        card: 'var(--card-bg)',
+                    }
+                }
+            }
         }
     </script>
-    <!-- Tailwind CSS dynamic engine -->
     <script src="{% static 'vendor/tailwind/tailwind.min.js' %}"></script>
     
     <!-- CSS del Sistema Modular y Material Design 3 -->
-    <link href="{% static 'css/base.css' %}?v=3.1.0" rel="stylesheet">
-    <link href="{% static 'css/themes.css' %}?v=3.1.0" rel="stylesheet">
-    <link href="{% static 'css/material-m3.css' %}?v=1.0.0" rel="stylesheet">
-    <!-- SweetAlert2 CSS y Anulaciones Locales -->
+    <link href="{% static 'css/base.css' %}?v=3.7.0" rel="stylesheet">
+    <link href="{% static 'css/themes.css' %}?v=3.2.0" rel="stylesheet">
+    <link href="{% static 'css/material-m3.css' %}?v=1.1.0" rel="stylesheet">
     <link href="{% static 'vendor/sweetalert2/sweetalert2.min.css' %}" rel="stylesheet">
-    <link href="{% static 'css/libs/sweetalert.css' %}?v=1.1.0" rel="stylesheet">
+    <link href="{% static 'css/libs/sweetalert.css' %}?v=1.2.0" rel="stylesheet">
+    
+    <!-- CSS Crítico de la Pantalla de Carga (Zero FOUC Preloader) -->
+    <style id="preloader-critical-css">
+        #system-preloader {
+            position: fixed !important;
+            inset: 0 !important;
+            z-index: 999999 !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            background-color: var(--bg-main, #f0faf8);
+            opacity: 1;
+            visibility: visible;
+            transition: opacity 0.45s cubic-bezier(0.4, 0, 0.2, 1), visibility 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        :root[data-mode="dark"] #system-preloader {
+            background-color: #09090b !important;
+        }
+        #system-preloader.preloader-loaded {
+            opacity: 0 !important;
+            visibility: hidden !important;
+            pointer-events: none !important;
+        }
+        .preloader-img {
+            max-width: 130px !important;
+            max-height: 80px !important;
+            object-fit: contain !important;
+        }
+        .preloader-card {
+            max-width: 90vw !important;
+            box-sizing: border-box !important;
+        }
+    </style>
     
     {% block extra_css %}{% endblock %}
-    
-    <script>
-        (function() {
-            const savedMode = localStorage.getItem('cm-mode') || 'light';
-            const savedColor = localStorage.getItem('cm-theme') || 'teal';
-            const savedFontScale = localStorage.getItem('cm-font-scale') || '100';
-            const savedDevicePreset = localStorage.getItem('cm-device-preset') || 'laptop';
-            
-            let effectiveMode = savedMode;
-            if (savedMode === 'device') {
-                effectiveMode = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-            }
-            
-            document.documentElement.setAttribute('data-mode', effectiveMode);
-            document.documentElement.setAttribute('data-theme', savedColor);
-            document.documentElement.setAttribute('data-device-preset', savedDevicePreset);
-            document.documentElement.style.setProperty('--app-font-scale', (parseFloat(savedFontScale) / 100).toString());
-            
-            if (effectiveMode === 'dark') {
-                document.documentElement.classList.add('dark');
-                const metaScheme = document.querySelector('meta[name="color-scheme"]');
-                if (metaScheme) metaScheme.setAttribute('content', 'dark');
-            } else {
-                document.documentElement.classList.remove('dark');
-                const metaScheme = document.querySelector('meta[name="color-scheme"]');
-                if (metaScheme) metaScheme.setAttribute('content', 'light');
-            }
-        })();
-    </script>
 </head>
 <body class="bg-main text-slate-800 dark:text-slate-100 antialiased font-sans system-layout">
+
+    <!-- Pantalla de Carga Global del Sistema (System Preloader) -->
+    <div id="system-preloader" class="system-preloader" aria-label="Cargando sistema">
+        <div class="preloader-backdrop"></div>
+        <div class="preloader-card">
+            <!-- Icono médico con efecto de pulso radiante -->
+            <div class="preloader-icon-container">
+                <div class="preloader-glow-ring"></div>
+                <div class="preloader-glow-ring ring-2"></div>
+                <div class="preloader-avatar">
+                    {% if clinica_actual and clinica_actual.logo %}
+                        <img src="{{ clinica_actual.logo.url }}" alt="{{ clinica_actual.nombre }}" class="preloader-img" onerror="this.onerror=null; this.src='{% static 'img/icono.png' %}';">
+                    {% else %}
+                        <img src="{% static 'img/icono.png' %}" alt="Centro Médico" class="preloader-img">
+                    {% endif %}
+                </div>
+                <div class="preloader-status-dot"></div>
+            </div>
+
+            <!-- Identidad de la Clínica y Estado -->
+            <div class="preloader-text-group">
+                <h3 class="preloader-clinic-name">{{ clinica_actual.nombre|default:"CENTRO MÉDICO ESCÓBAR" }}</h3>
+                <div class="preloader-status-container">
+                    <span class="preloader-status-msg">Iniciando sistema de salud...</span>
+                </div>
+            </div>
+
+            <!-- Barra de Progreso Indeterminada -->
+            <div class="preloader-progress-track">
+                <div class="preloader-progress-indicator"></div>
+            </div>
+
+            <!-- Trazo ECG Médico Animado -->
+            <div class="preloader-ecg-box" aria-hidden="true">
+                <svg class="preloader-ecg-svg" viewBox="0 0 160 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path class="ecg-path" d="M0 16 L45 16 L52 4 L60 28 L68 10 L75 22 L82 16 L160 16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            </div>
+        </div>
+    </div>
 
     <!-- Efecto de Luces y Difuminados de Fondo (Estilo Antigravity Ambient Glow) -->
     <div class="glow-blob glow-blob-1 no-print"></div>
@@ -74,15 +237,15 @@
         <div id="report-config-data" class="hidden"
              data-title="{{ report_config.titulo|default:'CENTRO MÉDICO' }}"
              data-subtitle="{{ report_config.subtitulo|default:'Gestión de Salud Integral de Excelencia' }}"
-             data-logo="{% if report_config.logo %}{{ report_config.logo.url }}{% elif clinica_actual.logo %}{{ clinica_actual.logo.url }}{% endif %}"
+             data-logo="{% if report_config.mostrar_logo %}{% if report_config.centro_medico and report_config.centro_medico.logo %}{{ report_config.centro_medico.logo.url }}{% elif clinica_actual and clinica_actual.logo %}{{ clinica_actual.logo.url }}{% endif %}{% endif %}"
              data-mostrar-logo="{% if report_config.mostrar_logo %}true{% else %}false{% endif %}"
              data-mostrar-sede="{% if report_config.mostrar_sede %}true{% else %}false{% endif %}"
              data-mostrar-fecha="{% if report_config.mostrar_fecha %}true{% else %}false{% endif %}"
-             data-nit="{% if report_config.nit %}{{ report_config.nit }}{% elif clinica_actual.nit %}{{ clinica_actual.nit }}{% endif %}"
-             data-telefono="{% if report_config.telefono %}{{ report_config.telefono }}{% elif clinica_actual.telefono %}{{ clinica_actual.telefono }}{% endif %}"
-             data-direccion="{% if report_config.direccion %}{{ report_config.direccion }}{% elif clinica_actual.direccion %}{{ clinica_actual.direccion }}{% endif %}"
-             data-sede-nombre="{{ clinica_actual.nombre }}"
-             data-es-principal="{% if clinica_actual.es_principal %}true{% else %}false{% endif %}"
+             data-nit="{% if report_config.centro_medico %}{{ report_config.centro_medico.nit|default:'' }}{% elif clinica_actual %}{{ clinica_actual.nit|default:'' }}{% endif %}"
+             data-telefono="{% if report_config.centro_medico %}{{ report_config.centro_medico.telefono|default:'' }}{% elif clinica_actual %}{{ clinica_actual.telefono|default:'' }}{% endif %}"
+             data-direccion="{% if report_config.centro_medico %}{{ report_config.centro_medico.direccion|default:'' }}{% elif clinica_actual %}{{ clinica_actual.direccion|default:'' }}{% endif %}"
+             data-sede-nombre="{% if report_config.centro_medico %}{{ report_config.centro_medico.nombre }}{% elif clinica_actual %}{{ clinica_actual.nombre }}{% endif %}"
+             data-es-principal="{% if report_config.centro_medico %}{% if report_config.centro_medico.es_principal %}true{% else %}false{% endif %}{% elif clinica_actual %}{% if clinica_actual.es_principal %}true{% else %}false{% endif %}{% endif %}"
              data-usar-color-tema="{% if report_config.usar_color_tema %}true{% else %}false{% endif %}">
         </div>
         <!-- Contenedor principal de Flexbox sin scroll global en el body -->
@@ -97,8 +260,34 @@
                 {% include 'layouts/topbar.html' %}
                 
                 <!-- Área de Contenido Escroleable de forma independiente -->
-                <div class="flex-1 overflow-y-auto p-4 md:p-6" id="main-content-scrollable">
-                    {% block content %}{% endblock %}
+                <div class="flex-1 overflow-y-auto" id="main-content-scrollable">
+                    
+                    <!-- Hope UI Banner Superior de Bienvenida (Estilo Hope UI Dashboard) -->
+                    {% block welcome_banner %}
+                    <div class="hope-welcome-banner relative overflow-hidden rounded-b-[24px] sm:rounded-b-[32px] pt-6 sm:pt-8 pb-14 sm:pb-20 px-4 sm:px-6 md:px-10 text-white shadow-md transition-all duration-300">
+                        <div class="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4">
+                            <div>
+                                <h2 class="text-xl sm:text-2xl md:text-3xl font-black tracking-tight text-white mb-1 break-words">
+                                    Bienvenido, {{ user.persona.get_nombre_completo|default:user.email }}
+                                </h2>
+                                <p class="text-xs sm:text-sm font-medium text-white/80 m-0">
+                                    {{ user.email }} • <span class="font-bold uppercase tracking-wider text-white/90">{{ clinica_actual.nombre|default:"Centro Médico Escóbar" }}</span>
+                                </p>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <span class="bg-white/20 backdrop-blur-md border border-white/30 text-white font-black text-xs px-3.5 py-1.5 rounded-full flex items-center gap-1.5 shadow-xs uppercase tracking-wider">
+                                    <i class="fa-solid fa-shield-halved text-xs"></i>
+                                    {{ user.get_role_display|default:"Usuario" }}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    {% endblock welcome_banner %}
+
+                    <!-- Contenedor Principal Solapado sobre el Banner (-mt-8 sm:-mt-14) -->
+                    <div class="relative z-10 -mt-8 sm:-mt-14 px-3 sm:px-4 md:px-8 pb-8">
+                        {% block content %}{% endblock %}
+                    </div>
                 </div>
             </div>
             
@@ -111,10 +300,13 @@
         {% block public_content %}{% endblock %}
     {% endif %}
 
+    <!-- Contenedor Dedicado de Ventanas Modales (Fuera de contextos de apilamiento relativos) -->
+    {% block modals %}{% endblock %}
+
     <!-- Scripts Base -->
     <script src="{% static 'vendor/jquery/jquery.min.js' %}"></script>
     <script src="{% static 'vendor/bootstrap/js/bootstrap.bundle.min.js' %}"></script>
-    <script src="{% static 'js/theme-engine.js' %}?v=1.3.0"></script>
+    <script src="{% static 'js/theme-engine.js' %}?v=1.4.0"></script>
     
     <!-- SweetAlert2 JS Library -->
     <script src="{% static 'vendor/sweetalert2/sweetalert2.all.min.js' %}"></script>
@@ -143,6 +335,74 @@
         }
     </script>
     <script src="{% static 'js/pwa-install.js' %}?v=1.0.0"></script>
+
+    <!-- Controlador de Pantalla de Carga (Global System Preloader Controller) -->
+    <script>
+        (function() {
+            const preloader = document.getElementById('system-preloader');
+            if (!preloader) return;
+
+            let isDismissed = false;
+
+            function dismissPreloader() {
+                if (isDismissed) return;
+                isDismissed = true;
+                preloader.classList.add('preloader-loaded');
+                setTimeout(function() {
+                    preloader.style.setProperty('display', 'none', 'important');
+                }, 480);
+            }
+
+            // Ocultar suavemente cuando la página y sus recursos (imágenes, fuentes, css) estén cargados
+            if (document.readyState === 'complete') {
+                setTimeout(dismissPreloader, 280);
+            } else {
+                window.addEventListener('load', function() {
+                    setTimeout(dismissPreloader, 280);
+                });
+            }
+
+            // Salvaguarda: Forzar ocultamiento tras 3.5 segundos en caso de lentitud de red externa
+            setTimeout(dismissPreloader, 3500);
+
+            // BFCache: Asegurar ocultamiento si el usuario usa los botones Atrás / Adelante del navegador
+            window.addEventListener('pageshow', function(e) {
+                if (e.persisted) {
+                    dismissPreloader();
+                }
+            });
+
+            // Transición fluida al navegar en enlaces internos del sistema
+            document.addEventListener('click', function(e) {
+                const link = e.target.closest('a');
+                if (!link) return;
+                const href = link.getAttribute('href');
+                if (!href) return;
+
+                // Omitir enlaces hash, javascript, modales, descargas y enlaces en nueva pestaña
+                if (href.startsWith('#') || 
+                    href.startsWith('javascript:') || 
+                    link.getAttribute('target') === '_blank' || 
+                    link.hasAttribute('download') || 
+                    link.getAttribute('data-bs-toggle') || 
+                    link.hasAttribute('data-no-preloader') ||
+                    e.ctrlKey || e.metaKey || e.shiftKey) {
+                    return;
+                }
+
+                // Si es navegación a otra página interna del sistema
+                if (href.startsWith('/') || href.startsWith(window.location.origin)) {
+                    if (link.pathname === window.location.pathname && link.search === window.location.search) {
+                        return;
+                    }
+                    preloader.style.display = 'flex';
+                    preloader.offsetHeight; // Forzar reflow
+                    preloader.classList.remove('preloader-loaded');
+                    isDismissed = false;
+                }
+            });
+        })();
+    </script>
     {% block extra_js %}{% endblock %}
 </body>
 </html>

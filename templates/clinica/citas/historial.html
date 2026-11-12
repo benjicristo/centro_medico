@@ -1,0 +1,649 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Historial de Citas Médicas - Agenda Médica{% endblock %}
+{% block breadcrumb %}Agenda Médica / Historial de Citas{% endblock %}
+
+{% block extra_css %}
+<style>
+    .historial-card {
+        transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.2s ease;
+    }
+    .historial-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 12px 24px -6px rgba(0, 0, 0, 0.1);
+        border-color: var(--primary) !important;
+    }
+    .avatar-iniciales-small {
+        width: 2.5rem;
+        height: 2.5rem;
+        border-radius: 50%;
+        background-color: var(--primary-rgba);
+        color: var(--primary);
+        font-weight: 900;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 2px solid var(--primary);
+        font-size: 0.95rem;
+    }
+    .tab-btn-custom {
+        transition: all 0.2s ease;
+    }
+    .tab-btn-custom.active {
+        background-color: var(--primary) !important;
+        color: #ffffff !important;
+        box-shadow: 0 4px 12px var(--primary-rgba);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto space-y-6">
+
+    <!-- Tarjeta Contenedora Principal Hope UI -->
+    <div class="p-4 sm:p-6 md:p-8 rounded-2xl sm:rounded-[28px] bg-card border border-card shadow-lg transition-all duration-300 space-y-6">
+
+        <!-- Cabecera Unificada -->
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-card pb-5">
+            {% if modo == 'paciente' and paciente_seleccionado %}
+            <div class="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
+                <div class="w-12 h-12 rounded-2xl bg-primary-rgba text-primary font-black flex items-center justify-center text-lg border border-primary/20 shrink-0 shadow-xs">
+                    {{ paciente_seleccionado.nombre_completo|first|default:"P"|upper }}
+                </div>
+                <div class="min-w-0 flex-1 space-y-1">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-[11px] font-black text-muted-custom uppercase tracking-wider flex items-center gap-1.5">
+                            <i class="fa-solid fa-clock-rotate-left text-primary"></i> Historial Clínico
+                        </span>
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-primary text-white shadow-xs">
+                            Expediente Activo
+                        </span>
+                    </div>
+                    <h1 class="text-base sm:text-lg md:text-xl font-black text-title-custom m-0 uppercase tracking-tight truncate">
+                        {{ paciente_seleccionado.nombre_completo }}
+                    </h1>
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-custom font-semibold">
+                        <span><i class="fa-regular fa-id-card text-primary mr-1"></i> Doc: <strong>{{ paciente_seleccionado.ci }}</strong></span>
+                        <span><i class="fa-solid fa-phone text-primary mr-1"></i> Tel: {{ paciente_seleccionado.telefono|default:"Sin teléfono" }}</span>
+                        {% if paciente_seleccionado.email %}<span class="hidden md:inline"><i class="fa-solid fa-envelope text-primary mr-1"></i> {{ paciente_seleccionado.email }}</span>{% endif %}
+                    </div>
+                </div>
+            </div>
+            {% else %}
+            <div class="space-y-1">
+                <div class="flex items-center gap-2.5">
+                    <span class="p-2 sm:p-2.5 rounded-2xl bg-primary-rgba text-primary text-lg sm:text-xl flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-chart-pie"></i>
+                    </span>
+                    <h1 class="text-lg sm:text-xl md:text-2xl font-black text-title-custom m-0 tracking-tight">
+                        Auditoría General de Citas Médicas
+                    </h1>
+                </div>
+                <p class="text-xs text-muted-custom font-medium m-0 sm:pl-11">
+                    Supervisión global de consultas concluidas, inasistencias y cancelaciones de la clínica.
+                </p>
+            </div>
+            {% endif %}
+
+            <!-- Botones Superiores -->
+            <div class="flex flex-wrap items-center gap-2 self-start lg:self-auto shrink-0">
+                {% if is_admin_recep and paciente_seleccionado %}
+                <a href="{% url 'agenda_hub' %}?cambiar_paciente=1" class="btn btn-sm btn-outline-danger px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs" title="Finalizar atención y seleccionar otro paciente">
+                    <i class="fa-solid fa-user-pen"></i>
+                    <span>Cambiar Paciente</span>
+                </a>
+                {% endif %}
+                <a href="{% url 'citas_programadas' %}" class="btn btn-sm btn-primary px-3.5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-xs flex items-center gap-1.5">
+                    <i class="fa-solid fa-clipboard-check"></i>
+                    <span>Ver Programadas</span>
+                </a>
+                <a href="{% url 'agenda_hub' %}" class="btn btn-sm btn-outline-secondary px-3.5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 shadow-xs">
+                    <i class="fa-solid fa-arrow-left"></i>
+                    <span>Volver a Agenda</span>
+                </a>
+            </div>
+        </div>
+
+        <!-- ===================================================================== -->
+        <!-- CONTROL DE ROLES: RECEPCIÓN Y ADMINISTRADOR                          -->
+        <!-- ===================================================================== -->
+        {% if is_admin_recep %}
+        <!-- Barra de Pestañas Hope UI -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-b border-card pb-3">
+            <div class="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
+                <!-- Pestaña 1: Historial por Paciente -->
+                <a href="?modo=paciente" 
+                   class="tab-btn-custom px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 border border-card whitespace-nowrap {% if modo == 'paciente' %}active bg-primary text-white{% else %}bg-card text-subtitle-custom hover:bg-slate-500/10{% endif %}">
+                    <i class="fa-solid fa-user-clock"></i>
+                    <span>Historial del Paciente</span>
+                </a>
+
+                <!-- Pestaña 2: Auditoría General -->
+                <a href="?modo=global" 
+                   class="tab-btn-custom px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 border border-card whitespace-nowrap {% if modo == 'global' %}active bg-primary text-white{% else %}bg-card text-subtitle-custom hover:bg-slate-500/10{% endif %}">
+                    <i class="fa-solid fa-chart-pie"></i>
+                    <span>Auditoría General</span>
+                </a>
+            </div>
+
+            <!-- Selector de Vista: Lista vs Tarjetas (En cristiano!) -->
+            <div class="flex items-center gap-1.5 self-end sm:self-auto bg-slate-500/10 p-1 rounded-xl border border-card">
+                <button type="button" id="btn-vista-lista" onclick="cambiarVistaModoHistorial('lista')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 bg-card text-title-custom shadow-xs">
+                    <i class="fa-solid fa-list-ul"></i>
+                    <span>Lista</span>
+                </button>
+                <button type="button" id="btn-vista-tarjetas" onclick="cambiarVistaModoHistorial('tarjetas')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 text-muted-custom hover:text-title-custom">
+                    <i class="fa-solid fa-grip"></i>
+                    <span>Tarjetas</span>
+                </button>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- MODO 1: HISTORIAL POR PACIENTE -->
+        {% if modo == 'paciente' %}
+        <div class="space-y-4">
+            <!-- Cuadrícula de Métricas del Paciente -->
+            {% if stats_paciente %}
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div class="p-3.5 rounded-2xl bg-card border border-card shadow-xs text-center">
+                    <span class="text-[10px] font-black uppercase text-muted-custom block">Historial Total</span>
+                    <span class="text-xl font-black text-title-custom block mt-0.5">{{ stats_paciente.total }}</span>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-card border border-card shadow-xs text-center">
+                    <span class="text-[10px] font-black uppercase text-emerald-600 dark:text-emerald-400 block">Atendidas</span>
+                    <span class="text-xl font-black text-emerald-600 dark:text-emerald-400 block mt-0.5">{{ stats_paciente.atendidas }}</span>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-card border border-card shadow-xs text-center">
+                    <span class="text-[10px] font-black uppercase text-rose-600 dark:text-rose-400 block">Canceladas</span>
+                    <span class="text-xl font-black text-rose-600 dark:text-rose-400 block mt-0.5">{{ stats_paciente.canceladas }}</span>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-card border border-card shadow-xs text-center">
+                    <span class="text-[10px] font-black uppercase text-amber-600 dark:text-amber-400 block">Inasistencias</span>
+                    <span class="text-xl font-black text-amber-600 dark:text-amber-400 block mt-0.5">{{ stats_paciente.inasistencias }}</span>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        <!-- MODO 2: AUDITORÍA GENERAL (Filtros Limpios sin botones excesivos) -->
+        {% if modo == 'global' %}
+        <div class="p-4 sm:p-5 rounded-2xl bg-slate-500/5 border border-card space-y-3">
+            <span class="text-xs font-black uppercase tracking-wider text-title-custom flex items-center gap-2">
+                <i class="fa-solid fa-filter text-primary"></i> Filtros de Auditoría Institucional
+            </span>
+
+            <form method="GET" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <input type="hidden" name="modo" value="global">
+
+                <div class="space-y-1">
+                    <label class="text-[10px] font-black uppercase text-muted-custom">Médico</label>
+                    <select name="medico_id" class="form-select rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom py-2">
+                        <option value="">-- Todos los Médicos --</option>
+                        {% for m in medicos %}
+                            <option value="{{ m.id }}" {% if request.GET.medico_id == m.id|stringformat:"s" %}selected{% endif %}>
+                                Dr. {{ m.persona.get_nombre_completo|default:m.email }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="space-y-1">
+                    <label class="text-[10px] font-black uppercase text-muted-custom">Estado de Cita</label>
+                    <select name="estado" class="form-select rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom py-2">
+                        <option value="">-- Todos los Estados --</option>
+                        <option value="ATENDIDA" {% if request.GET.estado == 'ATENDIDA' %}selected{% endif %}>Atendida</option>
+                        <option value="CANCELADA" {% if request.GET.estado == 'CANCELADA' %}selected{% endif %}>Cancelada</option>
+                        <option value="NO_ASISTIO" {% if request.GET.estado == 'NO_ASISTIO' %}selected{% endif %}>Inasistencia</option>
+                    </select>
+                </div>
+
+                <div class="space-y-1">
+                    <label class="text-[10px] font-black uppercase text-muted-custom">Fecha Desde</label>
+                    <input type="date" name="fecha_desde" value="{{ request.GET.fecha_desde|default:'' }}" class="form-control rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom py-2">
+                </div>
+
+                <div class="space-y-1">
+                    <label class="text-[10px] font-black uppercase text-muted-custom">Fecha Hasta</label>
+                    <input type="date" name="fecha_hasta" value="{{ request.GET.fecha_hasta|default:'' }}" class="form-control rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom py-2">
+                </div>
+
+                <div class="sm:col-span-2 lg:col-span-4 flex items-center justify-end gap-2 pt-1">
+                    {% if request.GET.medico_id or request.GET.estado or request.GET.fecha_desde or request.GET.fecha_hasta %}
+                    <a href="?modo=global" class="btn btn-outline-secondary px-4 py-2 rounded-xl text-xs font-bold">
+                        Limpiar Filtros
+                    </a>
+                    {% endif %}
+                    <button type="submit" class="btn btn-primary px-5 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5">
+                        <i class="fa-solid fa-magnifying-glass"></i> Aplicar Filtros
+                    </button>
+                </div>
+            </form>
+        </div>
+        {% endif %}
+
+        <!-- ===================================================================== -->
+        <!-- MODO PACIENTE PERSONAL: Métricas y Listado                            -->
+        <!-- ===================================================================== -->
+        {% if is_paciente and stats_paciente %}
+        <div class="space-y-4">
+            <div class="flex items-center justify-between border-b border-card pb-3">
+                <span class="text-xs font-black uppercase tracking-wider text-muted-custom flex items-center gap-2">
+                    <i class="fa-solid fa-folder-open text-primary"></i> Mi Expediente Clínico de Citas
+                </span>
+
+                <div class="flex items-center gap-1.5 bg-slate-500/10 p-1 rounded-xl border border-card">
+                    <button type="button" id="btn-vista-lista" onclick="cambiarVistaModoHistorial('lista')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 bg-card text-title-custom shadow-xs">
+                        <i class="fa-solid fa-list-ul"></i>
+                        <span>Lista</span>
+                    </button>
+                    <button type="button" id="btn-vista-tarjetas" onclick="cambiarVistaModoHistorial('tarjetas')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 text-muted-custom hover:text-title-custom">
+                        <i class="fa-solid fa-grip"></i>
+                        <span>Tarjetas</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Cuadrícula de Métricas Personales -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div class="p-3.5 rounded-2xl bg-card border border-card text-center shadow-xs">
+                    <span class="text-[10px] font-black uppercase text-muted-custom block">Total Atenciones</span>
+                    <span class="text-xl font-black text-title-custom block mt-0.5">{{ stats_paciente.total }}</span>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-center shadow-xs">
+                    <span class="text-[10px] font-black uppercase text-emerald-600 dark:text-emerald-400 block">Completadas</span>
+                    <span class="text-xl font-black text-emerald-600 dark:text-emerald-400 block mt-0.5">{{ stats_paciente.atendidas }}</span>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-center shadow-xs">
+                    <span class="text-[10px] font-black uppercase text-rose-600 dark:text-rose-400 block">Canceladas</span>
+                    <span class="text-xl font-black text-rose-600 dark:text-rose-400 block mt-0.5">{{ stats_paciente.canceladas }}</span>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-center shadow-xs">
+                    <span class="text-[10px] font-black uppercase text-amber-600 dark:text-amber-400 block">Inasistencias</span>
+                    <span class="text-xl font-black text-amber-600 dark:text-amber-400 block mt-0.5">{{ stats_paciente.inasistencias }}</span>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- ===================================================================== -->
+        <!-- LISTADO DE HISTORIAL: LISTA (PREDETERMINADA) Y TARJETAS               -->
+        <!-- ===================================================================== -->
+        {% if citas %}
+
+            <!-- 1. VISTA EN LISTA (PREDETERMINADA PARA HISTORIAL) -->
+            <div id="contenedor-lista" class="rounded-2xl bg-card border border-card shadow-xs overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="table table-hover align-middle w-full min-w-[850px] text-xs text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-card text-[10px] font-black uppercase tracking-wider text-muted-custom bg-slate-500/5">
+                                <th class="py-3.5 px-4">Ficha / Código</th>
+                                <th class="py-3.5 px-4">Fecha y Horario</th>
+                                <th class="py-3.5 px-4">Paciente</th>
+                                <th class="py-3.5 px-4">Servicio / Médico</th>
+                                <th class="py-3.5 px-4">Consultorio</th>
+                                <th class="py-3.5 px-4">Estado</th>
+                                <th class="py-3.5 px-4 text-right">Comprobante</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-card font-medium">
+                            {% for c in citas %}
+                            <tr class="hover:bg-slate-500/5 transition-colors">
+                                <td class="py-3 px-4 whitespace-nowrap">
+                                    <span class="font-black text-title-custom block text-sm leading-none"># {{ c.numero_ficha|stringformat:"02d" }}</span>
+                                    <span class="text-[10px] text-muted-custom font-mono mt-0.5 block">{{ c.codigo_cita }}</span>
+                                </td>
+                                <td class="py-3 px-4 whitespace-nowrap">
+                                    <span class="font-bold text-title-custom block">{{ c.fecha|date:"d/m/Y" }}</span>
+                                    <span class="text-[11px] text-muted-custom">{{ c.hora_inicio|time:"H:i" }} - {{ c.hora_fin|time:"H:i" }}</span>
+                                </td>
+                                <td class="py-3 px-4 min-w-[160px]">
+                                    <span class="font-black text-title-custom block">{{ c.paciente.persona.get_nombre_completo|default:c.paciente.email }}</span>
+                                    <span class="text-[10px] text-muted-custom">Doc: {{ c.paciente.persona.get_documento_formateado|default:"-" }}</span>
+                                </td>
+                                <td class="py-3 px-4 min-w-[160px]">
+                                    <span class="font-bold text-primary block uppercase">{{ c.tipo_atencion }}</span>
+                                    <span class="text-subtitle-custom text-[11px]">Dr. {{ c.medico.persona.get_nombre_completo|default:c.medico.email }}</span>
+                                </td>
+                                <td class="py-3 px-4 text-muted-custom whitespace-nowrap">
+                                    {{ c.consultorio.nombre|default:"-" }}
+                                </td>
+                                <td class="py-3 px-4 whitespace-nowrap">
+                                    {% if c.estado == 'ATENDIDA' %}
+                                        <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 inline-flex items-center gap-1">
+                                            <i class="fa-solid fa-circle-check text-[9px]"></i> Atendida
+                                        </span>
+                                    {% elif c.estado == 'CANCELADA' %}
+                                        <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 inline-flex items-center gap-1" title="{{ c.motivo_cancelacion|default:'Sin motivo especificado' }}">
+                                            <i class="fa-solid fa-ban text-[9px]"></i> Cancelada
+                                        </span>
+                                    {% elif c.estado == 'NO_ASISTIO' %}
+                                        <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 inline-flex items-center gap-1">
+                                            <i class="fa-solid fa-user-xmark text-[9px]"></i> Inasistencia
+                                        </span>
+                                    {% else %}
+                                        <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-500/10 text-muted-custom border border-card">
+                                            {{ c.get_estado_display }}
+                                        </span>
+                                    {% endif %}
+                                </td>
+                                <td class="py-3 px-4 text-right whitespace-nowrap">
+                                    <a href="{% url 'cita_ticket_view' c.codigo_cita %}" target="_blank" 
+                                       class="btn btn-sm btn-outline-secondary px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5" title="Ver Comprobante">
+                                        <i class="fa-solid fa-receipt"></i>
+                                        <span>Comprobante</span>
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 2. VISTA EN TARJETAS (ALTERNATIVA) -->
+            <div id="contenedor-tarjetas" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+                {% for c in citas %}
+                <div class="historial-card p-4 sm:p-5 rounded-2xl bg-card border border-card shadow-xs flex flex-col justify-between space-y-4">
+                    <div class="space-y-3">
+                        <div class="flex items-start justify-between gap-2 border-b border-card pb-3">
+                            <div>
+                                <span class="text-[10px] uppercase font-black text-muted-custom tracking-wider block">FICHA HISTÓRICA</span>
+                                <span class="text-2xl font-black text-title-custom block leading-none mt-1"># {{ c.numero_ficha|stringformat:"02d" }}</span>
+                                <span class="text-[10px] text-muted-custom font-mono mt-0.5 block">{{ c.codigo_cita }}</span>
+                            </div>
+                            <div>
+                                {% if c.estado == 'ATENDIDA' %}
+                                    <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 inline-flex items-center gap-1">
+                                        <i class="fa-solid fa-circle-check text-[9px]"></i> Atendida
+                                    </span>
+                                {% elif c.estado == 'CANCELADA' %}
+                                    <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 inline-flex items-center gap-1">
+                                        <i class="fa-solid fa-ban text-[9px]"></i> Cancelada
+                                    </span>
+                                {% elif c.estado == 'NO_ASISTIO' %}
+                                    <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 inline-flex items-center gap-1">
+                                        <i class="fa-solid fa-user-xmark text-[9px]"></i> Inasistencia
+                                    </span>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div class="space-y-2 text-xs">
+                            <div>
+                                <span class="text-[10px] font-bold text-muted-custom uppercase block">Paciente:</span>
+                                <span class="font-black text-title-custom block">{{ c.paciente.persona.get_nombre_completo|default:c.paciente.email }}</span>
+                                {% if c.paciente.persona.numero_documento %}
+                                    <span class="text-[11px] text-muted-custom">Doc: {{ c.paciente.persona.get_documento_formateado }}</span>
+                                {% endif %}
+                            </div>
+
+                            <div>
+                                <span class="text-[10px] font-bold text-muted-custom uppercase block">Servicio / Médico:</span>
+                                <span class="font-extrabold text-primary block uppercase">{{ c.tipo_atencion }}</span>
+                                <span class="text-subtitle-custom font-medium block">Dr. {{ c.medico.persona.get_nombre_completo|default:c.medico.email }}</span>
+                            </div>
+
+                            <div>
+                                <span class="text-[10px] font-bold text-muted-custom uppercase block">Fecha y Horario:</span>
+                                <span class="font-bold text-title-custom bg-slate-500/10 px-2.5 py-1 rounded-lg inline-flex items-center gap-1.5 mt-0.5">
+                                    <i class="fa-regular fa-calendar text-primary"></i> 
+                                    <span>{{ c.fecha|date:"d/m/Y" }}</span>
+                                    <span>&bull;</span>
+                                    <span>{{ c.hora_inicio|time:"H:i" }} - {{ c.hora_fin|time:"H:i" }}</span>
+                                </span>
+                            </div>
+
+                            {% if c.motivo_cancelacion %}
+                            <div class="p-2 rounded-xl bg-rose-500/10 border border-rose-500/20 text-[11px] text-rose-700 dark:text-rose-300">
+                                <span class="font-bold block text-[10px] uppercase">Motivo de Cancelación:</span>
+                                {{ c.motivo_cancelacion }}
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="pt-3 border-t border-card">
+                        <a href="{% url 'cita_ticket_view' c.codigo_cita %}" target="_blank" 
+                           class="w-full btn btn-sm btn-outline-secondary py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 min-h-[38px]">
+                            <i class="fa-solid fa-receipt"></i>
+                            <span>Ver Comprobante</span>
+                        </a>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+
+            <!-- ============================================================= -->
+            <!-- PAGINACIÓN ESTÁNDAR Y SELECTOR DE REGISTROS (EN CRISTIANO!)   -->
+            <!-- ============================================================= -->
+            <div class="p-4 rounded-2xl bg-card border border-card flex flex-col sm:flex-row items-center justify-between gap-4">
+                <!-- Selector de registros por página -->
+                <div class="flex items-center gap-2 text-xs text-muted-custom">
+                    <span>Mostrar</span>
+                    <select onchange="cambiarPerPageHistorial(this.value)" class="form-select text-xs py-1 px-2.5 rounded-xl bg-card border-card text-title-custom">
+                        <option value="5" {% if per_page == 5 %}selected{% endif %}>5</option>
+                        <option value="10" {% if per_page == 10 %}selected{% endif %}>10</option>
+                        <option value="25" {% if per_page == 25 %}selected{% endif %}>25</option>
+                        <option value="50" {% if per_page == 50 %}selected{% endif %}>50</option>
+                    </select>
+                    <span>registros por página</span>
+                </div>
+
+                <!-- Info de conteo -->
+                <div class="text-xs text-muted-custom font-medium">
+                    Mostrando {{ citas.start_index }} a {{ citas.end_index }} de {{ citas.paginator.count }} registros
+                </div>
+
+                <!-- Botones de Paginación < 1 2 > -->
+                <div class="flex items-center gap-1.5">
+                    {% if citas.has_previous %}
+                    <a href="?page={{ citas.previous_page_number }}&per_page={{ per_page }}{% if modo %}&modo={{ modo }}{% endif %}{% if paciente_seleccionado %}&paciente_id={{ paciente_seleccionado.id }}{% endif %}{% if request.GET.medico_id %}&medico_id={{ request.GET.medico_id }}{% endif %}{% if request.GET.estado %}&estado={{ request.GET.estado }}{% endif %}{% if request.GET.fecha_desde %}&fecha_desde={{ request.GET.fecha_desde }}{% endif %}{% if request.GET.fecha_hasta %}&fecha_hasta={{ request.GET.fecha_hasta }}{% endif %}" 
+                       class="w-8 h-8 rounded-xl border border-card bg-card text-title-custom hover:bg-slate-500/10 flex items-center justify-center text-xs font-bold transition-colors">
+                        <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                    </a>
+                    {% else %}
+                    <span class="w-8 h-8 rounded-xl border border-card bg-slate-500/5 text-muted-custom/40 flex items-center justify-center text-xs font-bold cursor-not-allowed">
+                        <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                    </span>
+                    {% endif %}
+
+                    {% for num in citas.paginator.page_range %}
+                        {% if citas.number == num %}
+                            <span class="w-8 h-8 rounded-xl bg-primary text-white flex items-center justify-center text-xs font-black shadow-xs">
+                                {{ num }}
+                            </span>
+                        {% elif num > citas.number|add:'-3' and num < citas.number|add:'3' %}
+                            <a href="?page={{ num }}&per_page={{ per_page }}{% if modo %}&modo={{ modo }}{% endif %}{% if paciente_seleccionado %}&paciente_id={{ paciente_seleccionado.id }}{% endif %}{% if request.GET.medico_id %}&medico_id={{ request.GET.medico_id }}{% endif %}{% if request.GET.estado %}&estado={{ request.GET.estado }}{% endif %}{% if request.GET.fecha_desde %}&fecha_desde={{ request.GET.fecha_desde }}{% endif %}{% if request.GET.fecha_hasta %}&fecha_hasta={{ request.GET.fecha_hasta }}{% endif %}" 
+                               class="w-8 h-8 rounded-xl border border-card bg-card text-title-custom hover:bg-slate-500/10 flex items-center justify-center text-xs font-bold transition-colors">
+                                {{ num }}
+                            </a>
+                        {% endif %}
+                    {% endfor %}
+
+                    {% if citas.has_next %}
+                    <a href="?page={{ citas.next_page_number }}&per_page={{ per_page }}{% if modo %}&modo={{ modo }}{% endif %}{% if paciente_seleccionado %}&paciente_id={{ paciente_seleccionado.id }}{% endif %}{% if request.GET.medico_id %}&medico_id={{ request.GET.medico_id }}{% endif %}{% if request.GET.estado %}&estado={{ request.GET.estado }}{% endif %}{% if request.GET.fecha_desde %}&fecha_desde={{ request.GET.fecha_desde }}{% endif %}{% if request.GET.fecha_hasta %}&fecha_hasta={{ request.GET.fecha_hasta }}{% endif %}" 
+                       class="w-8 h-8 rounded-xl border border-card bg-card text-title-custom hover:bg-slate-500/10 flex items-center justify-center text-xs font-bold transition-colors">
+                        <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                    </a>
+                    {% else %}
+                    <span class="w-8 h-8 rounded-xl border border-card bg-slate-500/5 text-muted-custom/40 flex items-center justify-center text-xs font-bold cursor-not-allowed">
+                        <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                    </span>
+                    {% endif %}
+                </div>
+            </div>
+
+        {% else %}
+            <!-- ESTADO VACÍO -->
+            <div class="p-10 sm:p-14 rounded-3xl bg-slate-500/5 border border-dashed border-card text-center space-y-3">
+                <div class="w-16 h-16 mx-auto rounded-3xl bg-slate-500/10 text-muted-custom flex items-center justify-center text-2xl">
+                    {% if modo == 'paciente' and not paciente_seleccionado %}
+                        <i class="fa-solid fa-user-magnifying-glass"></i>
+                    {% else %}
+                        <i class="fa-solid fa-folder-open"></i>
+                    {% endif %}
+                </div>
+
+                <div class="space-y-1">
+                    <h3 class="text-base font-black text-title-custom m-0">
+                        {% if modo == 'paciente' and not paciente_seleccionado %}
+                            Búsqueda de Paciente Requerida
+                        {% elif paciente_seleccionado %}
+                            El paciente aún no cuenta con historial de citas pasadas
+                        {% else %}
+                            No hay registros históricos de citas concluidas
+                        {% endif %}
+                    </h3>
+                    <p class="text-xs text-muted-custom max-w-md mx-auto m-0">
+                        {% if modo == 'paciente' and not paciente_seleccionado %}
+                            Ingrese el número de carnet o apellidos del paciente para consultar su expediente histórico de atenciones clínicas.
+                        {% elif paciente_seleccionado %}
+                            Todas las citas de este paciente se encuentran actualmente activas o aún no se ha registrado ninguna atención clínica concluida.
+                        {% else %}
+                            No se encontraron registros de citas atendidas, canceladas o inasistencias para los criterios indicados.
+                        {% endif %}
+                    </p>
+                </div>
+            </div>
+        {% endif %}
+
+    </div>
+
+</div>
+
+<!-- ========================================================================= -->
+<!-- MODAL: REGISTRAR NUEVO PACIENTE EN VENTANILLA (AJAX)                      -->
+<!-- ========================================================================= -->
+<div class="modal fade" id="modal-nuevo-paciente" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content rounded-3xl bg-card border border-card shadow-2xl p-2 sm:p-4">
+            <div class="modal-header border-b border-card pb-3">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-9 h-9 rounded-xl bg-primary-rgba text-primary flex items-center justify-center text-base">
+                        <i class="fa-solid fa-user-plus"></i>
+                    </span>
+                    <div>
+                        <h3 class="text-sm sm:text-base font-black text-title-custom m-0">Registrar Nuevo Paciente</h3>
+                        <p class="text-[11px] text-muted-custom m-0 font-medium">Registro rápido de ventanilla para emisión de fichas médicas.</p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+
+            <form id="form-nuevo-paciente" onsubmit="guardarNuevoPacienteAjaxHistorial(event)">
+                <div class="modal-body space-y-4 py-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="space-y-1">
+                            <label class="text-[11px] font-black uppercase text-title-custom">Nombres *</label>
+                            <input type="text" name="nombres" required class="form-control rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom" placeholder="Ej. Juan Carlos">
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-[11px] font-black uppercase text-title-custom">Apellido Paterno</label>
+                            <input type="text" name="apellido_paterno" class="form-control rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom" placeholder="Ej. Pérez">
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-[11px] font-black uppercase text-title-custom">Apellido Materno</label>
+                            <input type="text" name="apellido_materno" class="form-control rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom" placeholder="Ej. Mamani">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="space-y-1">
+                            <label class="text-[11px] font-black uppercase text-title-custom">Número de Documento (C.I.) *</label>
+                            <input type="text" name="numero_documento" required class="form-control rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom" placeholder="Ej. 1234567">
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-[11px] font-black uppercase text-title-custom">Expedido</label>
+                            <select name="expedido_pais" class="form-select rounded-xl text-xs bg-card border-card text-title-custom">
+                                <option value="LP">La Paz (LP)</option>
+                                <option value="CB">Cochabamba (CB)</option>
+                                <option value="SC">Santa Cruz (SC)</option>
+                                <option value="CH" selected>Chuquisaca (CH)</option>
+                                <option value="OR">Oruro (OR)</option>
+                                <option value="PT">Potosí (PT)</option>
+                                <option value="TJ">Tarija (TJ)</option>
+                                <option value="BE">Beni (BE)</option>
+                                <option value="PD">Pando (PD)</option>
+                            </select>
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-[11px] font-black uppercase text-title-custom">Teléfono / Celular</label>
+                            <input type="text" name="telefono" class="form-control rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom" placeholder="Ej. 71234567">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="space-y-1">
+                            <label class="text-[11px] font-black uppercase text-title-custom">Correo Electrónico (Opcional)</label>
+                            <input type="email" name="email" class="form-control rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom" placeholder="paciente@correo.com">
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-[11px] font-black uppercase text-title-custom">Género</label>
+                            <select name="genero" class="form-select rounded-xl text-xs bg-card border-card text-title-custom">
+                                <option value="M">Masculino</option>
+                                <option value="F">Femenino</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer border-t border-card pt-3 flex items-center justify-end gap-2">
+                    <button type="button" class="btn btn-outline-secondary px-4 py-2 rounded-xl text-xs font-bold" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" id="btn-submit-nuevo-paciente" class="btn btn-primary px-5 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2">
+                        <i class="fa-solid fa-save"></i> Registrar y Ver Historial
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // 1. CAMBIO DE VISTA ENTRE LISTA Y TARJETAS
+    function cambiarVistaModoHistorial(modo) {
+        const tarjetas = document.getElementById('contenedor-tarjetas');
+        const lista = document.getElementById('contenedor-lista');
+        const btnTarjetas = document.getElementById('btn-vista-tarjetas');
+        const btnLista = document.getElementById('btn-vista-lista');
+
+        if (!tarjetas || !lista) return;
+
+        if (modo === 'tarjetas') {
+            tarjetas.classList.remove('hidden');
+            lista.classList.add('hidden');
+            btnTarjetas.classList.add('bg-card', 'text-title-custom', 'shadow-xs');
+            btnTarjetas.classList.remove('text-muted-custom');
+            btnLista.classList.remove('bg-card', 'text-title-custom', 'shadow-xs');
+            btnLista.classList.add('text-muted-custom');
+            localStorage.setItem('vista_historial', 'tarjetas');
+        } else {
+            tarjetas.classList.add('hidden');
+            lista.classList.remove('hidden');
+            btnLista.classList.add('bg-card', 'text-title-custom', 'shadow-xs');
+            btnLista.classList.remove('text-muted-custom');
+            btnTarjetas.classList.remove('bg-card', 'text-title-custom', 'shadow-xs');
+            btnTarjetas.classList.add('text-muted-custom');
+            localStorage.setItem('vista_historial', 'lista');
+        }
+    }
+
+    // Restaurar preferencia guardada
+    document.addEventListener('DOMContentLoaded', () => {
+        const pref = localStorage.getItem('vista_historial');
+        if (pref === 'tarjetas') cambiarVistaModoHistorial('tarjetas');
+    });
+
+    // 2. CAMBIO DE REGISTROS POR PÁGINA
+    function cambiarPerPageHistorial(val) {
+        const url = new URL(window.location.href);
+        url.searchParams.set('per_page', val);
+        url.searchParams.set('page', '1');
+        window.location.href = url.toString();
+    }
+</script>
+{% endblock %}

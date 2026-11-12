@@ -1,55 +1,157 @@
 {% extends 'base.html' %}
-{% block title %}Inicio - Centro Médico{% endblock %}
+{% block title %}Inicio - Centro Médico Escóbar{% endblock %}
 {% block breadcrumb %}Inicio / Dashboard{% endblock %}
 
 {% block content %}
-<div class="space-y-6">
-    <!-- Welcome banner -->
-    <div class="p-6 rounded-2xl bg-card border border-card shadow-sm flex flex-col md:flex-row items-center justify-between gap-6 transition-all duration-300">
-        <div class="space-y-2 text-center md:text-left">
-            <h2 class="text-2xl font-black text-title-custom m-0">¡Bienvenido de nuevo al Centro Médico!</h2>
-            <p class="text-sm text-subtitle-custom font-medium m-0 mt-1">
-                Has iniciado sesión como <strong class="text-primary">{{ user.email }}</strong> con el rol de <strong>{{ user.get_role_display }}</strong>.
+<div class="space-y-5 sm:space-y-6">
+
+    <!-- Tarjeta de Bienvenida y Acciones Rápidas (Mobile First) -->
+    <div class="p-5 sm:p-6 md:p-7 rounded-2xl sm:rounded-3xl bg-card border border-card shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4 sm:gap-6 transition-all duration-300">
+        <div class="space-y-1.5 min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+                <h2 class="text-lg sm:text-xl md:text-2xl font-black text-title-custom m-0 tracking-tight">
+                    ¡Bienvenido al Sistema de Gestión Médica!
+                </h2>
+                {% if user.email_verificado %}
+                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                        <i class="fa-solid fa-circle-check"></i> Verificado
+                    </span>
+                {% endif %}
+            </div>
+            <p class="text-xs sm:text-sm text-subtitle-custom font-medium m-0 leading-relaxed">
+                Sesión activa como <strong class="text-primary font-bold">{{ user.email }}</strong> con rol <strong class="text-title-custom font-black">{{ user.get_role_display }}</strong>.
             </p>
         </div>
-        <div class="flex gap-3">
-            <a href="/admin/" class="btn btn-primary px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider shadow-md shadow-teal-500/10 flex items-center gap-2">
-                <i class="fa-solid fa-lock text-sm"></i> Django Admin
+
+        <div class="flex flex-col sm:flex-row gap-2.5 w-full md:w-auto shrink-0">
+            {% if not user.email_verificado %}
+                <a href="{% url 'solicitar_reenvio_verificacion' %}" class="btn btn-warning px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 shadow-xs w-full sm:w-auto">
+                    <i class="fa-solid fa-envelope-circle-check"></i>
+                    <span>Verificar mi Correo</span>
+                </a>
+            {% endif %}
+            {% if user.is_staff or user.role == 'ADMIN' %}
+                <a href="/admin/" class="btn btn-primary px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 w-full sm:w-auto">
+                    <i class="fa-solid fa-lock text-xs"></i>
+                    <span>Django Admin</span>
+                </a>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if not user.email_verificado %}
+    <!-- Alerta de Verificación de Correo (Semántica, Alto Contraste en Modo Claro y Oscuro) -->
+    <div class="p-4 sm:p-5 rounded-2xl bg-card border-2 border-amber-500/30 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 transition-all">
+        <div class="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
+            <div class="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center text-lg shrink-0 border border-amber-500/20">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <p class="text-xs sm:text-sm font-black text-title-custom m-0">
+                        Tu correo electrónico aún no está verificado
+                    </p>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                        Pendiente
+                    </span>
+                </div>
+                <p class="text-xs font-medium text-subtitle-custom m-0 mt-1 leading-relaxed">
+                    Confirma tu correo para recibir tus tickets de atención médica, recordatorios de citas y avisos de salud.
+                </p>
+            </div>
+        </div>
+        <a href="{% url 'solicitar_reenvio_verificacion' %}" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-sm shrink-0">
+            <i class="fa-solid fa-paper-plane text-xs"></i>
+            <span>Enviar Enlace de Verificación</span>
+        </a>
+    </div>
+    {% endif %}
+
+    <!-- Tarjetas de Información Rápida (M3) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 md:gap-5">
+        <div class="p-4 sm:p-5 rounded-2xl bg-card border border-card shadow-xs hover:shadow-md transition-all duration-200 flex items-center justify-between">
+            <div class="space-y-1 min-w-0">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-muted-custom m-0">Rol del Usuario</p>
+                <p class="text-base sm:text-lg font-black text-title-custom m-0 mt-0.5 truncate">{{ user.get_role_display }}</p>
+            </div>
+            <div class="w-11 h-11 rounded-xl bg-primary/10 text-primary flex items-center justify-center text-lg shrink-0 border border-primary/20">
+                <i class="fa-solid fa-user-shield"></i>
+            </div>
+        </div>
+
+        <div class="p-4 sm:p-5 rounded-2xl bg-card border border-card shadow-xs hover:shadow-md transition-all duration-200 flex items-center justify-between">
+            <div class="space-y-1 min-w-0">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-muted-custom m-0">Contacto</p>
+                <p class="text-base sm:text-lg font-black text-title-custom m-0 mt-0.5 truncate">{{ user.persona.telefono_principal|default:user.phone|default:"No registrado" }}</p>
+            </div>
+            <div class="w-11 h-11 rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center text-lg shrink-0 border border-blue-500/20">
+                <i class="fa-solid fa-phone"></i>
+            </div>
+        </div>
+
+        <div class="p-4 sm:p-5 rounded-2xl bg-card border border-card shadow-xs hover:shadow-md transition-all duration-200 flex items-center justify-between">
+            <div class="space-y-1 min-w-0">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-muted-custom m-0">Cédula de Identidad</p>
+                <p class="text-base sm:text-lg font-black text-title-custom m-0 mt-0.5 truncate">{{ user.persona.get_documento_formateado|default:"No registrada" }}</p>
+            </div>
+            <div class="w-11 h-11 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center text-lg shrink-0 border border-rose-500/20">
+                <i class="fa-solid fa-id-card"></i>
+            </div>
+        </div>
+    </div>
+
+    <!-- Accesos Rápidos Principales a Módulos Clínicos -->
+    <div class="space-y-3 pt-1">
+        <h3 class="text-xs font-black uppercase tracking-wider text-muted-custom m-0 flex items-center gap-2">
+            <i class="fa-solid fa-compass text-primary"></i> Accesos Rápidos
+        </h3>
+
+        <div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <a href="{% url 'agenda_hub' %}" class="p-4 rounded-2xl bg-card border border-card shadow-xs hover:shadow-md hover:border-primary/40 transition-all flex flex-col justify-between group">
+                <div class="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center text-lg mb-3 border border-primary/20 group-hover:scale-105 transition-transform">
+                    <i class="fa-solid fa-calendar-check"></i>
+                </div>
+                <div>
+                    <h4 class="text-xs sm:text-sm font-bold text-title-custom m-0 group-hover:text-primary transition-colors">Agenda Médica</h4>
+                    <p class="text-[11px] text-muted-custom m-0 mt-0.5 line-clamp-1">Citas y turnos</p>
+                </div>
+            </a>
+
+            {% if user.role == 'ADMIN' or user.role == 'RECEPCIONISTA' or user.is_superuser %}
+            <a href="{% url 'gestion_pacientes' %}" class="p-4 rounded-2xl bg-card border border-card shadow-xs hover:shadow-md hover:border-primary/40 transition-all flex flex-col justify-between group">
+                <div class="w-10 h-10 rounded-xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 flex items-center justify-center text-lg mb-3 border border-cyan-500/20 group-hover:scale-105 transition-transform">
+                    <i class="fa-solid fa-hospital-user"></i>
+                </div>
+                <div>
+                    <h4 class="text-xs sm:text-sm font-bold text-title-custom m-0 group-hover:text-primary transition-colors">Pacientes</h4>
+                    <p class="text-[11px] text-muted-custom m-0 mt-0.5 line-clamp-1">Directorio y registro</p>
+                </div>
+            </a>
+            {% endif %}
+
+            {% if user.role == 'ADMIN' or user.role == 'MEDICO' or user.is_superuser %}
+            <a href="{% url 'medico_especialidades' %}" class="p-4 rounded-2xl bg-card border border-card shadow-xs hover:shadow-md hover:border-primary/40 transition-all flex flex-col justify-between group">
+                <div class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-lg mb-3 border border-emerald-500/20 group-hover:scale-105 transition-transform">
+                    <i class="fa-solid fa-stethoscope"></i>
+                </div>
+                <div>
+                    <h4 class="text-xs sm:text-sm font-bold text-title-custom m-0 group-hover:text-primary transition-colors">Especialidades</h4>
+                    <p class="text-[11px] text-muted-custom m-0 mt-0.5 line-clamp-1">Servicios clínicos</p>
+                </div>
+            </a>
+            {% endif %}
+
+            <a href="{% url 'clinica_consultorios' %}" class="p-4 rounded-2xl bg-card border border-card shadow-xs hover:shadow-md hover:border-primary/40 transition-all flex flex-col justify-between group">
+                <div class="w-10 h-10 rounded-xl bg-violet-500/10 text-violet-600 dark:text-violet-400 flex items-center justify-center text-lg mb-3 border border-violet-500/20 group-hover:scale-105 transition-transform">
+                    <i class="fa-solid fa-door-open"></i>
+                </div>
+                <div>
+                    <h4 class="text-xs sm:text-sm font-bold text-title-custom m-0 group-hover:text-primary transition-colors">Consultorios</h4>
+                    <p class="text-[11px] text-muted-custom m-0 mt-0.5 line-clamp-1">Salas y distribución</p>
+                </div>
             </a>
         </div>
     </div>
 
-    <!-- Quick stats grid -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div class="p-5 rounded-2xl bg-card border border-card shadow-sm hover:-translate-y-1 transition-all duration-200 flex items-center justify-between">
-            <div class="space-y-1">
-                <p class="text-xs font-bold uppercase tracking-wider text-muted-custom m-0">Rol del Usuario</p>
-                <p class="text-xl font-black text-title-custom m-0 mt-1">{{ user.get_role_display }}</p>
-            </div>
-            <div class="w-12 h-12 rounded-xl bg-teal-500/10 flex items-center justify-center text-teal-600 dark:text-teal-400">
-                <i class="fa-solid fa-user-shield text-xl"></i>
-            </div>
-        </div>
-
-        <div class="p-5 rounded-2xl bg-card border border-card shadow-sm hover:-translate-y-1 transition-all duration-200 flex items-center justify-between">
-            <div class="space-y-1">
-                <p class="text-xs font-bold uppercase tracking-wider text-muted-custom m-0">Contacto</p>
-                <p class="text-xl font-black text-title-custom m-0 mt-1">{{ user.phone|default:"No registrado" }}</p>
-            </div>
-            <div class="w-12 h-12 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-500">
-                <i class="fa-solid fa-phone text-xl"></i>
-            </div>
-        </div>
-
-        <div class="p-5 rounded-2xl bg-card border border-card shadow-sm hover:-translate-y-1 transition-all duration-200 flex items-center justify-between">
-            <div class="space-y-1">
-                <p class="text-xs font-bold uppercase tracking-wider text-muted-custom m-0">Cédula de Identidad</p>
-                <p class="text-xl font-black text-title-custom m-0 mt-1">{{ user.persona.get_documento_formateado|default:"No registrada" }}</p>
-            </div>
-            <div class="w-12 h-12 rounded-xl bg-rose-500/10 flex items-center justify-center text-rose-500">
-                <i class="fa-solid fa-id-card text-xl"></i>
-            </div>
-        </div>
-    </div>
 </div>
 {% endblock %}

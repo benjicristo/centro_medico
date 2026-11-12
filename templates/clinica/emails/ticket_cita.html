@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Comprobante de Ficha Médica</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1e293b;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #f1f5f9; padding: 25px 10px;">
+        <tr>
+            <td align="center">
+                <!-- Ticket Wrapper (Looks like a thermal slip) -->
+                <table role="presentation" width="100%" max-width="440px" cellspacing="0" cellpadding="0" border="0" style="max-width: 440px; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08); border: 1px solid #e2e8f0;">
+                    
+                    <!-- Header -->
+                    <tr>
+                        <td style="padding: 24px 24px 16px; text-align: center; border-bottom: 2px dashed #cbd5e1;">
+                            <h1 style="margin: 0; font-size: 18px; font-weight: 800; color: #0f172a; text-transform: uppercase; letter-spacing: 0.5px;">
+                                {{ config_ticket.titulo|default:"CENTRO MÉDICO ESCÓBAR" }}
+                            </h1>
+                            <p style="margin: 4px 0 0; font-size: 11px; font-weight: 600; color: #0284c7; text-transform: uppercase;">
+                                {{ config_ticket.subtitulo|default:"Ficha de Atención Médica" }}
+                            </p>
+                            <p style="margin: 8px 0 0; font-size: 10px; color: #64748b;">
+                                Código de Reserva: <strong style="color: #0f172a; font-family: monospace; font-size: 12px;">{{ cita.codigo_cita }}</strong>
+                            </p>
+                        </td>
+                    </tr>
+
+                    <!-- Large Ticket Badge -->
+                    <tr>
+                        <td align="center" style="padding: 20px 24px 10px;">
+                            <div style="background-color: #f0fdf4; border: 2px solid #86efac; border-radius: 10px; padding: 12px 20px; display: inline-block;">
+                                <span style="display: block; font-size: 11px; font-weight: 700; color: #166534; text-transform: uppercase; letter-spacing: 1px;">NÚMERO DE FICHA</span>
+                                <span style="display: block; font-size: 32px; font-weight: 900; color: #15803d; line-height: 1.1;">#{{ cita.numero_ficha|stringformat:"02d" }}</span>
+                            </div>
+                        </td>
+                    </tr>
+
+                    <!-- Appointment Details -->
+                    <tr>
+                        <td style="padding: 15px 28px;">
+                            <table role="presentation" width="100%" cellspacing="0" cellpadding="6" border="0" style="font-size: 13px;">
+                                <tr>
+                                    <td style="color: #64748b; font-weight: 600; width: 38%;">Paciente:</td>
+                                    <td style="color: #0f172a; font-weight: 700;">{{ nombre_paciente }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="color: #64748b; font-weight: 600;">Servicio:</td>
+                                    <td style="color: #0f172a; font-weight: 700;">{{ cita.tipo_atencion }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="color: #64748b; font-weight: 600;">Médico:</td>
+                                    <td style="color: #0f172a; font-weight: 700;">Dr. {{ cita.medico.persona.get_nombre_completo|default:cita.medico.email }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="color: #64748b; font-weight: 600;">Consultorio:</td>
+                                    <td style="color: #0284c7; font-weight: 800;">
+                                        {% if cita.consultorio %}
+                                            {{ cita.consultorio.nombre }} (Piso {{ cita.consultorio.piso }})
+                                        {% else %}
+                                            Por asignar en recepción
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td style="color: #64748b; font-weight: 600;">Fecha de Cita:</td>
+                                    <td style="color: #0f172a; font-weight: 700;">{{ cita.fecha|date:"d/m/Y" }}</td>
+                                </tr>
+                                <tr>
+                                    <td style="color: #64748b; font-weight: 600;">Horario Asignado:</td>
+                                    <td style="color: #15803d; font-weight: 800; font-size: 14px;">
+                                        {{ cita.hora_inicio|time:"H:i" }} - {{ cita.hora_fin|time:"H:i" }}
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+
+                    <!-- Instructions and QR link button -->
+                    <tr>
+                        <td align="center" style="padding: 10px 24px 24px; border-top: 1px dashed #cbd5e1;">
+                            <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin: 10px auto;">
+                                <tr>
+                                    <td align="center" style="border-radius: 8px; background: #0f172a;">
+                                        <a href="{{ url_qr }}" target="_blank" style="display: inline-block; padding: 10px 24px; font-size: 12px; color: #ffffff; text-decoration: none; font-weight: 700; border-radius: 8px;">
+                                            Ver Ficha Digital y Código QR 📲
+                                        </a>
+                                    </td>
+                                </tr>
+                            </table>
+                            <p style="margin: 8px 0 0; font-size: 11px; color: #64748b; line-height: 1.4;">
+                                {{ config_ticket.mensaje_pie|linebreaksbr }}
+                            </p>
+                        </td>
+                    </tr>
+
+                    {% if config_ticket.mensaje_promocional %}
+                    <!-- Promotional Box -->
+                    <tr>
+                        <td style="background-color: #eff6ff; padding: 12px 24px; text-align: center; border-top: 1px solid #bfdbfe;">
+                            <p style="margin: 0; font-size: 11px; font-weight: 600; color: #1e40af;">
+                                💡 {{ config_ticket.mensaje_promocional }}
+                            </p>
+                        </td>
+                    </tr>
+                    {% endif %}
+
+                </table>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>

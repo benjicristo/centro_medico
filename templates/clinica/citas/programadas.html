@@ -1,0 +1,803 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}
+    {% if accion == 'reprogramar' %}
+        Reprogramación de Citas Médicas - Agenda Médica
+    {% else %}
+        Programaciones Realizadas - Agenda Médica
+    {% endif %}
+{% endblock %}
+
+{% block breadcrumb %}
+    Agenda Médica / {% if accion == 'reprogramar' %}Reprogramación{% else %}Programaciones Realizadas{% endif %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* Transiciones suaves para tarjetas y elementos interactivos */
+    .cita-card {
+        transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.2s ease;
+    }
+    .cita-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 12px 24px -6px rgba(0, 0, 0, 0.1);
+        border-color: var(--primary) !important;
+    }
+    .avatar-iniciales-small {
+        width: 2.5rem;
+        height: 2.5rem;
+        border-radius: 50%;
+        background-color: var(--primary-rgba);
+        color: var(--primary);
+        font-weight: 900;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 2px solid var(--primary);
+        font-size: 0.95rem;
+    }
+    /* Tabs Hope UI */
+    .tab-btn-custom {
+        transition: all 0.2s ease;
+    }
+    .tab-btn-custom.active {
+        background-color: var(--primary) !important;
+        color: #ffffff !important;
+        box-shadow: 0 4px 12px var(--primary-rgba);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto space-y-6">
+
+    <!-- Tarjeta Contenedora Principal Hope UI -->
+    <div class="p-4 sm:p-6 md:p-8 rounded-2xl sm:rounded-[28px] bg-card border border-card shadow-lg transition-all duration-300 space-y-6">
+
+        <!-- Cabecera Unificada -->
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-card pb-5">
+            {% if modo == 'paciente' and paciente_seleccionado %}
+            <!-- Contexto con Paciente Activo -->
+            <div class="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
+                <div class="w-12 h-12 rounded-2xl bg-primary-rgba text-primary font-black flex items-center justify-center text-lg border border-primary/20 shrink-0 shadow-xs">
+                    {{ paciente_seleccionado.nombre_completo|first|default:"P"|upper }}
+                </div>
+                <div class="min-w-0 flex-1 space-y-1">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-[11px] font-black text-muted-custom uppercase tracking-wider flex items-center gap-1.5">
+                            {% if accion == 'reprogramar' %}
+                                <i class="fa-solid fa-arrows-rotate text-amber-500"></i> Reprogramación de Citas
+                            {% else %}
+                                <i class="fa-solid fa-clipboard-check text-primary"></i> Programaciones Realizadas
+                            {% endif %}
+                        </span>
+                        {% if accion == 'reprogramar' %}
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 shadow-xs">
+                            Modo Reprogramación
+                        </span>
+                        {% else %}
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-primary text-white shadow-xs">
+                            Paciente Asignado
+                        </span>
+                        {% endif %}
+                    </div>
+                    <h1 class="text-base sm:text-lg md:text-xl font-black text-title-custom m-0 uppercase tracking-tight truncate">
+                        {{ paciente_seleccionado.nombre_completo }}
+                    </h1>
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-custom font-semibold">
+                        <span><i class="fa-regular fa-id-card text-primary mr-1"></i> Doc: <strong>{{ paciente_seleccionado.ci }}</strong></span>
+                        <span><i class="fa-solid fa-phone text-primary mr-1"></i> Tel: {{ paciente_seleccionado.telefono|default:"Sin teléfono" }}</span>
+                        {% if paciente_seleccionado.email %}<span class="hidden md:inline"><i class="fa-solid fa-envelope text-primary mr-1"></i> {{ paciente_seleccionado.email }}</span>{% endif %}
+                    </div>
+                </div>
+            </div>
+            {% else %}
+            <!-- Modo Sala de Espera de Hoy -->
+            <div class="space-y-1">
+                <div class="flex items-center gap-2.5">
+                    <span class="p-2 sm:p-2.5 rounded-2xl bg-primary-rgba text-primary text-lg sm:text-xl flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-users-viewfinder"></i>
+                    </span>
+                    <h1 class="text-lg sm:text-xl md:text-2xl font-black text-title-custom m-0 tracking-tight">
+                        Sala de Espera de Hoy
+                    </h1>
+                </div>
+                <p class="text-xs text-muted-custom font-medium m-0 sm:pl-11">
+                    Control de citas citadas para el día de hoy, confirmación de asistencia e ingreso a consultorio.
+                </p>
+            </div>
+            {% endif %}
+
+            <!-- Botones de Acción Superiores -->
+            <div class="flex flex-wrap items-center gap-2 self-start lg:self-auto shrink-0">
+                {% if is_admin_recep and paciente_seleccionado %}
+                <a href="{% url 'agenda_hub' %}?cambiar_paciente=1" class="btn btn-sm btn-outline-danger px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs" title="Finalizar atención y seleccionar otro paciente">
+                    <i class="fa-solid fa-user-pen"></i>
+                    <span>Cambiar Paciente</span>
+                </a>
+                {% endif %}
+                <a href="{% url 'agenda_servicios' %}" class="btn btn-sm btn-primary px-3.5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-xs flex items-center gap-1.5">
+                    <i class="fa-solid fa-calendar-plus"></i>
+                    <span>+ Nueva Cita</span>
+                </a>
+                <a href="{% url 'agenda_hub' %}" class="btn btn-sm btn-outline-secondary px-3.5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 shadow-xs">
+                    <i class="fa-solid fa-arrow-left"></i>
+                    <span>Volver a Agenda</span>
+                </a>
+            </div>
+        </div>
+
+        <!-- ===================================================================== -->
+        <!-- CONTROL DE ROLES: RECEPCIÓN Y ADMINISTRADOR (MULTI-PACIENTE)          -->
+        <!-- ===================================================================== -->
+        {% if is_admin_recep %}
+        <!-- Barra de Pestañas Hope UI (Navegación Intuitiva de Ventanilla) -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-b border-card pb-3">
+            <div class="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
+                <!-- Pestaña 1: Citas por Paciente / Reprogramación -->
+                <a href="?modo=paciente{% if accion %}&accion={{ accion }}{% endif %}" 
+                   class="tab-btn-custom px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 border border-card whitespace-nowrap {% if modo == 'paciente' %}active bg-primary text-white{% else %}bg-card text-subtitle-custom hover:bg-slate-500/10{% endif %}">
+                    <i class="fa-solid fa-user-check"></i>
+                    <span>{% if accion == 'reprogramar' %}Reprogramar por Paciente{% else %}Citas del Paciente{% endif %}</span>
+                </a>
+
+                <!-- Pestaña 2: Sala de Espera de Hoy -->
+                <a href="?modo=hoy{% if accion %}&accion={{ accion }}{% endif %}" 
+                   class="tab-btn-custom px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 border border-card whitespace-nowrap {% if modo == 'hoy' %}active bg-primary text-white{% else %}bg-card text-subtitle-custom hover:bg-slate-500/10{% endif %}">
+                    <i class="fa-solid fa-users-viewfinder"></i>
+                    <span>Sala de Espera de Hoy</span>
+                    {% if total_hoy_sala > 0 %}
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if modo == 'hoy' %}bg-white text-primary{% else %}bg-primary text-white{% endif %}">
+                        {{ total_hoy_sala }}
+                    </span>
+                    {% endif %}
+                </a>
+            </div>
+
+            <!-- Selector de Vista: Lista vs Tarjetas (En cristiano!) -->
+            <div class="flex items-center gap-1.5 self-end sm:self-auto bg-slate-500/10 p-1 rounded-xl border border-card">
+                <button type="button" id="btn-vista-tarjetas" onclick="cambiarVistaModo('tarjetas')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 bg-card text-title-custom shadow-xs">
+                    <i class="fa-solid fa-grip"></i>
+                    <span>Tarjetas</span>
+                </button>
+                <button type="button" id="btn-vista-lista" onclick="cambiarVistaModo('lista')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 text-muted-custom hover:text-title-custom">
+                    <i class="fa-solid fa-list-ul"></i>
+                    <span>Lista</span>
+                </button>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- MODO 1: GESTIÓN POR PACIENTE (Citas activas del paciente asignado) -->
+        {% if modo == 'paciente' %}
+        <div class="space-y-4">
+            {% if not citas %}
+            <div class="p-8 sm:p-12 text-center rounded-2xl bg-slate-500/5 border border-card space-y-3">
+                <div class="w-14 h-14 rounded-2xl bg-primary-rgba text-primary flex items-center justify-center text-2xl mx-auto shadow-xs">
+                    <i class="fa-solid fa-calendar-check"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm sm:text-base font-black text-title-custom m-0">No hay citas activas para este paciente</h3>
+                    <p class="text-xs text-muted-custom font-medium mt-1 m-0">El paciente no tiene consultas programadas ni en sala de espera en este momento.</p>
+                </div>
+                <a href="{% url 'agenda_servicios' %}" class="btn btn-primary px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-2 shadow-xs mt-2">
+                    <i class="fa-solid fa-calendar-plus"></i>
+                    <span>Emitir Nueva Ficha Médica</span>
+                </a>
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        <!-- MODO 2: SALA DE ESPERA DE HOY (Métricas + Filtro por Médico) -->
+        {% if modo == 'hoy' %}
+        <div class="space-y-4">
+            <!-- Cinta de Métricas de Sala de Espera de Hoy -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="p-3.5 sm:p-4 rounded-2xl bg-card border border-card shadow-xs flex items-center justify-between">
+                    <div>
+                        <span class="text-[10px] font-black uppercase tracking-wider text-muted-custom block">Total Citados Hoy</span>
+                        <span class="text-xl sm:text-2xl font-black text-title-custom block">{{ total_hoy_sala }}</span>
+                    </div>
+                    <div class="w-10 h-10 rounded-xl bg-primary-rgba text-primary flex items-center justify-center text-lg">
+                        <i class="fa-solid fa-calendar-day"></i>
+                    </div>
+                </div>
+
+                <div class="p-3.5 sm:p-4 rounded-2xl bg-card border border-card shadow-xs flex items-center justify-between">
+                    <div>
+                        <span class="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 block">En Sala de Espera</span>
+                        <span class="text-xl sm:text-2xl font-black text-emerald-600 dark:text-emerald-400 block">{{ total_hoy_espera }}</span>
+                    </div>
+                    <div class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-lg">
+                        <i class="fa-solid fa-user-clock"></i>
+                    </div>
+                </div>
+
+                <div class="p-3.5 sm:p-4 rounded-2xl bg-card border border-card shadow-xs flex items-center justify-between">
+                    <div>
+                        <span class="text-[10px] font-black uppercase tracking-wider text-blue-600 dark:text-blue-400 block">Pendientes de Llegada</span>
+                        <span class="text-xl sm:text-2xl font-black text-blue-600 dark:text-blue-400 block">{{ total_hoy_programada }}</span>
+                    </div>
+                    <div class="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center text-lg">
+                        <i class="fa-solid fa-clock"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filtro único por Médico (Un solo control limpio como pidió el usuario) -->
+            <div class="p-3.5 sm:p-4 rounded-2xl bg-slate-500/5 border border-card flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                <form method="GET" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto flex-1">
+                    <input type="hidden" name="modo" value="hoy">
+                    {% if accion %}<input type="hidden" name="accion" value="{{ accion }}">{% endif %}
+
+                    <div class="flex-1 max-w-md">
+                        <select name="medico_id" onchange="this.form.submit()" class="form-select rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom py-2">
+                            <option value="">-- Todos los Médicos en Atención Hoy --</option>
+                            {% for m in medicos %}
+                                <option value="{{ m.id }}" {% if request.GET.medico_id == m.id|stringformat:"s" %}selected{% endif %}>
+                                    Dr. {{ m.persona.get_nombre_completo|default:m.email }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    {% if request.GET.medico_id %}
+                    <a href="?modo=hoy{% if accion %}&accion={{ accion }}{% endif %}" class="btn btn-outline-secondary px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1">
+                        <i class="fa-solid fa-xmark"></i> Quitar Filtro
+                    </a>
+                    {% endif %}
+                </form>
+
+                <div class="text-[11px] text-muted-custom font-semibold flex items-center gap-1.5 self-start sm:self-auto">
+                    <i class="fa-solid fa-info-circle text-primary"></i>
+                    <span>Fecha de hoy: {{ hoy|date:"d/m/Y" }}</span>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- ===================================================================== -->
+        <!-- MODO PACIENTE PERSONAL: Sin selectores complejos                      -->
+        <!-- ===================================================================== -->
+        {% if is_paciente %}
+        <div class="flex items-center justify-between border-b border-card pb-3">
+            <span class="text-xs font-black uppercase tracking-wider text-muted-custom flex items-center gap-2">
+                <i class="fa-solid fa-clipboard-check text-primary"></i> Mis Fichas Médicas Activas
+            </span>
+
+            <div class="flex items-center gap-1.5 bg-slate-500/10 p-1 rounded-xl border border-card">
+                <button type="button" id="btn-vista-tarjetas" onclick="cambiarVistaModo('tarjetas')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 bg-card text-title-custom shadow-xs">
+                    <i class="fa-solid fa-grip"></i>
+                    <span>Tarjetas</span>
+                </button>
+                <button type="button" id="btn-vista-lista" onclick="cambiarVistaModo('lista')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 text-muted-custom hover:text-title-custom">
+                    <i class="fa-solid fa-list-ul"></i>
+                    <span>Lista</span>
+                </button>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- ===================================================================== -->
+        <!-- LISTADO DE CITAS: TARJETAS Y LISTA INTERCAMBIABLES                   -->
+        <!-- ===================================================================== -->
+        {% if citas %}
+
+            <!-- 1. VISTA EN TARJETAS -->
+            <div id="contenedor-tarjetas" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+                {% for c in citas %}
+                <div class="cita-card p-4 sm:p-5 rounded-2xl bg-card border border-card shadow-xs flex flex-col justify-between space-y-4">
+                    <div class="space-y-3">
+                        <!-- Header de la Ficha -->
+                        <div class="flex items-start justify-between gap-2 border-b border-card pb-3">
+                            <div>
+                                <span class="text-[10px] uppercase font-black text-muted-custom tracking-wider block">FICHA DE ATENCIÓN</span>
+                                <span class="text-2xl font-black text-title-custom block leading-none mt-1"># {{ c.numero_ficha|stringformat:"02d" }}</span>
+                                <span class="text-[10px] text-muted-custom font-mono mt-0.5 block">{{ c.codigo_cita }}</span>
+                            </div>
+                            <div>
+                                {% if c.estado == 'PROGRAMADA' %}
+                                    <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 inline-flex items-center gap-1">
+                                        <i class="fa-regular fa-clock text-[9px]"></i> Programada
+                                    </span>
+                                {% elif c.estado == 'EN_ESPERA' %}
+                                    <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 inline-flex items-center gap-1 animate-pulse">
+                                        <i class="fa-solid fa-circle-check text-[9px]"></i> En Sala de Espera
+                                    </span>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <!-- Información Clínica -->
+                        <div class="space-y-2 text-xs">
+                            <!-- Paciente -->
+                            <div>
+                                <span class="text-[10px] font-bold text-muted-custom uppercase block">Paciente:</span>
+                                <span class="font-black text-title-custom block">{{ c.paciente.persona.get_nombre_completo|default:c.paciente.email }}</span>
+                                {% if c.paciente.persona.numero_documento %}
+                                    <span class="text-[11px] text-muted-custom">Doc: {{ c.paciente.persona.get_documento_formateado }}</span>
+                                {% endif %}
+                            </div>
+
+                            <!-- Servicio y Médico -->
+                            <div>
+                                <span class="text-[10px] font-bold text-muted-custom uppercase block">Servicio / Médico:</span>
+                                <span class="font-extrabold text-primary block uppercase">{{ c.tipo_atencion }}</span>
+                                <span class="text-subtitle-custom font-medium block">Dr. {{ c.medico.persona.get_nombre_completo|default:c.medico.email }}</span>
+                            </div>
+
+                            <!-- Fecha y Horario -->
+                            <div>
+                                <span class="text-[10px] font-bold text-muted-custom uppercase block">Horario de Atención:</span>
+                                <span class="font-bold text-title-custom bg-slate-500/10 px-2.5 py-1 rounded-lg inline-flex items-center gap-1.5 mt-0.5">
+                                    <i class="fa-regular fa-calendar text-primary"></i> 
+                                    <span>{{ c.fecha|date:"d/m/Y" }}</span>
+                                    <span>&bull;</span>
+                                    <span>{{ c.hora_inicio|time:"H:i" }} - {{ c.hora_fin|time:"H:i" }}</span>
+                                </span>
+                            </div>
+
+                            <!-- Consultorio -->
+                            {% if c.consultorio %}
+                            <div>
+                                <span class="text-[10px] font-bold text-muted-custom uppercase block">Consultorio:</span>
+                                <span class="font-semibold text-subtitle-custom">
+                                    <i class="fa-solid fa-door-open text-primary mr-1"></i> {{ c.consultorio.nombre }} (Piso {{ c.consultorio.piso }})
+                                </span>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Botones de Acción de la Ficha -->
+                    <div class="pt-3 border-t border-card space-y-2">
+                        <!-- Botón Rápido: Confirmar Llegada a Sala (Solo Recepción y si está PROGRAMADA) -->
+                        {% if is_admin_recep and c.estado == 'PROGRAMADA' %}
+                        <button type="button" onclick="confirmarLlegadaSala('{{ c.codigo_cita }}', '{{ c.numero_ficha }}')" 
+                                class="w-full btn btn-sm btn-primary py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 shadow-xs">
+                            <i class="fa-solid fa-check-double"></i>
+                            <span>Confirmar Llegada / Pasar a Sala</span>
+                        </button>
+                        {% endif %}
+
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <!-- Ticket Térmico POS -->
+                            <a href="{% url 'cita_ticket_view' c.codigo_cita %}" target="_blank" 
+                               class="flex-1 btn btn-sm btn-outline-primary py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 min-h-[38px]">
+                                <i class="fa-solid fa-print"></i>
+                                <span>Ticket POS</span>
+                            </a>
+
+                            <!-- Reprogramar -->
+                            <a href="{% url 'agenda_reserva_default' %}?medico_id={{ c.medico_id }}&reprogramar={{ c.codigo_cita }}&paciente_id={{ c.paciente_id }}" 
+                               class="flex-1 btn btn-sm btn-outline-warning py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1 text-amber-600 dark:text-amber-400 hover:text-white hover:bg-amber-600 border-amber-300 dark:border-amber-600/40 min-h-[38px]"
+                               title="Cambiar fecha u horario de esta ficha">
+                                <i class="fa-solid fa-arrows-rotate"></i>
+                                <span>Reprogramar</span>
+                            </a>
+
+                            <!-- Cancelar Cita -->
+                            <button type="button" onclick="cancelarCita('{{ c.codigo_cita }}', '{{ c.numero_ficha }}')" 
+                                    class="btn btn-sm btn-outline-danger px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-center min-h-[38px]"
+                                    title="Cancelar Cita Médica">
+                                <i class="fa-solid fa-ban"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+
+            <!-- 2. VISTA EN LISTA (TABLA RESPONSIVA HOPE UI) -->
+            <div id="contenedor-lista" class="hidden rounded-2xl bg-card border border-card shadow-xs overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="table table-hover align-middle w-full min-w-[850px] text-xs text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-card text-[10px] font-black uppercase tracking-wider text-muted-custom bg-slate-500/5">
+                                <th class="py-3.5 px-4">Ficha / Código</th>
+                                <th class="py-3.5 px-4">Paciente</th>
+                                <th class="py-3.5 px-4">Servicio / Médico</th>
+                                <th class="py-3.5 px-4">Fecha y Horario</th>
+                                <th class="py-3.5 px-4">Consultorio</th>
+                                <th class="py-3.5 px-4">Estado</th>
+                                <th class="py-3.5 px-4 text-right">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-card font-medium">
+                            {% for c in citas %}
+                            <tr class="hover:bg-slate-500/5 transition-colors">
+                                <td class="py-3 px-4 whitespace-nowrap">
+                                    <span class="font-black text-title-custom block text-sm leading-none"># {{ c.numero_ficha|stringformat:"02d" }}</span>
+                                    <span class="text-[10px] text-muted-custom font-mono mt-0.5 block">{{ c.codigo_cita }}</span>
+                                </td>
+                                <td class="py-3 px-4 min-w-[160px]">
+                                    <span class="font-black text-title-custom block">{{ c.paciente.persona.get_nombre_completo|default:c.paciente.email }}</span>
+                                    <span class="text-[10px] text-muted-custom">Doc: {{ c.paciente.persona.get_documento_formateado|default:"-" }}</span>
+                                </td>
+                                <td class="py-3 px-4 min-w-[160px]">
+                                    <span class="font-bold text-primary block uppercase">{{ c.tipo_atencion }}</span>
+                                    <span class="text-subtitle-custom text-[11px]">Dr. {{ c.medico.persona.get_nombre_completo|default:c.medico.email }}</span>
+                                </td>
+                                <td class="py-3 px-4 whitespace-nowrap">
+                                    <span class="font-bold text-title-custom block">{{ c.fecha|date:"d/m/Y" }}</span>
+                                    <span class="text-[11px] text-muted-custom">{{ c.hora_inicio|time:"H:i" }} - {{ c.hora_fin|time:"H:i" }}</span>
+                                </td>
+                                <td class="py-3 px-4 text-muted-custom whitespace-nowrap">
+                                    {{ c.consultorio.nombre|default:"-" }}
+                                </td>
+                                <td class="py-3 px-4 whitespace-nowrap">
+                                    {% if c.estado == 'PROGRAMADA' %}
+                                        <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 inline-flex items-center gap-1">
+                                            Programada
+                                        </span>
+                                    {% elif c.estado == 'EN_ESPERA' %}
+                                        <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 inline-flex items-center gap-1">
+                                            En Sala
+                                        </span>
+                                    {% endif %}
+                                </td>
+                                <td class="py-3 px-4 text-right whitespace-nowrap">
+                                    <div class="flex items-center justify-end gap-1.5">
+                                        {% if is_admin_recep and c.estado == 'PROGRAMADA' %}
+                                        <button type="button" onclick="confirmarLlegadaSala('{{ c.codigo_cita }}', '{{ c.numero_ficha }}')" 
+                                                class="btn btn-sm btn-primary px-2.5 py-1 rounded-xl text-[11px] font-bold" title="Pasar a Sala de Espera">
+                                            <i class="fa-solid fa-check-double"></i>
+                                        </button>
+                                        {% endif %}
+
+                                        <a href="{% url 'cita_ticket_view' c.codigo_cita %}" target="_blank" class="btn btn-sm btn-outline-primary px-2.5 py-1 rounded-xl text-[11px] font-bold" title="Imprimir Ticket">
+                                            <i class="fa-solid fa-print"></i>
+                                        </a>
+
+                                        <a href="{% url 'agenda_reserva_default' %}?medico_id={{ c.medico_id }}&reprogramar={{ c.codigo_cita }}&paciente_id={{ c.paciente_id }}" 
+                                           class="btn btn-sm btn-outline-warning px-2.5 py-1 rounded-xl text-[11px] font-bold text-amber-600 hover:text-white hover:bg-amber-600" title="Reprogramar">
+                                            <i class="fa-solid fa-arrows-rotate"></i>
+                                        </a>
+
+                                        <button type="button" onclick="cancelarCita('{{ c.codigo_cita }}', '{{ c.numero_ficha }}')" class="btn btn-sm btn-outline-danger px-2.5 py-1 rounded-xl text-[11px] font-bold" title="Cancelar Cita">
+                                            <i class="fa-solid fa-ban"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ============================================================= -->
+            <!-- PAGINACIÓN ESTÁNDAR Y SELECTOR DE REGISTROS (EN CRISTIANO!)   -->
+            <!-- ============================================================= -->
+            <div class="p-4 rounded-2xl bg-card border border-card flex flex-col sm:flex-row items-center justify-between gap-4">
+                <!-- Selector de cantidad de registros -->
+                <div class="flex items-center gap-2 text-xs text-muted-custom">
+                    <span>Mostrar</span>
+                    <select onchange="cambiarPerPage(this.value)" class="form-select text-xs py-1 px-2.5 rounded-xl bg-card border-card text-title-custom">
+                        <option value="5" {% if per_page == 5 %}selected{% endif %}>5</option>
+                        <option value="10" {% if per_page == 10 %}selected{% endif %}>10</option>
+                        <option value="25" {% if per_page == 25 %}selected{% endif %}>25</option>
+                        <option value="50" {% if per_page == 50 %}selected{% endif %}>50</option>
+                    </select>
+                    <span>registros por página</span>
+                </div>
+
+                <!-- Info de registros mostrados -->
+                <div class="text-xs text-muted-custom font-medium">
+                    Mostrando {{ citas.start_index }} a {{ citas.end_index }} de {{ citas.paginator.count }} registros
+                </div>
+
+                <!-- Botones de Paginación < 1 2 > -->
+                <div class="flex items-center gap-1.5">
+                    {% if citas.has_previous %}
+                    <a href="?page={{ citas.previous_page_number }}&per_page={{ per_page }}{% if modo %}&modo={{ modo }}{% endif %}{% if accion %}&accion={{ accion }}{% endif %}{% if paciente_seleccionado %}&paciente_id={{ paciente_seleccionado.id }}{% endif %}{% if request.GET.medico_id %}&medico_id={{ request.GET.medico_id }}{% endif %}" 
+                       class="w-8 h-8 rounded-xl border border-card bg-card text-title-custom hover:bg-slate-500/10 flex items-center justify-center text-xs font-bold transition-colors">
+                        <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                    </a>
+                    {% else %}
+                    <span class="w-8 h-8 rounded-xl border border-card bg-slate-500/5 text-muted-custom/40 flex items-center justify-center text-xs font-bold cursor-not-allowed">
+                        <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                    </span>
+                    {% endif %}
+
+                    {% for num in citas.paginator.page_range %}
+                        {% if citas.number == num %}
+                            <span class="w-8 h-8 rounded-xl bg-primary text-white flex items-center justify-center text-xs font-black shadow-xs">
+                                {{ num }}
+                            </span>
+                        {% elif num > citas.number|add:'-3' and num < citas.number|add:'3' %}
+                            <a href="?page={{ num }}&per_page={{ per_page }}{% if modo %}&modo={{ modo }}{% endif %}{% if accion %}&accion={{ accion }}{% endif %}{% if paciente_seleccionado %}&paciente_id={{ paciente_seleccionado.id }}{% endif %}{% if request.GET.medico_id %}&medico_id={{ request.GET.medico_id }}{% endif %}" 
+                               class="w-8 h-8 rounded-xl border border-card bg-card text-title-custom hover:bg-slate-500/10 flex items-center justify-center text-xs font-bold transition-colors">
+                                {{ num }}
+                            </a>
+                        {% endif %}
+                    {% endfor %}
+
+                    {% if citas.has_next %}
+                    <a href="?page={{ citas.next_page_number }}&per_page={{ per_page }}{% if modo %}&modo={{ modo }}{% endif %}{% if accion %}&accion={{ accion }}{% endif %}{% if paciente_seleccionado %}&paciente_id={{ paciente_seleccionado.id }}{% endif %}{% if request.GET.medico_id %}&medico_id={{ request.GET.medico_id }}{% endif %}" 
+                       class="w-8 h-8 rounded-xl border border-card bg-card text-title-custom hover:bg-slate-500/10 flex items-center justify-center text-xs font-bold transition-colors">
+                        <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                    </a>
+                    {% else %}
+                    <span class="w-8 h-8 rounded-xl border border-card bg-slate-500/5 text-muted-custom/40 flex items-center justify-center text-xs font-bold cursor-not-allowed">
+                        <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                    </span>
+                    {% endif %}
+                </div>
+            </div>
+
+        {% else %}
+            <!-- ESTADO VACÍO (Con mensaje específico según el modo) -->
+            <div class="p-10 sm:p-14 rounded-3xl bg-slate-500/5 border border-dashed border-card text-center space-y-3">
+                <div class="w-16 h-16 mx-auto rounded-3xl bg-slate-500/10 text-muted-custom flex items-center justify-center text-2xl">
+                    {% if modo == 'paciente' and not paciente_seleccionado %}
+                        <i class="fa-solid fa-user-magnifying-glass"></i>
+                    {% elif modo == 'hoy' %}
+                        <i class="fa-solid fa-users-slash"></i>
+                    {% else %}
+                        <i class="fa-solid fa-calendar-check"></i>
+                    {% endif %}
+                </div>
+
+                <div class="space-y-1">
+                    <h3 class="text-base font-black text-title-custom m-0">
+                        {% if modo == 'paciente' and not paciente_seleccionado %}
+                            Búsqueda de Paciente Requerida
+                        {% elif modo == 'hoy' %}
+                            No hay pacientes citados en sala para hoy
+                        {% elif paciente_seleccionado %}
+                            El paciente no cuenta con citas programadas activas
+                        {% else %}
+                            No hay citas médicas activas
+                        {% endif %}
+                    </h3>
+                    <p class="text-xs text-muted-custom max-w-md mx-auto m-0">
+                        {% if modo == 'paciente' and not paciente_seleccionado %}
+                            Ingrese el número de C.I. o apellidos del paciente en la barra superior para consultar sus fichas activas o reprogramar turnos.
+                        {% elif modo == 'hoy' %}
+                            Actualmente no se registran pacientes citados para la fecha de hoy en los criterios de búsqueda seleccionados.
+                        {% elif paciente_seleccionado %}
+                            Puede emitir una nueva ficha de atención clínica para este paciente pulsando el botón a continuación.
+                        {% else %}
+                            Actualmente no existen reservas programadas activas registradas en el sistema.
+                        {% endif %}
+                    </p>
+                </div>
+
+                {% if is_admin_recep and paciente_seleccionado %}
+                <div class="pt-3">
+                    <a href="{% url 'agenda_servicios' %}?paciente_id={{ paciente_seleccionado.id }}" class="btn btn-primary px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-sm inline-flex items-center gap-2">
+                        <i class="fa-solid fa-calendar-plus"></i> Emitir Ficha para este Paciente
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        {% endif %}
+
+    </div>
+
+</div>
+
+<!-- ========================================================================= -->
+<!-- MODAL: REGISTRAR NUEVO PACIENTE EN VENTANILLA (AJAX)                      -->
+<!-- ========================================================================= -->
+<div class="modal fade" id="modal-nuevo-paciente" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content rounded-3xl bg-card border border-card shadow-2xl p-2 sm:p-4">
+            <div class="modal-header border-b border-card pb-3">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-9 h-9 rounded-xl bg-primary-rgba text-primary flex items-center justify-center text-base">
+                        <i class="fa-solid fa-user-plus"></i>
+                    </span>
+                    <div>
+                        <h3 class="text-sm sm:text-base font-black text-title-custom m-0">Registrar Nuevo Paciente</h3>
+                        <p class="text-[11px] text-muted-custom m-0 font-medium">Registro rápido de ventanilla para emisión de fichas médicas.</p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+
+            <form id="form-nuevo-paciente" onsubmit="guardarNuevoPacienteAjax(event)">
+                <div class="modal-body space-y-4 py-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="space-y-1">
+                            <label class="text-[11px] font-black uppercase text-title-custom">Nombres *</label>
+                            <input type="text" name="nombres" required class="form-control rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom" placeholder="Ej. Juan Carlos">
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-[11px] font-black uppercase text-title-custom">Apellido Paterno</label>
+                            <input type="text" name="apellido_paterno" class="form-control rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom" placeholder="Ej. Pérez">
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-[11px] font-black uppercase text-title-custom">Apellido Materno</label>
+                            <input type="text" name="apellido_materno" class="form-control rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom" placeholder="Ej. Mamani">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="space-y-1">
+                            <label class="text-[11px] font-black uppercase text-title-custom">Número de Documento (C.I.) *</label>
+                            <input type="text" name="numero_documento" required class="form-control rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom" placeholder="Ej. 1234567">
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-[11px] font-black uppercase text-title-custom">Expedido</label>
+                            <select name="expedido_pais" class="form-select rounded-xl text-xs bg-card border-card text-title-custom">
+                                <option value="LP">La Paz (LP)</option>
+                                <option value="CB">Cochabamba (CB)</option>
+                                <option value="SC">Santa Cruz (SC)</option>
+                                <option value="CH" selected>Chuquisaca (CH)</option>
+                                <option value="OR">Oruro (OR)</option>
+                                <option value="PT">Potosí (PT)</option>
+                                <option value="TJ">Tarija (TJ)</option>
+                                <option value="BE">Beni (BE)</option>
+                                <option value="PD">Pando (PD)</option>
+                            </select>
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-[11px] font-black uppercase text-title-custom">Teléfono / Celular</label>
+                            <input type="text" name="telefono" class="form-control rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom" placeholder="Ej. 71234567">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="space-y-1">
+                            <label class="text-[11px] font-black uppercase text-title-custom">Correo Electrónico (Opcional)</label>
+                            <input type="email" name="email" class="form-control rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom" placeholder="paciente@correo.com">
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-[11px] font-black uppercase text-title-custom">Género</label>
+                            <select name="genero" class="form-select rounded-xl text-xs bg-card border-card text-title-custom">
+                                <option value="M">Masculino</option>
+                                <option value="F">Femenino</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer border-t border-card pt-3 flex items-center justify-end gap-2">
+                    <button type="button" class="btn btn-outline-secondary px-4 py-2 rounded-xl text-xs font-bold" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" id="btn-submit-nuevo-paciente" class="btn btn-primary px-5 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2">
+                        <i class="fa-solid fa-save"></i> Registrar y Seleccionar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // 1. CAMBIO DE VISTA ENTRE TARJETAS Y LISTA
+    function cambiarVistaModo(modo) {
+        const tarjetas = document.getElementById('contenedor-tarjetas');
+        const lista = document.getElementById('contenedor-lista');
+        const btnTarjetas = document.getElementById('btn-vista-tarjetas');
+        const btnLista = document.getElementById('btn-vista-lista');
+
+        if (!tarjetas || !lista) return;
+
+        if (modo === 'tarjetas') {
+            tarjetas.classList.remove('hidden');
+            lista.classList.add('hidden');
+            btnTarjetas.classList.add('bg-card', 'text-title-custom', 'shadow-xs');
+            btnTarjetas.classList.remove('text-muted-custom');
+            btnLista.classList.remove('bg-card', 'text-title-custom', 'shadow-xs');
+            btnLista.classList.add('text-muted-custom');
+            localStorage.setItem('vista_programadas', 'tarjetas');
+        } else {
+            tarjetas.classList.add('hidden');
+            lista.classList.remove('hidden');
+            btnLista.classList.add('bg-card', 'text-title-custom', 'shadow-xs');
+            btnLista.classList.remove('text-muted-custom');
+            btnTarjetas.classList.remove('bg-card', 'text-title-custom', 'shadow-xs');
+            btnTarjetas.classList.add('text-muted-custom');
+            localStorage.setItem('vista_programadas', 'lista');
+        }
+    }
+
+    // Restaurar preferencia guardada
+    document.addEventListener('DOMContentLoaded', () => {
+        const pref = localStorage.getItem('vista_programadas');
+        if (pref === 'lista') cambiarVistaModo('lista');
+    });
+
+    // 2. CAMBIO DE REGISTROS POR PÁGINA
+    function cambiarPerPage(val) {
+        const url = new URL(window.location.href);
+        url.searchParams.set('per_page', val);
+        url.searchParams.set('page', '1');
+        window.location.href = url.toString();
+    }
+
+    // 3. CONFIRMAR LLEGADA A SALA (CHECK-IN 1 CLIC)
+    function confirmarLlegadaSala(codigoCita, numFicha) {
+        Swal.fire({
+            title: `¿Confirmar Llegada de Ficha #${numFicha}?`,
+            text: 'El paciente pasará a estado "En Sala de Espera" para ser llamado por el médico.',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'Sí, Confirmar Llegada',
+            cancelButtonText: 'Cancelar',
+            confirmButtonColor: 'var(--primary)',
+            customClass: { popup: 'rounded-[24px]' }
+        }).then(result => {
+            if (result.isConfirmed) {
+                fetch(`/clinica/citas/api/confirmar-llegada/${codigoCita}/`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': '{{ csrf_token }}'
+                    }
+                })
+                .then(r => r.json())
+                .then(res => {
+                    if (res.ok) {
+                        Swal.fire({
+                            icon: 'success',
+                            title: '¡Llegada Confirmada!',
+                            text: res.mensaje,
+                            timer: 1600,
+                            showConfirmButton: false,
+                            customClass: { popup: 'rounded-[24px]' }
+                        }).then(() => location.reload());
+                    } else {
+                        Swal.fire('Error', res.mensaje, 'error');
+                    }
+                })
+                .catch(() => Swal.fire('Error', 'No se pudo comunicar con el servidor', 'error'));
+            }
+        });
+    }
+
+    // 6. CANCELAR CITA MÉDICA CON MOTIVO
+    function cancelarCita(codigoCita, numFicha) {
+        Swal.fire({
+            title: `¿Cancelar Ficha Médica #${numFicha}?`,
+            text: 'Por favor indique el motivo de la cancelación de esta cita:',
+            input: 'text',
+            inputPlaceholder: 'Ej. Solicitud del paciente, viaje, cambio de turno...',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Sí, Cancelar Cita',
+            cancelButtonText: 'Mantener Cita',
+            confirmButtonColor: '#e11d48',
+            customClass: { popup: 'rounded-[24px]' },
+            inputValidator: (value) => {
+                if (!value || !value.trim()) {
+                    return 'Debe ingresar un motivo para cancelar la cita médica.';
+                }
+            }
+        }).then((result) => {
+            if (result.isConfirmed) {
+                fetch(`/clinica/citas/api/cancelar/${codigoCita}/`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': '{{ csrf_token }}'
+                    },
+                    body: JSON.stringify({ motivo: result.value.trim() })
+                })
+                .then(r => r.json())
+                .then(res => {
+                    if (res.ok) {
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Cita Cancelada',
+                            text: res.mensaje,
+                            timer: 1800,
+                            showConfirmButton: false,
+                            customClass: { popup: 'rounded-[24px]' }
+                        }).then(() => location.reload());
+                    } else {
+                        Swal.fire('Error', res.mensaje, 'error');
+                    }
+                })
+                .catch(() => Swal.fire('Error', 'No se pudo conectar con el servidor', 'error'));
+            }
+        });
+    }
+</script>
+{% endblock %}

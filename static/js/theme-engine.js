@@ -16,9 +16,36 @@ document.addEventListener('DOMContentLoaded', () => {
     const modeButtons = document.querySelectorAll('.mode-select-btn');
     const themeButtons = document.querySelectorAll('.theme-select-btn');
 
+    // Backdrop de Oscurecimiento para Móviles & Tablets
+    let backdrop = document.getElementById('mobile-backdrop');
+    if (!backdrop) {
+        backdrop = document.createElement('div');
+        backdrop.id = 'mobile-backdrop';
+        backdrop.className = 'mobile-backdrop';
+        document.body.appendChild(backdrop);
+    }
+
+    const showBackdrop = () => backdrop?.classList.add('active');
+    const hideBackdrop = () => backdrop?.classList.remove('active');
+
+    backdrop.addEventListener('click', () => {
+        closeControlSidebar();
+        if (sidebar) sidebar.classList.remove('mobile-open');
+        hideBackdrop();
+    });
+
     // 1. Despliegue del Panel Lateral Flotante de Ajustes Rápidos
-    const openControlSidebar = () => controlSidebar?.classList.add('open');
-    const closeControlSidebar = () => controlSidebar?.classList.remove('open');
+    const openControlSidebar = () => {
+        controlSidebar?.classList.add('open');
+        if (window.innerWidth < 1024) showBackdrop();
+    };
+
+    const closeControlSidebar = () => {
+        controlSidebar?.classList.remove('open');
+        if (window.innerWidth < 1024 && (!sidebar || !sidebar.classList.contains('mobile-open'))) {
+            hideBackdrop();
+        }
+    };
 
     if (controlSidebarTrigger) {
         controlSidebarTrigger.addEventListener('click', (e) => {
@@ -54,6 +81,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 localStorage.setItem('cm-sidebar-collapsed', sidebar.classList.contains('collapsed') ? 'true' : 'false');
             } else {
                 sidebar.classList.toggle('mobile-open');
+                if (sidebar.classList.contains('mobile-open')) {
+                    showBackdrop();
+                } else {
+                    hideBackdrop();
+                }
             }
         });
     }
@@ -63,6 +95,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (window.innerWidth < 1024 && sidebar && sidebar.classList.contains('mobile-open')) {
             if (!sidebar.contains(e.target) && !sidebarToggle.contains(e.target)) {
                 sidebar.classList.remove('mobile-open');
+                hideBackdrop();
             }
         }
     });
@@ -89,6 +122,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 3. Aplicar Modo de Apariencia (Claro / Oscuro / Dispositivo)
     const applyMode = (mode) => {
+        document.cookie = `cm-mode=${mode}; path=/; max-age=31536000; SameSite=Lax`;
+        document.cookie = `cm_mode=${mode}; path=/; max-age=31536000; SameSite=Lax`;
         let isDark = false;
         if (mode === 'device') {
             isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -108,11 +143,22 @@ document.addEventListener('DOMContentLoaded', () => {
             if (metaScheme) metaScheme.setAttribute('content', 'light');
         }
         
-        modeButtons.forEach(btn => {
+        document.querySelectorAll('.mode-select-btn, .mode-card-btn').forEach(btn => {
+            const checkBadge = btn.querySelector('.check-badge') || btn.querySelector('.mode-check-badge');
             if (btn.getAttribute('data-mode') === mode) {
-                btn.classList.add('active');
+                btn.classList.add('active', 'border-primary', 'ring-2', 'ring-primary/30', 'bg-primary/5');
+                btn.classList.remove('border-slate-200', 'dark:border-slate-800', 'border-transparent');
+                if (checkBadge) {
+                    checkBadge.style.opacity = '1';
+                    checkBadge.classList.remove('opacity-0');
+                }
             } else {
-                btn.classList.remove('active');
+                btn.classList.remove('active', 'border-primary', 'ring-2', 'ring-primary/30', 'bg-primary/5');
+                btn.classList.add('border-slate-200', 'dark:border-slate-800');
+                if (checkBadge) {
+                    checkBadge.style.opacity = '0';
+                    checkBadge.classList.add('opacity-0');
+                }
             }
         });
     };
@@ -131,7 +177,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    modeButtons.forEach(button => {
+    document.querySelectorAll('.mode-select-btn, .mode-card-btn').forEach(button => {
         button.addEventListener('click', () => {
             const mode = button.getAttribute('data-mode');
             localStorage.setItem('cm-mode', mode);
@@ -147,7 +193,7 @@ document.addEventListener('DOMContentLoaded', () => {
         'purple': '#7c3aed',
         'green': '#16a34a',
         'orange': '#ea580c',
-        'yellow': '#ca8a04',
+        'yellow': '#b45309',
         'slate': '#475569',
         'indigo': '#4f46e5',
         'red': '#dc2626',
@@ -186,14 +232,16 @@ document.addEventListener('DOMContentLoaded', () => {
         b: parseInt(hex.slice(5, 7), 16)
     });
 
-    // 5. Aplicar Color de Tema Personalizado Hex
+    // 5. Aplicar Color de Tema Personalizado Hex con Clamping de Luminancia Seguro
     const applyCustomColor = (hexColor) => {
+        document.cookie = `cm-custom-color=${encodeURIComponent(hexColor)}; path=/; max-age=31536000; SameSite=Lax`;
+        document.cookie = `cm_custom_color=${encodeURIComponent(hexColor)}; path=/; max-age=31536000; SameSite=Lax`;
         const hsl = hexToHsl(hexColor);
-        const rgb = hexToRgb(hexColor);
-        const primary = hexColor;
-        const primaryLight = `hsl(${hsl.h}, ${hsl.s}%, ${Math.min(hsl.l + 12, 90)}%)`;
-        const primaryDark = `hsl(${hsl.h}, ${hsl.s}%, ${Math.max(hsl.l - 15, 10)}%)`;
-        const primaryRgba = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.15)`;
+        const safeL = Math.min(Math.max(hsl.l, 22), 62);
+        const primary = `hsl(${hsl.h}, ${hsl.s}%, ${safeL}%)`;
+        const primaryLight = `hsl(${hsl.h}, ${hsl.s}%, ${Math.min(safeL + 12, 88)}%)`;
+        const primaryDark = `hsl(${hsl.h}, ${hsl.s}%, ${Math.max(safeL - 14, 12)}%)`;
+        const primaryRgba = `hsla(${hsl.h}, ${hsl.s}%, ${safeL}%, 0.14)`;
         const bgMainLight = `hsl(${hsl.h}, ${Math.min(hsl.s, 15)}%, 98%)`;
         const bgPanelLight = `hsl(${hsl.h}, ${Math.min(hsl.s, 20)}%, 95%)`;
         const bgMainDark = `hsl(${hsl.h}, ${Math.min(hsl.s, 15)}%, 4%)`;
@@ -205,7 +253,7 @@ document.addEventListener('DOMContentLoaded', () => {
             styleEl.id = 'custom-theme-style';
             document.head.appendChild(styleEl);
         }
-        styleEl.innerHTML = `
+        styleEl.textContent = `
             :root[data-theme="custom"] {
                 --primary: ${primary} !important;
                 --primary-light: ${primaryLight} !important;
@@ -222,43 +270,65 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         `;
         
-        const previewCircle = document.getElementById('custom-theme-preview-circle');
-        if (previewCircle) previewCircle.style.backgroundColor = hexColor;
+        ['custom-theme-preview-circle', 'custom-color-preview-circle'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.style.background = hexColor;
+                el.style.backgroundColor = hexColor;
+            }
+        });
+        ['custom-theme-color-picker', 'custom-page-color-picker'].forEach(id => {
+            const input = document.getElementById(id);
+            if (input && input.value !== hexColor) input.value = hexColor;
+        });
     };
 
-    let colorInput = document.getElementById('custom-theme-color-picker');
-    if (colorInput) {
-        colorInput.addEventListener('input', (e) => {
-            const hex = e.target.value;
-            applyCustomColor(hex);
-            localStorage.setItem('cm-custom-color', hex);
-            localStorage.setItem('cm-theme', 'custom');
-            applyTheme('custom');
-        });
-    }
+    ['custom-theme-color-picker', 'custom-page-color-picker'].forEach(id => {
+        const colorInput = document.getElementById(id);
+        if (colorInput) {
+            colorInput.addEventListener('input', (e) => {
+                const hex = e.target.value;
+                localStorage.setItem('cm-custom-color', hex);
+                localStorage.setItem('cm-theme', 'custom');
+                applyCustomColor(hex);
+                applyTheme('custom');
+                syncLiveSimulator();
+            });
+        }
+    });
 
     // 6. Aplicar Paleta de Colores de Tema
     const applyTheme = (theme) => {
         document.documentElement.setAttribute('data-theme', theme);
         document.cookie = `cm-theme=${theme}; path=/; max-age=31536000; SameSite=Lax`;
+        document.cookie = `cm_theme=${theme}; path=/; max-age=31536000; SameSite=Lax`;
         
-        let activeHex = theme === 'custom' ? (localStorage.getItem('cm-custom-color') || '#2e7d32') : (themeColors[theme] || '#0f766e');
+        let activeHex = theme === 'custom' ? (localStorage.getItem('cm-custom-color') || '#0f766e') : (themeColors[theme] || '#0f766e');
         const metaThemeColor = document.querySelector('meta[name="theme-color"]');
         if (metaThemeColor) metaThemeColor.setAttribute('content', activeHex);
         
-        themeButtons.forEach(btn => {
-            const checkBadge = btn.querySelector('.check-badge') || btn.querySelector('.check-icon');
+        document.querySelectorAll('.theme-select-btn, .theme-card-btn').forEach(btn => {
+            const checkBadge = btn.querySelector('.check-badge') || btn.querySelector('.check-icon') || btn.querySelector('.theme-icon-check');
             if (btn.getAttribute('data-theme') === theme) {
-                btn.classList.add('active');
-                if (checkBadge) checkBadge.style.opacity = '1';
+                btn.classList.add('active', 'border-primary', 'ring-2', 'ring-primary/30', 'bg-primary/5');
+                btn.classList.remove('border-slate-200', 'dark:border-slate-800');
+                if (checkBadge) {
+                    checkBadge.style.opacity = '1';
+                    checkBadge.classList.remove('opacity-0');
+                }
             } else {
-                btn.classList.remove('active');
-                if (checkBadge) checkBadge.style.opacity = '0';
+                btn.classList.remove('active', 'border-primary', 'ring-2', 'ring-primary/30', 'bg-primary/5');
+                btn.classList.add('border-slate-200', 'dark:border-slate-800');
+                if (checkBadge) {
+                    checkBadge.style.opacity = '0';
+                    checkBadge.classList.add('opacity-0');
+                }
             }
         });
+        syncLiveSimulator();
     };
 
-    themeButtons.forEach(button => {
+    document.querySelectorAll('.theme-select-btn, .theme-card-btn').forEach(button => {
         button.addEventListener('click', () => {
             const theme = button.getAttribute('data-theme');
             if (theme !== 'custom') {
@@ -268,12 +338,14 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // 7. Escalado de Fuente Tipográfica
+    // 7. Escalado de Fuente Tipográfica y Presets de Dispositivo
     const fontSizePresetButtons = document.querySelectorAll('.font-size-preset-btn');
     const fontSizeDecreaseBtn = document.getElementById('font-size-decrease-btn');
     const fontSizeIncreaseBtn = document.getElementById('font-size-increase-btn');
     const fontSizeSlider = document.getElementById('font-size-slider');
+    const pageFontSlider = document.getElementById('page-font-slider');
     const fontScaleBadge = document.getElementById('font-scale-value-badge');
+    const pageFontBadge = document.getElementById('page-font-badge');
 
     const applyFontScale = (scalePercent) => {
         let num = parseFloat(scalePercent);
@@ -281,59 +353,234 @@ document.addEventListener('DOMContentLoaded', () => {
         if (num < 80) num = 80;
         if (num > 130) num = 130;
 
+        document.cookie = `cm-font-scale=${num}; path=/; max-age=31536000; SameSite=Lax`;
         document.documentElement.style.setProperty('--app-font-scale', (num / 100).toFixed(4));
         localStorage.setItem('cm-font-scale', num.toString());
 
-        if (fontScaleBadge) fontScaleBadge.textContent = `${Math.round(num)}%`;
+        const label = `${Math.round(num)}%`;
+        if (fontScaleBadge) fontScaleBadge.textContent = label;
+        if (pageFontBadge) pageFontBadge.textContent = label;
         if (fontSizeSlider) fontSizeSlider.value = Math.round(num);
+        if (pageFontSlider) pageFontSlider.value = Math.round(num);
 
         fontSizePresetButtons.forEach(btn => {
             const btnScale = parseFloat(btn.getAttribute('data-scale'));
-            if (Math.abs(btnScale - num) < 1.5) {
-                btn.classList.add('active');
-            } else {
-                btn.classList.remove('active');
-            }
+            btn.classList.toggle('active', Math.abs(btnScale - num) < 1.5);
         });
+        syncLiveSimulator();
     };
 
-    fontSizePresetButtons.forEach(btn => {
-        btn.addEventListener('click', () => applyFontScale(btn.getAttribute('data-scale')));
-    });
+    const applyDevicePreset = (preset) => {
+        const scales = { 'mobile': 87.5, 'tablet': 93.75, 'laptop': 100, 'desktop': 106.25, 'tv': 118.75 };
+        if (scales[preset]) {
+            localStorage.setItem('cm-device-preset', preset);
+            document.documentElement.setAttribute('data-device-preset', preset);
+            document.querySelectorAll('.device-card-btn').forEach(btn => {
+                const isMatch = btn.getAttribute('data-device') === preset;
+                btn.classList.toggle('border-primary', isMatch);
+                btn.classList.toggle('bg-primary/10', isMatch);
+                btn.classList.toggle('active', isMatch);
+            });
+            applyFontScale(scales[preset]);
+        }
+    };
 
-    if (fontSizeDecreaseBtn) {
-        fontSizeDecreaseBtn.addEventListener('click', () => {
-            const current = parseFloat(localStorage.getItem('cm-font-scale') || '100');
-            applyFontScale(current - 5);
+    if (fontSizeDecreaseBtn) fontSizeDecreaseBtn.addEventListener('click', () => applyFontScale(parseFloat(localStorage.getItem('cm-font-scale') || '100') - 5));
+    if (fontSizeIncreaseBtn) fontSizeIncreaseBtn.addEventListener('click', () => applyFontScale(parseFloat(localStorage.getItem('cm-font-scale') || '100') + 5));
+    if (fontSizeSlider) fontSizeSlider.addEventListener('input', (e) => applyFontScale(e.target.value));
+    if (pageFontSlider) pageFontSlider.addEventListener('input', (e) => applyFontScale(e.target.value));
+
+    // 8. Controles Estructurales Hope UI
+    const directionButtons = document.querySelectorAll('.direction-select-btn');
+    const sidebarColorButtons = document.querySelectorAll('.sidebar-color-btn');
+    const sidebarTypeButtons = document.querySelectorAll('.sidebar-type-btn');
+    const sidebarActiveButtons = document.querySelectorAll('.sidebar-active-btn');
+    const navbarStyleButtons = document.querySelectorAll('.navbar-style-btn');
+    const resetColorsBtn = document.getElementById('reset-colors-btn');
+
+    const applyDirection = (dir) => {
+        document.documentElement.setAttribute('dir', dir);
+        document.cookie = `cm-direction=${dir}; path=/; max-age=31536000; SameSite=Lax`;
+        localStorage.setItem('cm-direction', dir);
+        directionButtons.forEach(btn => {
+            const active = btn.getAttribute('data-dir') === dir;
+            btn.classList.toggle('active', active);
+            btn.classList.toggle('border-primary', active);
+            btn.classList.toggle('border-slate-200', !active);
+            btn.classList.toggle('dark:border-slate-800', !active);
         });
-    }
+        syncLiveSimulator();
+    };
 
-    if (fontSizeIncreaseBtn) {
-        fontSizeIncreaseBtn.addEventListener('click', () => {
-            const current = parseFloat(localStorage.getItem('cm-font-scale') || '100');
-            applyFontScale(current + 5);
+    const applySidebarColor = (color) => {
+        document.documentElement.setAttribute('data-sidebar-color', color);
+        document.cookie = `cm-sidebar-color=${color}; path=/; max-age=31536000; SameSite=Lax`;
+        localStorage.setItem('cm-sidebar-color', color);
+        sidebarColorButtons.forEach(btn => {
+            const active = btn.getAttribute('data-sidebar-color') === color;
+            btn.classList.toggle('active', active);
+            btn.classList.toggle('ring-2', active);
+            btn.classList.toggle('ring-primary', active);
         });
+        syncLiveSimulator();
+    };
+
+    const applySidebarType = (type) => {
+        const safeType = (type === 'boxed') ? 'boxed' : 'full';
+        document.documentElement.setAttribute('data-sidebar-type', safeType);
+        document.cookie = `cm-sidebar-type=${safeType}; path=/; max-age=31536000; SameSite=Lax`;
+        document.cookie = `cm_sidebar_type=${safeType}; path=/; max-age=31536000; SameSite=Lax`;
+        localStorage.setItem('cm-sidebar-type', safeType);
+        sidebarTypeButtons.forEach(btn => {
+            const active = btn.getAttribute('data-sidebar-type') === safeType;
+            btn.classList.toggle('active', active);
+            btn.classList.toggle('ring-2', active);
+            btn.classList.toggle('ring-primary', active);
+            btn.classList.toggle('bg-primary/10', active);
+            btn.classList.toggle('text-primary', active);
+            btn.classList.toggle('border-primary', active);
+            btn.classList.toggle('border-slate-200', !active);
+            btn.classList.toggle('dark:border-slate-800', !active);
+        });
+        syncLiveSimulator();
+    };
+
+    const applySidebarActiveStyle = (style) => {
+        document.documentElement.setAttribute('data-sidebar-active-style', style);
+        document.cookie = `cm-sidebar-active-style=${style}; path=/; max-age=31536000; SameSite=Lax`;
+        localStorage.setItem('cm-sidebar-active-style', style);
+        sidebarActiveButtons.forEach(btn => {
+            const active = btn.getAttribute('data-sidebar-active-style') === style;
+            btn.classList.toggle('active', active);
+            btn.classList.toggle('border-primary', active);
+            btn.classList.toggle('border-slate-200', !active);
+            btn.classList.toggle('dark:border-slate-800', !active);
+        });
+        syncLiveSimulator();
+    };
+
+    const applyNavbarStyle = (style) => {
+        document.documentElement.setAttribute('data-navbar-style', style);
+        document.cookie = `cm-navbar-style=${style}; path=/; max-age=31536000; SameSite=Lax`;
+        localStorage.setItem('cm-navbar-style', style);
+        navbarStyleButtons.forEach(btn => {
+            const active = btn.getAttribute('data-navbar-style') === style;
+            btn.classList.toggle('active', active);
+            btn.classList.toggle('border-primary', active);
+            btn.classList.toggle('border-slate-200', !active);
+            btn.classList.toggle('dark:border-slate-800', !active);
+        });
+        syncLiveSimulator();
+    };
+
+    directionButtons.forEach(btn => btn.addEventListener('click', () => applyDirection(btn.getAttribute('data-dir'))));
+    sidebarColorButtons.forEach(btn => btn.addEventListener('click', () => applySidebarColor(btn.getAttribute('data-sidebar-color'))));
+    sidebarTypeButtons.forEach(btn => btn.addEventListener('click', () => applySidebarType(btn.getAttribute('data-sidebar-type'))));
+    sidebarActiveButtons.forEach(btn => btn.addEventListener('click', () => applySidebarActiveStyle(btn.getAttribute('data-sidebar-active-style'))));
+    navbarStyleButtons.forEach(btn => btn.addEventListener('click', () => applyNavbarStyle(btn.getAttribute('data-navbar-style'))));
+
+    // Sincronizador en tiempo real del Simulador de diseno.html
+    function syncLiveSimulator() {
+        const modeMap = { 'light': 'Claro', 'dark': 'Noche', 'device': 'Dispositivo' };
+        const typeMap = { 'full': 'Normal', 'boxed': 'Boxed' };
+        const navMap = { 'sticky': 'Fijo Estándar', 'glass': 'Cristal', 'color': 'Color Tema', 'transparent': 'Transparente' };
+
+        const currentMode = localStorage.getItem('cm-mode') || 'light';
+        const currentTheme = localStorage.getItem('cm-theme') || 'teal';
+        const currentScale = localStorage.getItem('cm-font-scale') || '100';
+        let currentType = localStorage.getItem('cm-sidebar-type') || 'full';
+        if (currentType !== 'boxed') currentType = 'full';
+        const currentNav = localStorage.getItem('cm-navbar-style') || 'sticky';
+
+        const modeText = document.getElementById('preview-mode-text');
+        const themeText = document.getElementById('preview-theme-text');
+        const sidebarTypeText = document.getElementById('preview-sidebar-type-text');
+        const navbarStyleText = document.getElementById('preview-navbar-style-text');
+        const scaleText = document.getElementById('preview-scale-text');
+
+        if (modeText) modeText.textContent = modeMap[currentMode] || currentMode;
+        if (themeText) themeText.textContent = currentTheme;
+        if (sidebarTypeText) sidebarTypeText.textContent = typeMap[currentType] || 'Normal';
+        if (navbarStyleText) navbarStyleText.textContent = navMap[currentNav] || currentNav;
+        if (scaleText) scaleText.textContent = `${Math.round(parseFloat(currentScale))}%`;
     }
 
-    if (fontSizeSlider) {
-        fontSizeSlider.addEventListener('input', (e) => applyFontScale(e.target.value));
+    // Funciones Globales Unificadas para templates (diseno.html y topbar.html)
+    window.openControlSidebar = openControlSidebar;
+    window.closeControlSidebar = closeControlSidebar;
+    window.setSystemMode = (mode) => { localStorage.setItem('cm-mode', mode); applyMode(mode); syncLiveSimulator(); };
+    window.setSystemTheme = (theme) => { localStorage.setItem('cm-theme', theme); applyTheme(theme); };
+    window.applyCustomHexColor = (hex) => {
+        localStorage.setItem('cm-custom-color', hex);
+        localStorage.setItem('cm-theme', 'custom');
+        applyCustomColor(hex);
+        applyTheme('custom');
+    };
+    window.onPageFontSliderChange = (val) => applyFontScale(val);
+    window.stepFontSize = (delta) => applyFontScale(parseFloat(localStorage.getItem('cm-font-scale') || '100') + delta);
+    window.setDevicePreset = (preset) => applyDevicePreset(preset);
+    window.restablecerTemaPredeterminado = () => {
+        localStorage.setItem('cm-mode', 'light');
+        localStorage.setItem('cm-theme', 'teal');
+        applyMode('light');
+        applyTheme('teal');
+        applyDirection('ltr');
+        applySidebarColor('default');
+        applySidebarType('full');
+        applySidebarActiveStyle('pill');
+        applyNavbarStyle('sticky');
+        applyDevicePreset('laptop');
+    };
+
+    if (resetColorsBtn) {
+        resetColorsBtn.addEventListener('click', () => window.restablecerTemaPredeterminado());
     }
 
-    // 8. Inicialización de Estado del Motor de Temas
+    // 9. Inicialización de Estado del Motor de Temas (Predeterminado: 'teal')
     const init = () => {
         const savedMode = localStorage.getItem('cm-mode') || 'light';
         const savedTheme = localStorage.getItem('cm-theme') || 'teal';
         const savedFontScale = localStorage.getItem('cm-font-scale') || '100';
+        const savedDir = localStorage.getItem('cm-direction') || 'ltr';
+        const savedSidebarColor = localStorage.getItem('cm-sidebar-color') || 'default';
+        let savedSidebarType = localStorage.getItem('cm-sidebar-type') || 'full';
+        if (savedSidebarType !== 'boxed') savedSidebarType = 'full';
+        const savedSidebarActiveStyle = localStorage.getItem('cm-sidebar-active-style') || 'pill';
+        const savedNavbarStyle = localStorage.getItem('cm-navbar-style') || 'sticky';
+        const savedDevice = localStorage.getItem('cm-device-preset') || 'laptop';
         
         applyMode(savedMode);
         if (savedTheme === 'custom') {
-            applyCustomColor(localStorage.getItem('cm-custom-color') || '#2e7d32');
+            applyCustomColor(localStorage.getItem('cm-custom-color') || '#0f766e');
         }
         applyTheme(savedTheme);
+        applyDevicePreset(savedDevice);
         applyFontScale(savedFontScale);
+        applyDirection(savedDir);
+        applySidebarColor(savedSidebarColor);
+        applySidebarType(savedSidebarType);
+        applySidebarActiveStyle(savedSidebarActiveStyle);
+        applyNavbarStyle(savedNavbarStyle);
+        syncLiveSimulator();
     };
 
     init();
+
+    // 10. Reubicación universal de Ventanas Modales de Bootstrap a <body>
+    // Evita que los modales queden atrapados dentro de contenedores con z-index relativo o backdrop bugs
+    const relocateModalsToBody = () => {
+        document.querySelectorAll('.modal').forEach(modal => {
+            if (modal.parentElement && modal.parentElement !== document.body) {
+                document.body.appendChild(modal);
+            }
+        });
+    };
+    relocateModalsToBody();
+    document.addEventListener('show.bs.modal', (e) => {
+        if (e.target && e.target.parentElement !== document.body) {
+            document.body.appendChild(e.target);
+        }
+    });
 });
 
 // Función Global para Purga Total de Caché del Sistema y del Navegador

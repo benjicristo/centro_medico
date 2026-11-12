@@ -24,7 +24,16 @@
             </a>
         </div>
 
+        <!-- Apartado Directo: AGENDA MÉDICA (CNS Sucre Style) -->
+        <div class="sidebar-item">
+            <a class="sidebar-link m3-nav-item flex items-center gap-3 px-4 py-3 text-sm font-bold transition-all duration-200" href="{% url 'agenda_hub' %}">
+                <i class="fa-solid fa-calendar-check text-base text-primary"></i>
+                <span>Agenda Médica</span>
+            </a>
+        </div>
+
         <!-- Categoría Desplegable: USUARIOS -->
+        {% if user.role == 'ADMIN' or user.role == 'RECEPCIONISTA' or user.is_superuser %}
         <div class="sidebar-dropdown">
             <button class="sidebar-dropdown-toggle w-full flex items-center justify-between sidebar-link m3-nav-item px-4 py-3 text-sm font-bold transition-all duration-200" 
                     data-bs-toggle="collapse" data-bs-target="#menu-usuarios" aria-expanded="false">
@@ -35,14 +44,22 @@
                 <i class="fa-solid fa-chevron-down text-[10px] transition-transform duration-200 arrow-icon"></i>
             </button>
             <div id="menu-usuarios" class="collapse px-3 mt-1 space-y-1 border-l-2 border-primary/20 ml-5">
+                {% if user.role == 'ADMIN' or user.is_superuser %}
                 <a href="/usuarios/gestion/" class="sidebar-sublink block py-2 px-3 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150">
                     <i class="fa-solid fa-user-gear mr-2"></i> Gestión de Cuentas
                 </a>
+                {% endif %}
+                <a href="{% url 'gestion_pacientes' %}" class="sidebar-sublink block py-2 px-3 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150">
+                    <i class="fa-solid fa-hospital-user mr-2 text-primary"></i> Gestión de Pacientes
+                </a>
+                {% if user.role == 'ADMIN' or user.is_superuser %}
                 <a href="/usuarios/roles/" class="sidebar-sublink block py-2 px-3 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150">
                     <i class="fa-solid fa-shield-halved mr-2"></i> Roles y Permisos
                 </a>
+                {% endif %}
             </div>
         </div>
+        {% endif %}
 
         <!-- Categoría Desplegable: CLÍNICA -->
         <div class="sidebar-dropdown">
@@ -58,14 +75,36 @@
                 <a href="/clinica/sedes/" class="sidebar-sublink block py-2 px-3 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150">
                     <i class="fa-solid fa-building-circle-check mr-2"></i> Centros Médicos
                 </a>
-                <a href="/clinica/agenda/" class="sidebar-sublink block py-2 px-3 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150">
-                    <i class="fa-solid fa-calendar-days mr-2"></i> Agenda Médica
-                </a>
                 <a href="/clinica/consultorios/" class="sidebar-sublink block py-2 px-3 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150">
                     <i class="fa-solid fa-door-open mr-2"></i> Consultorios y Salas
                 </a>
             </div>
         </div>
+
+        <!-- Categoría Desplegable: MÉDICOS -->
+        {% if user.role == 'ADMIN' or user.role == 'MEDICO' or user.is_superuser %}
+        <div class="sidebar-dropdown">
+            <button class="sidebar-dropdown-toggle w-full flex items-center justify-between sidebar-link m3-nav-item px-4 py-3 text-sm font-bold transition-all duration-200" 
+                    data-bs-toggle="collapse" data-bs-target="#menu-medicos" aria-expanded="false">
+                <span class="flex items-center gap-3">
+                    <i class="fa-solid fa-user-doctor text-base"></i>
+                    <span>Médicos</span>
+                </span>
+                <i class="fa-solid fa-chevron-down text-[10px] transition-transform duration-200 arrow-icon"></i>
+            </button>
+            <div id="menu-medicos" class="collapse px-3 mt-1 space-y-1 border-l-2 border-primary/20 ml-5">
+                <a href="{% url 'medico_asignar_turnos' %}" class="sidebar-sublink block py-2 px-3 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150">
+                    <i class="fa-solid fa-calendar-check mr-2"></i> Asignar Turno
+                </a>
+                <a href="{% url 'medico_configurar_horarios' %}" class="sidebar-sublink block py-2 px-3 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150">
+                    <i class="fa-solid fa-clock-rotate-left mr-2"></i> Configurar Horarios
+                </a>
+                <a href="{% url 'medico_especialidades' %}" class="sidebar-sublink block py-2 px-3 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150">
+                    <i class="fa-solid fa-stethoscope mr-2"></i> Especialidades
+                </a>
+            </div>
+        </div>
+        {% endif %}
         <!-- Categoría Desplegable: CONFIGURACIÓN -->
         {% if user.role == 'ADMIN' %}
         <div class="sidebar-dropdown">
@@ -85,7 +124,10 @@
                     <i class="fa-solid fa-broom mr-2"></i> Mantenimiento y Caché
                 </a>
                 <a href="{% url 'editar_reporte_config' %}" class="sidebar-sublink block py-2 px-3 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150">
-                    <i class="fa-solid fa-file-invoice mr-2"></i> Reportes DataTables
+                    <i class="fa-solid fa-file-invoice mr-2"></i> Formato de Reportes
+                </a>
+                <a href="{% url 'editar_ticket_config' %}" class="sidebar-sublink block py-2 px-3 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150">
+                    <i class="fa-solid fa-receipt mr-2"></i> Ticket Térmico POS
                 </a>
                 <a href="{% url 'panel_auditoria' %}" class="sidebar-sublink block py-2 px-3 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150">
                     <i class="fa-solid fa-fingerprint mr-2"></i> Auditoría y Logs
@@ -107,15 +149,19 @@
             <div class="flex items-center gap-3">
                 <!-- Avatar y Luz de Conectado -->
                 <div class="relative flex-shrink-0">
-                    <div class="w-9 h-9 rounded-full flex items-center justify-center text-white font-bold text-sm bg-primary border-0">
-                        {{ user.email|slice:":1"|upper }}
-                    </div>
+                    {% if user.persona and user.persona.foto_perfil %}
+                        <img src="{{ user.persona.foto_perfil.url }}" alt="Foto" class="w-9 h-9 rounded-full object-cover border border-primary/30">
+                    {% else %}
+                        <div class="w-9 h-9 rounded-full flex items-center justify-center text-white font-bold text-sm bg-primary border-0">
+                            {{ user.email|slice:":1"|upper }}
+                        </div>
+                    {% endif %}
                     <!-- Luz de estado (online) -->
                     <span class="absolute bottom-0 right-0 block h-2.5 w-2.5 rounded-full bg-green-500 ring-2 ring-white dark:ring-[#18181b] animate-pulse"></span>
                 </div>
                 <!-- Datos del Usuario -->
                 <div class="min-w-0 flex-1">
-                    <p class="text-xs font-bold text-title-custom truncate m-0">{{ user.email }}</p>
+                    <p class="text-xs font-bold text-title-custom truncate m-0">{{ user.persona.get_nombre_completo|default:user.email }}</p>
                     <p class="text-[10px] font-semibold text-muted-custom truncate m-0">{{ user.get_role_display }}</p>
                 </div>
             </div>
@@ -142,7 +188,7 @@
                                         {% if sede.es_principal %}
                                             <span class="text-[8px] uppercase font-black px-1.5 py-0.5 rounded bg-primary/10 text-primary">Sede</span>
                                         {% else %}
-                                            <span class="text-[8px] uppercase font-black px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-850 text-muted-custom">Sub-sede</span>
+                                            <span class="text-[8px] uppercase font-black px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-muted-custom">Sub-sede</span>
                                         {% endif %}
                                     </a>
                                 </li>
@@ -157,7 +203,7 @@
                         {% if clinica_actual.es_principal %}
                             <span class="text-[8px] uppercase font-black px-1.5 py-0.5 rounded bg-primary/10 text-primary">Sede</span>
                         {% else %}
-                            <span class="text-[8px] uppercase font-black px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-850 text-muted-custom">Sub-sede</span>
+                            <span class="text-[8px] uppercase font-black px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-muted-custom">Sub-sede</span>
                         {% endif %}
                     </div>
                 {% endif %}

@@ -56,22 +56,28 @@ body.system-layout {
     transition: all 0.3s ease;
 }
 
-/* Ocultar sidebar por completo al colapsar en pantallas grandes */
+/* Transición fluida del Sidebar en Desktop (LTR y RTL) */
 @media (min-width: 1024px) {
     #sidebar {
         width: 18rem;
         min-width: 18rem;
+        margin-inline-start: 0;
+        opacity: 1;
+        transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+                    min-width 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+                    margin-inline-start 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+                    opacity 0.25s ease,
+                    box-shadow 0.3s ease;
     }
     
     #sidebar.collapsed {
-        margin-left: -18rem !important;
-        border-right-width: 0 !important;
-        opacity: 0 !important;
-        pointer-events: none !important;
+        margin-inline-start: -18rem !important;
+        opacity: 0;
+        pointer-events: none;
     }
 }
 
-/* Adaptabilidad total para móviles y tablets (< 1024px) */
+/* Adaptabilidad total para móviles y tablets (< 1024px) con soporte LTR y RTL */
 @media (max-width: 1023px) {
     html, body {
         height: auto !important;
@@ -97,29 +103,45 @@ body.system-layout {
         position: fixed !important;
         top: 0;
         bottom: 0;
-        height: auto !important;
-        left: -18rem;
+        height: 100dvh !important;
+        left: 0;
         z-index: 1040;
-        box-shadow: 4px 0 15px rgba(0, 0, 0, 0.1);
+        box-shadow: 4px 0 25px rgba(0, 0, 0, 0.18);
+        transform: translateX(-105%);
         transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     }
     
-    #sidebar.mobile-open {
-        transform: translateX(18rem) !important;
+    [dir="rtl"] #sidebar {
+        left: auto;
+        right: 0;
+        transform: translateX(105%);
+    }
+
+    #sidebar.mobile-open,
+    [dir="rtl"] #sidebar.mobile-open {
+        transform: translateX(0) !important;
     }
 }
 
-/* Barra superior fija */
+/* Barra superior fija con apilamiento Z-Index superior */
 .topbar {
+    position: relative;
+    z-index: 1030;
     height: 70px;
     background-color: var(--topbar-bg, #ffffff);
     border-bottom: 1px solid var(--card-border, #e2e8f0);
     backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 0 2rem;
-    flex-shrink: 0; /* Evita que el flexbox la encoja */
+    flex-shrink: 0;
+}
+
+/* Forzar que los menús desplegables del encabezado floten sobre todo el contenido */
+.topbar .dropdown-menu {
+    z-index: 1060 !important;
 }
 
 /* Área de contenido que sí maneja el scroll del navegador */
@@ -131,74 +153,118 @@ body.system-layout {
     background-color: var(--bg-main, #f8fafc);
 }
 
-/* Control Sidebar (Right Sliding Panel) */
+/* Control Sidebar unificado con transform para soporte limpio LTR y RTL */
 .control-sidebar {
     position: fixed;
     top: 0;
     bottom: 0;
-    right: -320px; /* Oculto por defecto */
-    width: 320px;
-    height: auto;
-    background-color: var(--sidebar-panel-bg, #ffffff);
-    border-left: 1px solid var(--card-border, #e2e8f0);
-    box-shadow: -4px 0 15px rgba(0, 0, 0, 0.05);
-    z-index: 1050;
-    transition: all 0.3s ease-in-out;
-}
-
-/* Open state for the control sidebar */
-.control-sidebar.open {
     right: 0;
+    width: 320px;
+    max-width: 90vw;
+    height: 100dvh;
+    background-color: var(--sidebar-panel-bg, var(--card-bg, #ffffff));
+    border-left: 1px solid var(--card-border, #e2e8f0);
+    box-shadow: -8px 0 30px rgba(0, 0, 0, 0.12);
+    z-index: 1050;
+    transform: translateX(105%);
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* Adaptabilidad extrema en teléfonos pequeños (< 480px) */
-@media (max-width: 480px) {
-    #sidebar {
-        width: 85vw !important;
-        min-width: 85vw !important;
-        left: -85vw !important;
-    }
-    #sidebar.mobile-open {
-        transform: translateX(85vw) !important;
-    }
-    
-    .control-sidebar {
-        width: 85vw !important;
-        right: -85vw !important;
-    }
-    .control-sidebar.open {
-        right: 0 !important;
-    }
+.control-sidebar.open {
+    transform: translateX(0) !important;
 }
 
-/* Segmented Control (Pills) for Mode Selector */
-.mode-segmented-control {
-    background-color: var(--bg-main) !important;
-    border: 1px solid var(--card-border) !important;
-    border-radius: 9999px;
-    padding: 3px;
-    transition: all 0.2s ease;
+[dir="rtl"] .control-sidebar {
+    right: auto !important;
+    left: 0 !important;
+    border-left: none !important;
+    border-right: 1px solid var(--card-border, #e2e8f0);
+    transform: translateX(-105%) !important;
 }
 
-.mode-select-btn {
-    border: 0 !important;
-    box-shadow: none !important;
-    background-color: transparent !important;
-    color: var(--text-muted) !important;
+[dir="rtl"] .control-sidebar.open {
+    transform: translateX(0) !important;
 }
 
-.mode-select-btn:hover {
-    color: var(--primary) !important;
+/* Bisel cristalino superior en modo oscuro (Estilo Linear / SaaS Pro) */
+:root[data-mode="dark"] .card,
+:root[data-mode="dark"] .bg-card {
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.05), var(--shadow-sm) !important;
 }
 
-.mode-select-btn.active {
-    background-color: var(--primary-rgba) !important;
-    color: var(--primary) !important;
-    box-shadow: none !important;
+/* Backdrop Blur Overlay para Celulares y Tablets */
+.mobile-backdrop {
+    position: fixed;
+    inset: 0;
+    background-color: rgba(15, 23, 42, 0.45);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    z-index: 1035;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.mobile-backdrop.active {
+    opacity: 1;
+    pointer-events: auto;
 }
 
-.mode-select-btn.active .check-icon {
-    display: inline !important;
+/* ==========================================================================
+   ICONOS ADAPTATIVOS DE MODO DE APARIENCIA (CLARO / OSCURO / DISPOSITIVO)
+   ========================================================================== */
+.mode-icon-box {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex-shrink: 0 !important;
+    border-radius: 12px !important;
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+/* Fallback y Modo Claro (Light Mode) */
+.mode-icon-box.mode-icon-light,
+:root[data-mode="light"] .mode-icon-box.mode-icon-light {
+    background-color: #fef3c7 !important; /* Ámbar 100 cálido */
+    color: #d97706 !important;            /* Ámbar 600 sol dorado radiante */
+    border: 1px solid #fde68a !important;
+}
+.mode-icon-box.mode-icon-dark,
+:root[data-mode="light"] .mode-icon-box.mode-icon-dark {
+    background-color: #e0e7ff !important; /* Índigo 100 celestial */
+    color: #4f46e5 !important;            /* Índigo 600 luna nítida */
+    border: 1px solid #c7d2fe !important;
+}
+.mode-icon-box.mode-icon-device,
+:root[data-mode="light"] .mode-icon-box.mode-icon-device {
+    background-color: #e0f2fe !important; /* Sky 100 pantalla */
+    color: #0284c7 !important;            /* Sky 600 display tech */
+    border: 1px solid #bae6fd !important;
+}
+
+/* Modo Oscuro / Noche (Dark Mode) */
+:root[data-mode="dark"] .mode-icon-box.mode-icon-light {
+    background-color: rgba(245, 158, 11, 0.2) !important;  /* Halo ámbar translúcido */
+    color: #fbbf24 !important;                              /* Sol ámbar brillante 400 */
+    border: 1px solid rgba(245, 158, 11, 0.45) !important;
+    box-shadow: 0 0 14px rgba(245, 158, 11, 0.25) !important;
+}
+:root[data-mode="dark"] .mode-icon-box.mode-icon-dark {
+    background-color: rgba(99, 102, 241, 0.22) !important; /* Noche cósmica translúcida */
+    color: #a5b4fc !important;                              /* Luna lavanda luminosa 300 */
+    border: 1px solid rgba(99, 102, 241, 0.45) !important;
+    box-shadow: 0 0 14px rgba(99, 102, 241, 0.25) !important;
+}
+:root[data-mode="dark"] .mode-icon-box.mode-icon-device {
+    background-color: rgba(14, 165, 233, 0.22) !important; /* Halo cian translúcido */
+    color: #38bdf8 !important;                              /* Pantalla cian neón 400 */
+    border: 1px solid rgba(14, 165, 233, 0.45) !important;
+    box-shadow: 0 0 14px rgba(14, 165, 233, 0.25) !important;
+}
+
+/* Efecto hover suave al pasar el cursor sobre la tarjeta */
+.mode-select-btn:hover .mode-icon-box,
+.mode-card-btn:hover .mode-icon-box {
+    transform: scale(1.12) !important;
 }
 
 /* Preview Card custom style */
@@ -208,18 +274,177 @@ body.system-layout {
     transition: all 0.3s ease;
 }
 
-/* Bicolored circle theme items */
-.theme-select-btn.active {
+/* ==========================================================================
+   SISTEMA DE REALCE VISUAL DE ELEMENTOS SELECCIONADOS (ACTIVE HIGHLIGHT SYSTEM)
+   ========================================================================== */
+
+/* 1. Posicionamiento relativo para anclaje de insignias */
+.mode-select-btn,
+.mode-card-btn,
+.theme-select-btn,
+.theme-card-btn,
+.direction-select-btn,
+.sidebar-color-btn,
+.sidebar-type-btn,
+.sidebar-active-btn,
+.navbar-style-btn,
+.font-size-preset-btn,
+.device-card-btn {
+    position: relative !important;
+    transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+/* 2. Estado Activo Universal: Borde grueso, fondo tintado y resplandor (Glow) */
+.mode-select-btn.active,
+.mode-card-btn.active,
+.theme-select-btn.active,
+.theme-card-btn.active,
+.direction-select-btn.active,
+.sidebar-color-btn.active,
+.sidebar-type-btn.active,
+.sidebar-active-btn.active,
+.navbar-style-btn.active,
+.font-size-preset-btn.active,
+.device-card-btn.active {
     border-color: var(--primary) !important;
-    background-color: var(--primary-rgba) !important;
+    border-width: 2.5px !important;
+    border-style: solid !important;
+    background-color: var(--primary-rgba, rgba(15, 118, 110, 0.12)) !important;
+    box-shadow: 0 0 0 3px var(--primary-rgba, rgba(15, 118, 110, 0.3)), 0 8px 18px -4px rgba(0, 0, 0, 0.15) !important;
+    transform: translateY(-2px) scale(1.025) !important;
+    z-index: 10 !important;
 }
 
-.theme-select-btn.active .inner-circle {
-    transform: scale(1.05);
+/* Modo Noche: Acentuación profunda con anillo exterior iluminado */
+:root[data-mode="dark"] .mode-select-btn.active,
+:root[data-mode="dark"] .mode-card-btn.active,
+:root[data-mode="dark"] .theme-select-btn.active,
+:root[data-mode="dark"] .theme-card-btn.active,
+:root[data-mode="dark"] .direction-select-btn.active,
+:root[data-mode="dark"] .sidebar-color-btn.active,
+:root[data-mode="dark"] .sidebar-type-btn.active,
+:root[data-mode="dark"] .sidebar-active-btn.active,
+:root[data-mode="dark"] .navbar-style-btn.active,
+:root[data-mode="dark"] .font-size-preset-btn.active,
+:root[data-mode="dark"] .device-card-btn.active {
+    border-color: var(--primary) !important;
+    background-color: var(--primary-rgba, rgba(15, 118, 110, 0.22)) !important;
+    box-shadow: 0 0 0 3px var(--primary), 0 0 25px var(--primary-rgba, rgba(15, 118, 110, 0.35)) !important;
 }
 
-.theme-select-btn.active .check-badge {
+/* 3. Textos y títulos de los elementos activos en color temático */
+.mode-select-btn.active .mode-label,
+.mode-card-btn.active .mode-label,
+.mode-card-btn.active h4,
+.theme-select-btn.active span,
+.theme-card-btn.active span,
+.direction-select-btn.active span,
+.sidebar-color-btn.active,
+.sidebar-type-btn.active span,
+.sidebar-active-btn.active span,
+.navbar-style-btn.active span,
+.font-size-preset-btn.active,
+.device-card-btn.active h4 {
+    color: var(--primary) !important;
+    font-weight: 800 !important;
+}
+
+/* Círculos de color temático en estado activo */
+.theme-select-btn.active .inner-circle,
+.theme-card-btn.active .inner-circle {
+    transform: scale(1.08) !important;
+    box-shadow: 0 0 0 2px var(--card-bg, #ffffff), 0 0 0 4px var(--primary) !important;
+}
+
+/* 4. Insignias Checkmark para botones con span en el HTML */
+.check-badge,
+.mode-check-badge,
+.theme-icon-check {
+    position: absolute !important;
+    top: -6px !important;
+    right: -6px !important;
+    width: 22px !important;
+    height: 22px !important;
+    background-color: var(--primary) !important;
+    color: #ffffff !important;
+    border: 2.5px solid #ffffff !important;
+    border-radius: 9999px !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28) !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 11px !important;
+    font-weight: 900 !important;
+    z-index: 25 !important;
+    opacity: 0 !important;
+    transform: scale(0.4) !important;
+    transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+    pointer-events: none !important;
+}
+
+:root[data-mode="dark"] .check-badge,
+:root[data-mode="dark"] .mode-check-badge,
+:root[data-mode="dark"] .theme-icon-check {
+    border-color: #18181b !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.7) !important;
+}
+
+.mode-select-btn.active .check-badge,
+.mode-select-btn.active .mode-check-badge,
+.mode-card-btn.active .check-badge,
+.mode-card-btn.active .mode-check-badge,
+.theme-select-btn.active .check-badge,
+.theme-select-btn.active .theme-icon-check,
+.theme-card-btn.active .check-badge,
+.theme-card-btn.active .theme-icon-check {
     opacity: 1 !important;
+    transform: scale(1) !important;
+}
+
+/* 5. Insignia flotante ::after para botones sin span check en HTML */
+.direction-select-btn.active::after,
+.sidebar-color-btn.active::after,
+.sidebar-type-btn.active::after,
+.sidebar-active-btn.active::after,
+.navbar-style-btn.active::after,
+.device-card-btn.active::after,
+.font-size-preset-btn.active::after {
+    content: '\f00c' !important;
+    font-family: 'Font Awesome 6 Free' !important;
+    font-weight: 900 !important;
+    position: absolute !important;
+    top: -6px !important;
+    right: -6px !important;
+    width: 22px !important;
+    height: 22px !important;
+    background-color: var(--primary) !important;
+    color: #ffffff !important;
+    border: 2.5px solid #ffffff !important;
+    border-radius: 9999px !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28) !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 11px !important;
+    z-index: 25 !important;
+    animation: popInCheckBadge 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) forwards !important;
+    pointer-events: none !important;
+}
+
+:root[data-mode="dark"] .direction-select-btn.active::after,
+:root[data-mode="dark"] .sidebar-color-btn.active::after,
+:root[data-mode="dark"] .sidebar-type-btn.active::after,
+:root[data-mode="dark"] .sidebar-active-btn.active::after,
+:root[data-mode="dark"] .navbar-style-btn.active::after,
+:root[data-mode="dark"] .device-card-btn.active::after,
+:root[data-mode="dark"] .font-size-preset-btn.active::after {
+    border-color: #18181b !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.7) !important;
+}
+
+@keyframes popInCheckBadge {
+    0% { transform: scale(0.3); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
 }
 
 /* Custom transitions and hover states for sidebar items */
@@ -383,21 +608,46 @@ body.system-layout {
 }
 
 /* 3. Inputs y Formularios */
-.form-control, .form-select, input[type="text"], input[type="email"], input[type="password"], input[type="number"], input[type="date"], select, textarea {
+.form-control, .form-select, .form-input,
+input[type="text"], input[type="email"], input[type="password"],
+input[type="number"], input[type="date"], input[type="time"],
+select, textarea {
     border-radius: 12px !important; /* Redondeado-xl */
     border: 1px solid var(--card-border) !important;
     background-color: var(--bg-main) !important;
-    color: var(--text-main) !important;
+    color: var(--text-title) !important;
     padding: 10px 14px !important;
     font-size: 0.8125rem !important; /* 13px escalable */
     font-weight: 500 !important;
-    transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease !important;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease, color 0.2s ease !important;
 }
-.form-control:focus, .form-select:focus, input:focus, select:focus, textarea:focus {
+.form-control:focus, .form-select:focus, .form-input:focus,
+input:focus, select:focus, textarea:focus {
     border-color: var(--primary) !important;
     box-shadow: 0 0 0 3px var(--primary-rgba) !important;
     outline: none !important;
     background-color: var(--card-bg) !important;
+    color: var(--text-title) !important;
+}
+
+/* Soporte nativo de pickers y texto en modo claro y oscuro */
+:root[data-mode="dark"] input[type="time"],
+:root[data-mode="dark"] input[type="date"] {
+    color-scheme: dark !important;
+    background-color: var(--bg-main) !important;
+    color: var(--text-title) !important;
+}
+:root[data-mode="light"] input[type="time"],
+:root[data-mode="light"] input[type="date"] {
+    color-scheme: light !important;
+    background-color: var(--bg-main) !important;
+    color: var(--text-title) !important;
+}
+
+/* Placeholders adaptativos */
+input::placeholder, textarea::placeholder {
+    color: var(--text-muted) !important;
+    opacity: 0.75 !important;
 }
 
 /* 4. Tablas (Tables) */
@@ -475,23 +725,225 @@ body.system-layout {
     color: var(--primary) !important;
 }
 
-/* 6. Ventanas Modales */
+/* 6. Ventanas Modales (Estándar Material Design 3 - Centrado Universal M3) */
+.modal {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    z-index: 1055 !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    outline: 0 !important;
+    padding: 1.25rem 0.75rem !important;
+    -webkit-overflow-scrolling: touch;
+}
+
+/* Estado Activo: Centrado Flexbox Absoluto en Viewport */
+.modal.show {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+/* Telón de Fondo / Backdrop con Desenfoque */
+.modal-backdrop {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    background-color: rgba(15, 23, 42, 0.6) !important;
+    backdrop-filter: blur(8px) !important;
+    -webkit-backdrop-filter: blur(8px) !important;
+    z-index: 1050 !important;
+    opacity: 0;
+    transition: opacity 0.25s ease !important;
+}
+
+.modal-backdrop.show {
+    opacity: 1 !important;
+}
+
+/* Contenedor del Diálogo - Centrado y Tamaños Estándar */
+.modal-dialog {
+    position: relative !important;
+    width: 100% !important;
+    max-width: 520px;
+    margin: auto !important; /* Centrado automático vertical y horizontal en Flexbox */
+    pointer-events: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+}
+
+/* Variantes de Escala de Modales */
+.modal-dialog.modal-sm {
+    max-width: 400px !important;
+}
+
+.modal-dialog.modal-md {
+    max-width: 620px !important;
+}
+
+.modal-dialog.modal-lg {
+    max-width: 860px !important;
+}
+
+.modal-dialog.modal-xl {
+    max-width: 1140px !important;
+}
+
+.modal-dialog.max-w-md {
+    max-width: 480px !important;
+}
+
+.modal-dialog.max-w-lg {
+    max-width: 640px !important;
+}
+
+.modal-dialog.max-w-xl {
+    max-width: 860px !important;
+}
+
+/* Helper Centered */
+.modal-dialog-centered {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    min-height: auto !important;
+    margin: auto !important;
+}
+
+/* Animación Cinemática de Entrada/Salida */
+.modal.fade .modal-dialog {
+    transform: scale(0.96) translateY(-12px) !important;
+    opacity: 0 !important;
+    transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.22s ease !important;
+}
+
+.modal.show .modal-dialog {
+    transform: scale(1) translateY(0) !important;
+    opacity: 1 !important;
+}
+
+.modal.modal-static .modal-dialog {
+    transform: scale(1.02) !important;
+    transition: transform 0.15s ease !important;
+}
+
+/* Tarjeta / Contenido del Modal */
 .modal-content {
-    border-radius: 24px !important; /* Diálogos redondeados tipo Chrome */
+    position: relative !important;
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    border-radius: 28px !important; /* M3 Diálogo Grande */
     background-color: var(--card-bg) !important;
     border: 1px solid var(--card-border) !important;
-    box-shadow: var(--shadow-md) !important;
-    overflow: hidden;
+    box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.35), 0 0 0 1px var(--primary-rgba) !important;
+    overflow: hidden !important;
+    max-height: calc(100dvh - 2.5rem) !important;
 }
+
+/* Encabezado del Diálogo */
 .modal-header {
     border-bottom: 1px solid var(--card-border) !important;
     background-color: var(--bg-main) !important;
     padding: 20px 24px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    flex-shrink: 0 !important;
 }
+
+/* Cuerpo del Diálogo con Desplazamiento Suave si es Extenso */
+.modal-body {
+    position: relative !important;
+    flex: 1 1 auto !important;
+    padding: 22px 24px !important;
+    overflow-y: auto !important;
+    max-height: calc(100dvh - 180px) !important;
+}
+
+/* Pie del Diálogo */
 .modal-footer {
     border-top: 1px solid var(--card-border) !important;
     background-color: var(--bg-main) !important;
     padding: 16px 24px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 12px !important;
+    flex-shrink: 0 !important;
+}
+
+/* Botón de Cierre Moderno (X) */
+.modal .btn-close {
+    box-sizing: content-box;
+    width: 1.25rem;
+    height: 1.25rem;
+    padding: 0.5rem;
+    color: var(--text-muted);
+    border: 0 !important;
+    border-radius: 9999px !important;
+    opacity: 0.7;
+    cursor: pointer;
+    transition: opacity 0.2s ease, transform 0.2s ease, background-color 0.2s ease;
+}
+
+.modal .btn-close:empty {
+    background: transparent url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%2364748b'%3e%3cpath d='M.293.293a1 1 0 0 1 1.414 0L8 6.586 14.293.293a1 1 0 1 1 1.414 1.414L9.414 8l6.293 6.293a1 1 0 0 1-1.414 1.414L8 9.414l-6.293 6.293a1 1 0 0 1-1.414-1.414L6.586 8 .293 1.707a1 1 0 0 1 0-1.414z'/%3e%3c/svg%3e") center/1em auto no-repeat !important;
+}
+
+.modal .btn-close:not(:empty) {
+    background: transparent !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+.modal .btn-close:hover {
+    opacity: 1;
+    transform: rotate(90deg);
+    background-color: rgba(148, 163, 184, 0.15) !important;
+}
+
+:root[data-mode="dark"] .modal .btn-close:empty {
+    filter: invert(1) grayscale(100%);
+}
+
+/* Ajustes Específicos para Móviles (< 640px) */
+@media (max-width: 639px) {
+    .modal {
+        padding: 0.5rem !important;
+    }
+    .modal-dialog {
+        max-width: 100% !important;
+        margin: auto !important;
+    }
+    .modal-content {
+        max-height: calc(100dvh - 1rem) !important;
+        border-radius: 20px !important;
+    }
+    .modal-header {
+        padding: 14px 16px !important;
+    }
+    .modal-body {
+        padding: 16px !important;
+        max-height: calc(100dvh - 140px) !important;
+    }
+    .modal-footer {
+        padding: 12px 16px !important;
+    }
 }
 
 /* 7. Scrollbars del Navegador */
@@ -958,6 +1410,452 @@ body.system-layout {
     border-color: #e11d48;
     color: #ffffff !important;
 }
+
+/* ==========================================================================
+   HOPE UI SYSTEM STYLES & MODIFIERS
+   ========================================================================== */
+
+/* Hope UI Welcome Banner Superior */
+.hope-welcome-banner {
+    background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark, #0d9488) 100%);
+    box-shadow: 0 10px 30px var(--primary-rgba, rgba(15, 118, 110, 0.25));
+    position: relative;
+}
+.hope-welcome-banner::after {
+    content: '';
+    position: absolute;
+    top: -50%;
+    right: -20%;
+    width: 350px;
+    height: 350px;
+    background: radial-gradient(circle, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0) 70%);
+    border-radius: 50%;
+    pointer-events: none;
+}
+
+/* Sidebar Active Styles: Pill, Rounded Menu, Rounded All, Bordered */
+:root[data-sidebar-active-style="pill"] .sidebar-link,
+:root[data-sidebar-active-style="pill"] .sidebar-dropdown-toggle {
+    border-radius: 9999px !important;
+}
+:root[data-sidebar-active-style="pill"] .sidebar-link.active,
+:root[data-sidebar-active-style="pill"] .sidebar-dropdown-toggle.active {
+    background-color: var(--primary) !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 14px var(--primary-rgba, rgba(15, 118, 110, 0.3)) !important;
+}
+:root[data-sidebar-active-style="pill"] .sidebar-link.active i,
+:root[data-sidebar-active-style="pill"] .sidebar-dropdown-toggle.active i {
+    color: #ffffff !important;
+}
+
+:root[data-sidebar-active-style="rounded-menu"] .sidebar-link,
+:root[data-sidebar-active-style="rounded-menu"] .sidebar-dropdown-toggle {
+    border-radius: 0 0.75rem 0.75rem 0 !important;
+    margin-left: 0 !important;
+}
+:root[data-sidebar-active-style="rounded-menu"] .sidebar-link.active,
+:root[data-sidebar-active-style="rounded-menu"] .sidebar-dropdown-toggle.active {
+    background-color: var(--primary-rgba, rgba(15, 118, 110, 0.15)) !important;
+    color: var(--primary) !important;
+    border-inline-start: 4px solid var(--primary) !important;
+}
+
+:root[data-sidebar-active-style="rounded-all"] .sidebar-link,
+:root[data-sidebar-active-style="rounded-all"] .sidebar-dropdown-toggle {
+    border-radius: 0.85rem !important;
+}
+:root[data-sidebar-active-style="rounded-all"] .sidebar-link.active,
+:root[data-sidebar-active-style="rounded-all"] .sidebar-dropdown-toggle.active {
+    background-color: var(--primary-rgba, rgba(15, 118, 110, 0.15)) !important;
+    color: var(--primary) !important;
+}
+
+:root[data-sidebar-active-style="bordered"] .sidebar-link,
+:root[data-sidebar-active-style="bordered"] .sidebar-dropdown-toggle {
+    border-radius: 0 9999px 9999px 0 !important;
+    margin-left: 0 !important;
+}
+:root[data-sidebar-active-style="bordered"] .sidebar-link.active,
+:root[data-sidebar-active-style="bordered"] .sidebar-dropdown-toggle.active {
+    background-color: var(--primary-rgba, rgba(15, 118, 110, 0.12)) !important;
+    color: var(--primary) !important;
+    border-inline-start: 4px solid var(--primary) !important;
+}
+
+/* Sidebar Color Modifiers: Dark, Color, Transparent, Default */
+:root[data-sidebar-color="dark"] #sidebar {
+    background-color: #0f172a !important;
+    color: #f8fafc !important;
+    border-right-color: #1e293b !important;
+}
+:root[data-sidebar-color="dark"] #sidebar .sidebar-link,
+:root[data-sidebar-color="dark"] #sidebar .sidebar-dropdown-toggle,
+:root[data-sidebar-color="dark"] #sidebar .sidebar-sublink {
+    color: #94a3b8 !important;
+}
+:root[data-sidebar-color="dark"] #sidebar .sidebar-link:hover,
+:root[data-sidebar-color="dark"] #sidebar .sidebar-dropdown-toggle:hover,
+:root[data-sidebar-color="dark"] #sidebar .sidebar-sublink:hover {
+    color: #ffffff !important;
+}
+
+:root[data-sidebar-color="color"] #sidebar {
+    background-color: var(--primary) !important;
+    color: #ffffff !important;
+    border-right-color: rgba(255, 255, 255, 0.1) !important;
+}
+:root[data-sidebar-color="color"] #sidebar .sidebar-link,
+:root[data-sidebar-color="color"] #sidebar .sidebar-dropdown-toggle,
+:root[data-sidebar-color="color"] #sidebar .sidebar-sublink {
+    color: rgba(255, 255, 255, 0.8) !important;
+}
+:root[data-sidebar-color="color"] #sidebar .sidebar-link:hover,
+:root[data-sidebar-color="color"] #sidebar .sidebar-dropdown-toggle:hover {
+    color: #ffffff !important;
+    background-color: rgba(255, 255, 255, 0.15) !important;
+}
+
+:root[data-sidebar-color="transparent"] #sidebar {
+    background-color: transparent !important;
+    backdrop-filter: blur(12px) !important;
+}
+
+/* RTL Layout Direction Support */
+[dir="rtl"] {
+    direction: rtl;
+    text-align: right;
+}
+[dir="rtl"] #sidebar {
+    border-right: none !important;
+    border-left: 1px solid var(--card-border) !important;
+}
+
+/* Formato de Menú: Boxed (Enmarcado) */
+@media (min-width: 1024px) {
+    /* Boxed Framed Mode */
+    :root[data-sidebar-type="boxed"] #sidebar:not(.collapsed) {
+        margin: 0.75rem !important;
+        height: calc(100vh - 1.5rem) !important;
+        border-radius: 1.25rem !important;
+        border: 2px solid var(--primary-rgba, rgba(15, 118, 110, 0.3)) !important;
+        box-shadow: 0 4px 15px var(--primary-rgba, rgba(15, 118, 110, 0.15)) !important;
+    }
+}
+
+/* Navbar Style Modifiers: Glass, Color, Sticky, Transparent */
+:root[data-navbar-style="glass"] .topbar {
+    background-color: rgba(255, 255, 255, 0.75) !important;
+    backdrop-filter: blur(12px) !important;
+    border-bottom: 1px solid var(--card-border) !important;
+}
+:root[data-mode="dark"][data-navbar-style="glass"] .topbar {
+    background-color: rgba(15, 23, 42, 0.75) !important;
+}
+
+:root[data-navbar-style="color"] .topbar {
+    background-color: var(--primary) !important;
+    color: #ffffff !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+}
+:root[data-navbar-style="color"] .topbar button,
+:root[data-navbar-style="color"] .topbar h1,
+:root[data-navbar-style="color"] .topbar p {
+    color: #ffffff !important;
+}
+
+:root[data-navbar-style="transparent"] .topbar {
+    background-color: transparent !important;
+    border-bottom: 1px solid transparent !important;
+}
+
+/* ==========================================================================
+   PANTALLA DE CARGA GLOBAL DEL SISTEMA (PRELOADER / SPLASH SCREEN)
+   ========================================================================== */
+.system-preloader {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    z-index: 999999 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background-color: var(--bg-main, #f0faf8) !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: all !important;
+    transition: opacity 0.45s cubic-bezier(0.4, 0, 0.2, 1), visibility 0.45s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+:root[data-mode="dark"] .system-preloader {
+    background-color: #09090b !important;
+}
+
+.system-preloader.preloader-loaded {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+}
+
+.system-preloader.preloader-loaded .preloader-card {
+    transform: scale(0.95) translateY(6px) !important;
+    opacity: 0 !important;
+}
+
+/* Efecto de Luces Ambientales del Preloader */
+.preloader-backdrop {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(circle at 50% 45%, var(--primary-rgba, rgba(15, 118, 110, 0.12)) 0%, transparent 65%);
+}
+
+/* Tarjeta / Modal Central */
+.preloader-card {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2.5rem 2.8rem;
+    border-radius: 2rem;
+    background-color: var(--card-bg, #ffffff);
+    border: 1px solid var(--card-border, #e2e8f0);
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.15), 0 0 0 1px var(--primary-rgba, rgba(15, 118, 110, 0.1));
+    max-width: 90vw;
+    width: 360px;
+    text-align: center;
+    transform: scale(1) translateY(0);
+    transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.35s ease;
+}
+
+:root[data-mode="dark"] .preloader-card {
+    background-color: #18181b;
+    border-color: #27272a;
+    box-shadow: 0 25px 60px -12px rgba(0, 0, 0, 0.7), 0 0 30px var(--primary-rgba, rgba(15, 118, 110, 0.15));
+}
+
+/* Contenedor del Icono con Anillos Concéntricos de Pulso */
+.preloader-icon-container {
+    position: relative;
+    width: 84px;
+    height: 84px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 1.5rem;
+}
+
+.preloader-glow-ring {
+    position: absolute;
+    inset: -8px;
+    border-radius: 50%;
+    border: 2px solid var(--primary);
+    opacity: 0;
+    animation: preloaderRingPulse 2.4s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+}
+
+.preloader-glow-ring.ring-2 {
+    animation-delay: 0.8s;
+}
+
+@keyframes preloaderRingPulse {
+    0% {
+        transform: scale(0.7);
+        opacity: 0.8;
+    }
+    50% {
+        opacity: 0.35;
+    }
+    100% {
+        transform: scale(1.45);
+        opacity: 0;
+    }
+}
+
+.preloader-avatar {
+    position: relative;
+    z-index: 2;
+    width: 74px;
+    height: 74px;
+    border-radius: 20px;
+    background-color: var(--card-bg, #ffffff);
+    border: 2px solid var(--card-border, #e2e8f0);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 8px 20px var(--primary-rgba, rgba(15, 118, 110, 0.2));
+    overflow: hidden;
+    padding: 8px;
+}
+
+:root[data-mode="dark"] .preloader-avatar {
+    background-color: #27272a;
+    border-color: #3f3f46;
+}
+
+.preloader-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    animation: preloaderHeartbeat 2.4s ease-in-out infinite;
+}
+
+@keyframes preloaderHeartbeat {
+    0%, 100% {
+        transform: scale(1);
+    }
+    14% {
+        transform: scale(1.1);
+    }
+    28% {
+        transform: scale(1);
+    }
+    42% {
+        transform: scale(1.06);
+    }
+    70% {
+        transform: scale(1);
+    }
+}
+
+/* Indicador de estado en vivo */
+.preloader-status-dot {
+    position: absolute;
+    bottom: -2px;
+    right: -2px;
+    width: 16px;
+    height: 16px;
+    background-color: var(--primary);
+    border: 3px solid var(--card-bg, #ffffff);
+    border-radius: 50%;
+    z-index: 3;
+    box-shadow: 0 0 10px var(--primary);
+    animation: preloaderDotPulse 1.6s ease-in-out infinite;
+}
+
+:root[data-mode="dark"] .preloader-status-dot {
+    border-color: #18181b;
+}
+
+@keyframes preloaderDotPulse {
+    0%, 100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.6;
+        transform: scale(0.85);
+    }
+}
+
+/* Grupo Tipográfico */
+.preloader-text-group {
+    margin-bottom: 1.25rem;
+}
+
+.preloader-clinic-name {
+    font-size: 0.9375rem !important;
+    font-weight: 900 !important;
+    letter-spacing: 0.08em !important;
+    text-transform: uppercase !important;
+    color: var(--text-main, #0f172a) !important;
+    margin: 0 0 0.35rem 0 !important;
+    line-height: 1.2 !important;
+}
+
+.preloader-status-msg {
+    font-size: 0.75rem !important;
+    font-weight: 600 !important;
+    color: var(--text-muted, #64748b) !important;
+    letter-spacing: 0.02em !important;
+    display: inline-block;
+}
+
+/* Barra de Progreso Indeterminada */
+.preloader-progress-track {
+    width: 100%;
+    height: 4px;
+    background-color: rgba(148, 163, 184, 0.2);
+    border-radius: 9999px;
+    overflow: hidden;
+    position: relative;
+    margin-bottom: 1rem;
+}
+
+.preloader-progress-indicator {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 45%;
+    border-radius: 9999px;
+    background: linear-gradient(90deg, transparent, var(--primary), var(--primary-light, var(--primary)));
+    box-shadow: 0 0 12px var(--primary);
+    animation: preloaderIndeterminate 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes preloaderIndeterminate {
+    0% {
+        left: -50%;
+        width: 30%;
+    }
+    50% {
+        left: 25%;
+        width: 60%;
+    }
+    100% {
+        left: 105%;
+        width: 40%;
+    }
+}
+
+/* Ritmo Cardíaco ECG SVG */
+.preloader-ecg-box {
+    width: 120px;
+    height: 24px;
+    color: var(--primary);
+    opacity: 0.85;
+    margin-top: 0.25rem;
+}
+
+.preloader-ecg-svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+.ecg-path {
+    stroke-dasharray: 200;
+    stroke-dashoffset: 200;
+    animation: ecgStroke 2s linear infinite;
+}
+
+@keyframes ecgStroke {
+    0% {
+        stroke-dashoffset: 200;
+        opacity: 0.2;
+    }
+    30% {
+        opacity: 1;
+    }
+    70% {
+        opacity: 1;
+    }
+    100% {
+        stroke-dashoffset: 0;
+        opacity: 0.2;
+    }
+}
+
+
+
+
 
 
 

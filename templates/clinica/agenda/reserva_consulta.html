@@ -1,0 +1,1182 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Reserva {{ servicio_nombre }} - Agenda Médica{% endblock %}
+{% block breadcrumb %}Agenda Médica / {{ servicio_nombre }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* Mini Calendario Adaptable a Temas y Modo Oscuro con distribución equitativa */
+    .cal-table {
+        width: 100% !important;
+        table-layout: fixed !important;
+        border-collapse: separate !important;
+        border-spacing: 2px !important;
+    }
+    .cal-table th, .cal-table td {
+        width: 14.285% !important;
+        max-width: 14.285% !important;
+        text-align: center !important;
+        vertical-align: middle !important;
+        padding: 0 !important;
+    }
+    .cal-table th {
+        font-size: 0.7rem;
+        font-weight: 800;
+        color: var(--text-muted, #64748b);
+        padding: 0.35rem 0 !important;
+        text-transform: uppercase;
+        letter-spacing: -0.01em;
+    }
+    .cal-day {
+        height: 2.15rem;
+        width: 2.15rem;
+        max-width: 100%;
+        text-align: center;
+        font-size: 0.75rem;
+        font-weight: 700;
+        border-radius: 9999px;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        margin: 2px auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--text-title, inherit);
+        background: transparent;
+        border: none;
+        padding: 0;
+        user-select: none;
+    }
+    @media (min-width: 640px) {
+        .cal-table {
+            border-spacing: 0.25rem !important;
+        }
+        .cal-table th {
+            font-size: 0.75rem;
+            padding: 0.5rem 0.25rem !important;
+        }
+        .cal-day {
+            height: 2.45rem;
+            width: 2.45rem;
+            font-size: 0.8rem;
+        }
+    }
+    .cal-day:hover:not(.cal-empty):not(.cal-past) {
+        background-color: var(--primary-rgba);
+        color: var(--primary);
+    }
+    /* Días con cupos disponibles (Color primario dinámico) */
+    .cal-has-slots {
+        background-color: var(--primary) !important;
+        color: #ffffff !important;
+        font-weight: 800 !important;
+        box-shadow: 0 2px 6px var(--primary-rgba);
+    }
+    .cal-has-slots:hover {
+        filter: brightness(1.1);
+        transform: scale(1.06);
+    }
+    /* Día seleccionado */
+    .cal-selected {
+        box-shadow: 0 0 0 2px var(--card-bg, #ffffff), 0 0 0 4px var(--primary) !important;
+        font-weight: 900 !important;
+    }
+    .cal-past {
+        opacity: 0.35;
+        cursor: not-allowed !important;
+    }
+
+    /* ================================================================
+       BUSCADOR DE PACIENTE — ESTADOS VISUALES M3
+       ================================================================ */
+
+    /* Input de búsqueda con animación de foco */
+    .paciente-search-input {
+        transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+    }
+    .paciente-search-input:focus {
+        border-color: var(--primary) !important;
+        box-shadow: 0 0 0 3px var(--primary-rgba) !important;
+        background-color: var(--card-bg) !important;
+    }
+
+    /* Resultados flotantes con sombra elevada */
+    #resultados_pacientes {
+        position: relative;
+        z-index: 50;
+        animation: fadeInDown 0.15s ease;
+    }
+    @keyframes fadeInDown {
+        from { opacity: 0; transform: translateY(-6px); }
+        to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Fila de resultado: hover con acento de color */
+    .paciente-result-row {
+        transition: background-color 0.12s ease, border-color 0.12s ease;
+        border: 1px solid transparent;
+    }
+    .paciente-result-row:hover {
+        background-color: var(--primary-rgba) !important;
+        border-color: var(--primary) !important;
+    }
+
+    /* Estado: vacío / esperando (pulsante suave) */
+    #estado_vacio {
+        animation: pulseSubtle 2.8s ease-in-out infinite;
+    }
+    @keyframes pulseSubtle {
+        0%, 100% { opacity: 1; }
+        50%       { opacity: 0.72; }
+    }
+
+    /* Estado: seleccionado — ring de entrada */
+    #paciente_seleccionado_box {
+        transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    #paciente_seleccionado_box.state-listo {
+        border-color: var(--primary) !important;
+        background-color: var(--primary-rgba) !important;
+        box-shadow: 0 0 0 2px var(--primary-rgba);
+    }
+
+    /* Avatar generado por iniciales */
+    .avatar-iniciales {
+        font-size: 1.1rem;
+        font-weight: 900;
+        line-height: 1;
+        letter-spacing: -0.02em;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 2.75rem;
+        height: 2.75rem;
+        border-radius: 50%;
+        flex-shrink: 0;
+        background-color: var(--primary-rgba);
+        color: var(--primary);
+        border: 2px solid var(--primary);
+    }
+
+    /* Botón Nuevo: outline con animación de ripple al click */
+    .btn-nuevo-paciente {
+        position: relative;
+        overflow: hidden;
+        transition: all 0.18s ease;
+    }
+    .btn-nuevo-paciente:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px var(--primary-rgba);
+    }
+    .btn-nuevo-paciente:active { transform: translateY(0); }
+
+    /* Grilla de Turnos M3 */
+    .turno-item {
+        display: flex;
+        border-radius: 1rem;
+        overflow: hidden;
+        border: 1px solid var(--card-border, #e2e8f0);
+        background-color: var(--card-bg, #ffffff);
+        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .turno-num {
+        width: 3.25rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 900;
+        font-size: 0.95rem;
+        flex-shrink: 0;
+    }
+    .turno-content {
+        flex: 1;
+        padding: 0.75rem 1rem;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+    }
+    .turno-disponible {
+        cursor: pointer;
+    }
+    .turno-disponible:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 16px -4px var(--primary-rgba);
+        border-color: var(--primary);
+    }
+    .turno-disponible .turno-num {
+        background-color: var(--primary-rgba);
+        color: var(--primary);
+        border-right: 1px solid var(--card-border, #e2e8f0);
+    }
+    .turno-status-disponible {
+        color: var(--primary);
+        font-weight: 800;
+        font-size: 0.75rem;
+    }
+    .turno-ocupado {
+        opacity: 0.75;
+        background-color: rgba(100, 116, 139, 0.05);
+    }
+    .turno-ocupado .turno-num {
+        background-color: rgba(225, 29, 72, 0.12);
+        color: #e11d48;
+        border-right: 1px solid var(--card-border, #e2e8f0);
+    }
+    .turno-status-ocupado {
+        color: #e11d48;
+        font-weight: 800;
+        font-size: 0.75rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto space-y-6">
+
+    {% if cita_reprogramar %}
+    <!-- Banner de Reprogramación Activa -->
+    <div class="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-4 shadow-sm">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-600 flex items-center justify-center font-bold text-lg shrink-0">
+                <i class="fa-solid fa-arrows-rotate"></i>
+            </div>
+            <div>
+                <span class="text-xs font-black text-amber-700 dark:text-amber-300 uppercase tracking-wider block">
+                    Modo Reprogramación: Ficha #{{ cita_reprogramar.numero_ficha|stringformat:"02d" }} ({{ cita_reprogramar.codigo_cita }})
+                </span>
+                <span class="text-[11px] text-muted-custom block">
+                    Seleccione a continuación la nueva fecha y turno para reasignar la cita del paciente.
+                </span>
+            </div>
+        </div>
+        <a href="{% url 'citas_programadas' %}" class="btn btn-sm btn-outline-secondary text-xs font-bold px-3 py-1.5 rounded-xl">
+            <i class="fa-solid fa-xmark mr-1"></i> Cancelar
+        </a>
+    </div>
+    {% endif %}
+
+    <!-- Tarjeta Contenedora Principal Hope UI -->
+    <div class="p-3.5 sm:p-6 md:p-8 rounded-2xl sm:rounded-[28px] bg-card border border-card shadow-lg transition-all duration-300 space-y-5 sm:space-y-6">
+
+        <!-- Cabecera Unificada: Paciente Asignado + Emisión de Ficha -->
+        <input type="hidden" id="paciente_id_seleccionado" value="{{ paciente_fijo.id|default:'' }}">
+
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-card pb-5">
+            <div class="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
+                <div class="avatar-iniciales shrink-0 shadow-xs">
+                    {{ paciente_fijo.nombre_completo|first|default:"P"|upper }}
+                </div>
+                <div class="min-w-0 flex-1 space-y-1">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-[11px] font-black text-muted-custom uppercase tracking-wider flex items-center gap-1.5">
+                            <i class="fa-solid fa-calendar-check text-primary"></i> Emisión de Ficha · {{ servicio_nombre }}
+                        </span>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-primary text-white flex items-center gap-1 shadow-xs">
+                            <i class="fa-solid fa-circle-check text-[9px]"></i> Paciente Asignado
+                        </span>
+                    </div>
+                    <h1 class="text-base sm:text-lg md:text-xl font-black text-title-custom m-0 uppercase tracking-tight truncate">
+                        {{ paciente_fijo.nombre_completo }}
+                    </h1>
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-custom font-semibold">
+                        <span><i class="fa-regular fa-id-card text-primary mr-1"></i> Doc: <strong>{{ paciente_fijo.ci }}</strong></span>
+                        <span><i class="fa-solid fa-phone text-primary mr-1"></i> Tel: {{ paciente_fijo.telefono|default:"Sin teléfono" }}</span>
+                        {% if paciente_fijo.email %}<span class="hidden md:inline"><i class="fa-solid fa-envelope text-primary mr-1"></i> {{ paciente_fijo.email }}</span>{% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Botones de Acción -->
+            <div class="flex items-center gap-2 self-start lg:self-auto shrink-0">
+                {% if puede_seleccionar_paciente %}
+                <a href="{% url 'agenda_hub' %}?cambiar_paciente=1" class="btn btn-sm btn-outline-danger px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs" title="Cambiar paciente">
+                    <i class="fa-solid fa-user-pen"></i>
+                    <span>Cambiar Paciente</span>
+                </a>
+                {% endif %}
+                <a href="{% url 'agenda_servicios' %}" class="btn btn-sm btn-outline-secondary px-3.5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 shadow-xs">
+                    <i class="fa-solid fa-arrow-left"></i>
+                    <span>Volver a Servicios</span>
+                </a>
+            </div>
+        </div>
+
+        <!-- ===================================================================== -->
+        <!-- 2. TARJETA: DISPONIBILIDAD DE ATENCIÓN Y MÉDICO ASIGNADO              -->
+        <!-- ===================================================================== -->
+        <div class="p-4 sm:p-5 rounded-2xl bg-card border border-card shadow-xs space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-card pb-3">
+                <h3 class="text-xs font-black uppercase tracking-wider text-title-custom m-0 flex items-center gap-2">
+                    <i class="fa-solid fa-clock text-primary"></i> Disponibilidad de Atención · {{ servicio_nombre }}
+                </h3>
+                {% if medicos_lista|length > 1 %}
+                <div class="flex items-center gap-2">
+                    <label class="text-[11px] font-bold text-muted-custom">Cambiar Médico:</label>
+                    <select id="select_medico_switch" class="text-xs font-bold py-1.5 px-3 rounded-xl border border-card bg-slate-500/5 text-subtitle-custom focus:ring-2 focus:ring-primary outline-none" onchange="cambiarMedico(this.value)">
+                        {% for m in medicos_lista %}
+                        <option value="{{ m.id }}" {% if m.id == medico_seleccionado.id %}selected{% endif %}>Dr. {{ m.nombre }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 text-xs">
+                <div class="flex items-center gap-2.5 font-bold text-title-custom bg-slate-500/5 p-3 rounded-xl border border-card">
+                    <i class="fa-solid fa-user-doctor text-primary text-base"></i>
+                    <div>
+                        <span class="text-[10px] uppercase font-black text-muted-custom block">Médico de Turno</span>
+                        <span id="display_medico_nombre" class="uppercase">Dr. {{ medico_seleccionado.nombre }}</span>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2.5 font-bold text-title-custom bg-slate-500/5 p-3 rounded-xl border border-card">
+                    <i class="fa-solid fa-door-open text-primary text-base"></i>
+                    <div>
+                        <span class="text-[10px] uppercase font-black text-muted-custom block">Ubicación / Consultorio</span>
+                        <span id="display_consultorio" class="uppercase">{{ medico_seleccionado.consultorio|default:"Consultorio 101" }}</span>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2.5 font-bold text-title-custom bg-slate-500/5 p-3 rounded-xl border border-card">
+                    <i class="fa-regular fa-clock text-primary text-base"></i>
+                    <div>
+                        <span class="text-[10px] uppercase font-black text-muted-custom block">Horario Semanal</span>
+                        <span id="display_horario">{{ medico_seleccionado.horario|default:"08:30 - 13:00 (L-V)" }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Fila Inferior: Turnos Disponibles -->
+        <div class="p-3.5 sm:p-5 md:p-6 rounded-2xl bg-card border border-card shadow-sm space-y-4">
+            <h3 class="text-sm font-black text-title-custom m-0 tracking-tight flex items-center gap-2">
+                <i class="fa-solid fa-calendar-days text-primary"></i> Turnos Disponibles
+            </h3>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+
+                <!-- Columna Izquierda: Mini Calendario Mensual M3 (5 cols) -->
+                <div class="lg:col-span-5 p-2.5 sm:p-4 rounded-2xl bg-slate-500/5 border border-card space-y-3 overflow-hidden">
+                    <div class="flex items-center justify-between px-1 sm:px-2">
+                        <button type="button" onclick="navegarMes(-1)" class="w-8 h-8 rounded-xl hover:bg-slate-500/10 flex items-center justify-center text-subtitle-custom font-bold transition-colors">
+                            <i class="fa-solid fa-chevron-left text-xs"></i>
+                        </button>
+                        <span id="cal_mes_titulo" class="text-xs font-black uppercase tracking-wider text-title-custom">
+                            Mes Año
+                        </span>
+                        <button type="button" onclick="navegarMes(1)" class="w-8 h-8 rounded-xl hover:bg-slate-500/10 flex items-center justify-center text-subtitle-custom font-bold transition-colors">
+                            <i class="fa-solid fa-chevron-right text-xs"></i>
+                        </button>
+                    </div>
+
+                    <table class="cal-table">
+                        <thead>
+                            <tr>
+                                <th>Do</th>
+                                <th>Lu</th>
+                                <th>Ma</th>
+                                <th>Mi</th>
+                                <th>Ju</th>
+                                <th>Vi</th>
+                                <th>Sá</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cal_cuerpo_dias">
+                            <!-- Generado dinámicamente -->
+                        </tbody>
+                    </table>
+
+                    <div class="pt-2.5 border-t border-card flex items-center justify-center gap-4 text-[10px] font-bold text-muted-custom">
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-3 h-3 rounded-full bg-primary inline-block shadow-xs"></span>
+                            <span>Turnos Libres</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-3 h-3 rounded-full border-2 border-primary inline-block"></span>
+                            <span>Seleccionado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Columna Derecha: Grilla de Turnos (7 cols) -->
+                <div class="lg:col-span-7 space-y-3">
+                    <div class="flex items-center justify-between border-b border-card pb-2">
+                        <h4 id="turnos_dia_titulo" class="text-sm font-black text-title-custom m-0 tracking-tight">
+                            Seleccione un día en el calendario
+                        </h4>
+                        <span id="turnos_conteo_badge" class="text-xs font-bold text-muted-custom"></span>
+                    </div>
+
+                    <div id="turnos_loading" class="hidden py-12 text-center text-muted-custom space-y-2">
+                        <i class="fa-solid fa-circle-notch fa-spin text-2xl text-primary"></i>
+                        <p class="text-xs font-semibold m-0">Consultando disponibilidad de turnos...</p>
+                    </div>
+
+                    <div id="turnos_grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[460px] overflow-y-auto pr-1">
+                        <!-- Generado dinámicamente -->
+                    </div>
+
+                    <div id="turnos_empty" class="hidden py-12 text-center text-muted-custom space-y-2 bg-slate-500/5 rounded-2xl border border-dashed border-card">
+                        <i class="fa-regular fa-calendar-xmark text-3xl text-muted-custom"></i>
+                        <p class="text-xs font-bold text-title-custom m-0">No hay turnos disponibles para esta fecha</p>
+                        <p class="text-[11px] text-muted-custom m-0">Por favor seleccione uno de los días marcados con círculo de color primario.</p>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+
+</div>
+
+<!-- ============================================================================== -->
+<!-- MODAL 1: CONFIRMAR CITA MÉDICA (M3 Clean Modal)                                -->
+<!-- ============================================================================== -->
+<div id="modal_confirmar_cita" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs hidden flex items-center justify-center p-3 sm:p-4">
+    <div class="w-full max-w-md p-4 sm:p-6 md:p-8 rounded-2xl sm:rounded-[28px] bg-card border border-card shadow-2xl space-y-4 sm:space-y-5 animate-scale-in mx-2 sm:mx-0">
+        
+        <div class="flex items-center justify-between border-b border-card pb-3">
+            <h3 class="text-base sm:text-lg font-black text-title-custom m-0 tracking-tight flex items-center gap-2">
+                <i class="fa-solid fa-circle-check text-primary"></i>
+                <span>Confirmar Cita Médica</span>
+            </h3>
+            <button type="button" onclick="cerrarModalConfirmacion()" class="text-muted-custom hover:text-title-custom transition-colors">
+                <i class="fa-solid fa-xmark text-base"></i>
+            </button>
+        </div>
+
+        <div class="space-y-2 sm:space-y-2.5 text-xs">
+            <div class="grid grid-cols-3 gap-2 py-1.5 border-b border-card">
+                <span class="text-right font-bold text-muted-custom">Paciente:</span>
+                <span id="modal_conf_paciente" class="col-span-2 font-black text-title-custom uppercase">---</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 py-1.5 border-b border-card">
+                <span class="text-right font-bold text-muted-custom">Consultorio:</span>
+                <span id="modal_conf_consultorio" class="col-span-2 font-bold text-title-custom uppercase">---</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 py-1.5 border-b border-card">
+                <span class="text-right font-bold text-muted-custom">Centro Médico:</span>
+                <span id="modal_conf_centro" class="col-span-2 font-bold text-title-custom uppercase">{{ sede_actual.nombre|default:"Centro Médico Escobar" }}</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 py-1.5 border-b border-card">
+                <span class="text-right font-bold text-muted-custom">Médico:</span>
+                <span id="modal_conf_medico" class="col-span-2 font-bold text-title-custom uppercase">---</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 py-1.5 border-b border-card">
+                <span class="text-right font-bold text-muted-custom">Fecha:</span>
+                <span id="modal_conf_fecha" class="col-span-2 font-black text-primary">---</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 py-1.5 border-b border-card">
+                <span class="text-right font-bold text-muted-custom">Horario:</span>
+                <span id="modal_conf_hora" class="col-span-2 font-black text-title-custom">---</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 py-1.5">
+                <span class="text-right font-bold text-muted-custom">Nro Ficha:</span>
+                <span id="modal_conf_nro" class="col-span-2 font-black text-primary text-base">---</span>
+            </div>
+        </div>
+
+        <div class="flex flex-col-reverse sm:flex-row items-center justify-end gap-2 sm:gap-3 pt-3 border-t border-card">
+            <button type="button" onclick="cerrarModalConfirmacion()" class="w-full sm:w-auto btn btn-outline-secondary px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center min-h-[42px]">
+                Cancelar
+            </button>
+            <button type="button" id="btn_modal_aceptar" onclick="confirmarEmisionCita()" class="w-full sm:w-auto btn btn-primary px-6 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 min-h-[42px]">
+                <i class="fa-solid fa-check"></i>
+                <span>Aceptar y Emitir</span>
+            </button>
+        </div>
+
+    </div>
+</div>
+
+<!-- ============================================================================== -->
+<!-- MODAL 2: CITA PROGRAMADA CON ÉXITO (M3 Clean Modal)                            -->
+<!-- ============================================================================== -->
+<div id="modal_exito_cita" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs hidden flex items-center justify-center p-3 sm:p-4">
+    <div class="w-full max-w-md p-5 sm:p-6 md:p-8 rounded-2xl sm:rounded-[28px] bg-card border border-card shadow-2xl space-y-4 sm:space-y-5 text-center animate-scale-in mx-2 sm:mx-0">
+        
+        <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-3xl bg-primary-rgba text-primary mx-auto flex items-center justify-center text-2xl sm:text-3xl border border-primary/20 shadow-xs">
+            <i class="fa-solid fa-circle-check"></i>
+        </div>
+
+        <div class="space-y-1 sm:space-y-1.5">
+            <h3 class="text-base sm:text-lg md:text-xl font-black text-title-custom m-0 tracking-tight">
+                ¡Cita Programada con Éxito!
+            </h3>
+            <p class="text-xs font-black text-primary uppercase tracking-wider m-0">
+                Estado: Reservado
+            </p>
+        </div>
+
+        <p class="text-xs text-muted-custom font-medium leading-relaxed px-2 m-0">
+            El paciente debe presentarse en recepción o triaje de la sede con <strong class="text-title-custom">30 minutos de anticipación</strong> a la hora programada.
+        </p>
+
+        <div class="space-y-2.5 sm:space-y-3 pt-2">
+            <a id="btn_ver_ticket_modal" href="#" target="_blank" class="w-full btn btn-primary py-2.5 sm:py-3 rounded-xl text-xs font-black uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 min-h-[42px]">
+                <i class="fa-solid fa-receipt text-sm"></i>
+                <span>Ver / Imprimir Ticket Térmico POS (80mm)</span>
+            </a>
+            <button type="button" onclick="cerrarModalExitoYContinuar()" class="w-full btn btn-outline-secondary py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center min-h-[42px]">
+                Continuar
+            </button>
+        </div>
+
+    </div>
+</div>
+
+<!-- Modal Registro Rápido Paciente en Reserva -->
+<div class="modal fade" id="modal-nuevo-paciente-reserva" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content rounded-3xl bg-card border border-card shadow-2xl p-2 sm:p-4">
+            <div class="modal-header border-b border-card pb-3">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-9 h-9 rounded-xl bg-primary-rgba text-primary flex items-center justify-center text-base">
+                        <i class="fa-solid fa-user-plus"></i>
+                    </span>
+                    <div>
+                        <h3 class="text-sm sm:text-base font-black text-title-custom m-0">Registrar Nuevo Paciente</h3>
+                        <p class="text-[11px] text-muted-custom m-0 font-medium">Registro rápido de ventanilla para emisión inmediata de la ficha.</p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+
+            <form id="form-nuevo-paciente-reserva" onsubmit="guardarNuevoPacienteAjaxReserva(event)">
+                <div class="modal-body space-y-4 py-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="space-y-1">
+                            <label class="text-[11px] font-black uppercase text-title-custom">Nombres *</label>
+                            <input type="text" name="nombres" required class="form-control rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom" placeholder="Ej. Juan Carlos">
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-[11px] font-black uppercase text-title-custom">Apellido Paterno</label>
+                            <input type="text" name="apellido_paterno" class="form-control rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom" placeholder="Ej. Pérez">
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-[11px] font-black uppercase text-title-custom">Apellido Materno</label>
+                            <input type="text" name="apellido_materno" class="form-control rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom" placeholder="Ej. Mamani">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="space-y-1">
+                            <label class="text-[11px] font-black uppercase text-title-custom">Número de Documento (C.I.) *</label>
+                            <input type="text" name="numero_documento" required class="form-control rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom" placeholder="Ej. 1234567">
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-[11px] font-black uppercase text-title-custom">Expedido</label>
+                            <select name="expedido_pais" class="form-select rounded-xl text-xs bg-card border-card text-title-custom">
+                                <option value="LP">La Paz (LP)</option>
+                                <option value="CB">Cochabamba (CB)</option>
+                                <option value="SC">Santa Cruz (SC)</option>
+                                <option value="CH" selected>Chuquisaca (CH)</option>
+                                <option value="OR">Oruro (OR)</option>
+                                <option value="PT">Potosí (PT)</option>
+                                <option value="TJ">Tarija (TJ)</option>
+                                <option value="BE">Beni (BE)</option>
+                                <option value="PD">Pando (PD)</option>
+                            </select>
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-[11px] font-black uppercase text-title-custom">Teléfono / Celular</label>
+                            <input type="text" name="telefono" class="form-control rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom" placeholder="Ej. 71234567">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="space-y-1">
+                            <label class="text-[11px] font-black uppercase text-title-custom">Correo Electrónico (Opcional)</label>
+                            <input type="email" name="email" class="form-control rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom" placeholder="paciente@correo.com">
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-[11px] font-black uppercase text-title-custom">Género</label>
+                            <select name="genero" class="form-select rounded-xl text-xs bg-card border-card text-title-custom">
+                                <option value="M">Masculino</option>
+                                <option value="F">Femenino</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer border-t border-card pt-3 flex items-center justify-end gap-2">
+                    <button type="button" class="btn btn-outline-secondary px-4 py-2 rounded-xl text-xs font-bold" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" id="btn-submit-nuevo-paciente-reserva" class="btn btn-primary px-5 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2">
+                        <i class="fa-solid fa-save"></i> Registrar y Seleccionar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Variables de Estado de la Pantalla
+    let currentMedicoId = {{ medico_seleccionado.id|default:"null" }};
+    let currentYear = {{ hoy_anio }};
+    let currentMonth = {{ hoy_mes }}; // 1 a 12
+    let currentDayStr = '{{ hoy_str }}';
+    let availableDaysSet = new Set();
+    let slotPendienteConfirmar = null;
+
+    const mesesNombres = [
+        'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+        'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+    ];
+    const diasSemanaNombres = [
+        'Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'
+    ];
+
+    // 1. INICIALIZACIÓN
+    document.addEventListener('DOMContentLoaded', function() {
+        actualizarMiniCalendario();
+        cargarDisponibilidadMes();
+    });
+
+    // 2. MINI CALENDARIO MENSUAL
+    function navegarMes(delta) {
+        currentMonth += delta;
+        if (currentMonth > 12) {
+            currentMonth = 1;
+            currentYear++;
+        } else if (currentMonth < 1) {
+            currentMonth = 12;
+            currentYear--;
+        }
+        actualizarMiniCalendario();
+        cargarDisponibilidadMes();
+    }
+
+    function actualizarMiniCalendario() {
+        const tituloMes = document.getElementById('cal_mes_titulo');
+        tituloMes.textContent = `${mesesNombres[currentMonth - 1]} ${currentYear}`;
+
+        const cuerpo = document.getElementById('cal_cuerpo_dias');
+        cuerpo.innerHTML = '';
+
+        const primerDia = new Date(currentYear, currentMonth - 1, 1).getDay(); // 0 (Domingo) a 6
+        const totalDiasMes = new Date(currentYear, currentMonth, 0).getDate();
+        const hoy = new Date();
+        const hoyISO = hoy.toISOString().split('T')[0];
+
+        let fila = document.createElement('tr');
+        
+        // Espacios vacíos antes del día 1
+        for (let i = 0; i < primerDia; i++) {
+            const td = document.createElement('td');
+            td.className = 'p-0 text-center align-middle';
+            const span = document.createElement('span');
+            span.className = 'cal-day cal-empty';
+            td.appendChild(span);
+            fila.appendChild(td);
+        }
+
+        for (let d = 1; d <= totalDiasMes; d++) {
+            if (fila.children.length === 7) {
+                cuerpo.appendChild(fila);
+                fila = document.createElement('tr');
+            }
+
+            const td = document.createElement('td');
+            td.className = 'p-0 text-center align-middle';
+
+            const dStr = `${currentYear}-${String(currentMonth).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'cal-day';
+            btn.textContent = d;
+            btn.dataset.fecha = dStr;
+
+            // Bloquear días pasados
+            if (dStr < hoyISO) {
+                btn.classList.add('cal-past');
+                btn.disabled = true;
+            } else {
+                if (availableDaysSet.has(dStr)) {
+                    btn.classList.add('cal-has-slots');
+                }
+                if (dStr === currentDayStr) {
+                    btn.classList.add('cal-selected');
+                }
+                btn.addEventListener('click', () => seleccionarDia(dStr));
+            }
+
+            td.appendChild(btn);
+            fila.appendChild(td);
+        }
+
+        // Rellenar resto de la última fila
+        while (fila.children.length < 7 && fila.children.length > 0) {
+            const td = document.createElement('td');
+            td.className = 'p-0 text-center align-middle';
+            const span = document.createElement('span');
+            span.className = 'cal-day cal-empty';
+            td.appendChild(span);
+            fila.appendChild(td);
+        }
+        if (fila.children.length > 0) {
+            cuerpo.appendChild(fila);
+        }
+    }
+
+    function cargarDisponibilidadMes() {
+        if (!currentMedicoId) return;
+
+        const start = `${currentYear}-${String(currentMonth).padStart(2, '0')}-01`;
+        const ultimoDia = new Date(currentYear, currentMonth, 0).getDate();
+        const end = `${currentYear}-${String(currentMonth).padStart(2, '0')}-${ultimoDia}`;
+
+        fetch(`/clinica/citas/api/calendario-eventos/?medico_id=${currentMedicoId}&servicio={{ servicio_slug }}&start=${start}&end=${end}`)
+            .then(res => res.json())
+            .then(events => {
+                availableDaysSet.clear();
+                events.forEach(ev => {
+                    const props = ev.extendedProps || {};
+                    if (props.tipo === 'disponible' && props.libres > 0) {
+                        availableDaysSet.add(props.fecha);
+                    }
+                });
+                
+                document.querySelectorAll('#cal_cuerpo_dias button').forEach(btn => {
+                    const f = btn.dataset.fecha;
+                    if (availableDaysSet.has(f)) {
+                        btn.classList.add('cal-has-slots');
+                    } else {
+                        btn.classList.remove('cal-has-slots');
+                    }
+                });
+
+                if (currentDayStr) {
+                    cargarTurnosDia(currentDayStr);
+                }
+            })
+            .catch(err => console.error('Error cargando disponibilidad:', err));
+    }
+
+    function seleccionarDia(fechaStr) {
+        currentDayStr = fechaStr;
+        
+        document.querySelectorAll('#cal_cuerpo_dias button').forEach(btn => {
+            btn.classList.toggle('cal-selected', btn.dataset.fecha === fechaStr);
+        });
+
+        cargarTurnosDia(fechaStr);
+    }
+
+    // 3. CARGA DE TURNOS DEL DÍA
+    function cargarTurnosDia(fechaStr) {
+        const grid = document.getElementById('turnos_grid');
+        const loader = document.getElementById('turnos_loading');
+        const empty = document.getElementById('turnos_empty');
+        const titulo = document.getElementById('turnos_dia_titulo');
+        const conteoBadge = document.getElementById('turnos_conteo_badge');
+
+        const fParts = fechaStr.split('-');
+        const fObj = new Date(parseInt(fParts[0]), parseInt(fParts[1]) - 1, parseInt(fParts[2]));
+        const diaSemana = diasSemanaNombres[fObj.getDay()];
+        const mesTxt = mesesNombres[fObj.getMonth()].toLowerCase();
+        titulo.textContent = `${diaSemana}, ${fParts[2]} de ${mesTxt}`;
+
+        grid.innerHTML = '';
+        empty.classList.add('hidden');
+        loader.classList.remove('hidden');
+        conteoBadge.textContent = '';
+
+        fetch(`/clinica/citas/api/cupos-dia/?medico_id=${currentMedicoId}&servicio={{ servicio_slug }}&fecha=${fechaStr}`)
+            .then(res => res.json())
+            .then(data => {
+                loader.classList.add('hidden');
+                if (!data.ok || !data.cupos || data.cupos.length === 0) {
+                    empty.classList.remove('hidden');
+                    return;
+                }
+
+                const disp = (typeof data.disponibles === 'number') ? data.disponibles : 
+                             ((typeof data.libres === 'number') ? data.libres : 
+                             (data.cupos ? data.cupos.filter(c => c.estado === 'disponible').length : 0));
+                const tot = (typeof data.total_cupos === 'number') ? data.total_cupos : 
+                            ((typeof data.total === 'number') ? data.total : 
+                            (data.cupos ? data.cupos.length : 0));
+                conteoBadge.textContent = `${disp} disponibles / ${tot} cupos`;
+
+                data.cupos.forEach(c => {
+                    const item = document.createElement('div');
+                    item.className = 'turno-item';
+                    const est = (c.estado || '').toLowerCase();
+
+                    if (est === 'disponible') {
+                        item.classList.add('turno-disponible');
+                        item.innerHTML = `
+                            <div class="turno-num">${c.numero_ficha}</div>
+                            <div class="turno-content">
+                                <span class="text-xs font-black text-title-custom">${c.hora_inicio} - ${c.hora_fin}</span>
+                                <span class="turno-status-disponible flex items-center gap-1">
+                                    <i class="fa-solid fa-circle-check text-[9px]"></i> Disponible
+                                </span>
+                            </div>
+                        `;
+                        item.addEventListener('click', () => abrirModalConfirmacion(c, fechaStr));
+                    } else if (est === 'ocupado') {
+                        item.classList.add('turno-ocupado');
+                        item.innerHTML = `
+                            <div class="turno-num">${c.numero_ficha}</div>
+                            <div class="turno-content">
+                                <span class="text-xs font-bold text-muted-custom">${c.hora_inicio} - ${c.hora_fin}</span>
+                                <span class="turno-status-ocupado flex items-center gap-1">
+                                    <i class="fa-solid fa-circle-xmark text-[9px]"></i> Reservado
+                                </span>
+                            </div>
+                        `;
+                    } else {
+                        item.classList.add('opacity-40', 'bg-slate-500/5', 'cursor-not-allowed');
+                        item.innerHTML = `
+                            <div class="turno-num bg-slate-500/20 text-muted-custom">${c.numero_ficha}</div>
+                            <div class="turno-content">
+                                <span class="text-xs font-bold text-muted-custom">${c.hora_inicio} - ${c.hora_fin}</span>
+                                <span class="text-[10px] font-bold text-muted-custom">No disponible</span>
+                            </div>
+                        `;
+                    }
+
+                    grid.appendChild(item);
+                });
+            })
+            .catch(err => {
+                loader.classList.add('hidden');
+                empty.classList.remove('hidden');
+                console.error(err);
+            });
+    }
+
+    // 4. CAMBIO DE MÉDICO
+    function cambiarMedico(medicoId) {
+        currentMedicoId = medicoId;
+        window.location.href = `?medico_id=${medicoId}`;
+    }
+
+    // 5. BÚSQUEDA REACTIVA DE PACIENTES
+    let debounceTimer;
+
+    /** Muestra uno de los 3 estados del selector de paciente */
+    function _mostrarEstadoPaciente(estado) {
+        // estado: 'vacio' | 'buscando' | 'listo'
+        const eVacio    = document.getElementById('estado_vacio');
+        const eBuscando = document.getElementById('estado_buscando');
+        const eListo    = document.getElementById('estado_listo');
+        const box       = document.getElementById('paciente_seleccionado_box');
+        if (!eVacio) return; // modo paciente fijo, no aplica
+
+        eVacio.classList.toggle('hidden',    estado !== 'vacio');
+        eBuscando.classList.toggle('hidden', estado !== 'buscando');
+        eListo.classList.toggle('hidden',    estado !== 'listo');
+
+        if (estado === 'listo') {
+            box.classList.add('state-listo');
+            box.classList.remove('border-dashed');
+            box.classList.add('border-solid');
+        } else {
+            box.classList.remove('state-listo');
+            box.classList.remove('border-solid');
+            box.classList.add('border-dashed');
+        }
+    }
+
+    /** Muestra u oculta el spinner en el ícono de búsqueda */
+    function _setIconoBusqueda(cargando) {
+        const ico = document.getElementById('icono_busqueda');
+        if (!ico) return;
+        ico.innerHTML = cargando
+            ? '<i class="fa-solid fa-circle-notch fa-spin text-primary"></i>'
+            : '<i class="fa-solid fa-magnifying-glass"></i>';
+    }
+
+    function buscarPacientesLive(query) {
+        clearTimeout(debounceTimer);
+        const container = document.getElementById('resultados_pacientes');
+        if (!container) return;
+
+        if (query.trim().length < 2) {
+            container.classList.add('hidden');
+            container.innerHTML = '';
+            _setIconoBusqueda(false);
+            // Sólo restaurar vacío si no hay paciente ya listo
+            const pacId = document.getElementById('paciente_id_seleccionado');
+            if (!pacId || !pacId.value) _mostrarEstadoPaciente('vacio');
+            return;
+        }
+
+        _setIconoBusqueda(true);
+        // Mostrar estado buscando solo si no hay paciente seleccionado aún
+        const pacId = document.getElementById('paciente_id_seleccionado');
+        if (!pacId || !pacId.value) _mostrarEstadoPaciente('buscando');
+
+        debounceTimer = setTimeout(() => {
+            fetch(`/clinica/citas/api/buscar-pacientes/?q=${encodeURIComponent(query)}`)
+                .then(res => res.json())
+                .then(data => {
+                    _setIconoBusqueda(false);
+                    // Si un paciente ya fue seleccionado, mantener estado listo
+                    const pid = document.getElementById('paciente_id_seleccionado');
+                    if (pid && pid.value) {
+                        container.classList.add('hidden');
+                        return;
+                    }
+                    _mostrarEstadoPaciente('vacio');
+                    container.innerHTML = '';
+
+                    if (!data.ok || !data.pacientes || data.pacientes.length === 0) {
+                        container.innerHTML = `
+                            <div class="p-4 flex flex-col items-center gap-1 text-center">
+                                <i class="fa-regular fa-face-meh text-muted-custom text-lg"></i>
+                                <span class="text-xs font-bold text-muted-custom">Sin resultados para "<em>${query}</em>"</span>
+                                <span class="text-[10px] text-muted-custom">Verifique el C.I. o intente con el apellido</span>
+                            </div>`;
+                        container.classList.remove('hidden');
+                        return;
+                    }
+
+                    data.pacientes.forEach(p => {
+                        const iniciales = (p.nombre_completo || '?').trim().charAt(0).toUpperCase();
+                        const ciDisplay = (p.ci || '').startsWith('CI') ? p.ci : `CI: ${p.ci || ''}`;
+                        const row = document.createElement('div');
+                        row.className = 'paciente-result-row px-3 py-2.5 cursor-pointer flex items-center gap-3 text-xs';
+                        row.innerHTML = `
+                            <div class="avatar-iniciales shrink-0" style="width:2rem;height:2rem;font-size:.75rem">${iniciales}</div>
+                            <div class="flex-1 min-w-0">
+                                <span class="font-extrabold text-title-custom block uppercase truncate">${p.nombre_completo}</span>
+                                <span class="text-[10px] text-muted-custom">${ciDisplay} &bull; ${p.telefono || 'Sin teléfono'}</span>
+                            </div>
+                            <span class="text-[10px] font-black text-primary shrink-0">Seleccionar &rsaquo;</span>
+                        `;
+                        row.addEventListener('click', () => seleccionarPacienteAdmin(p));
+                        container.appendChild(row);
+                    });
+                    container.classList.remove('hidden');
+                })
+                .catch(() => {
+                    _setIconoBusqueda(false);
+                    _mostrarEstadoPaciente('vacio');
+                });
+        }, 280);
+    }
+
+    function seleccionarPacienteAdmin(p) {
+        const iniciales = (p.nombre_completo || '?').trim().charAt(0).toUpperCase();
+        const ciDisplay = (p.ci || '').startsWith('CI') ? p.ci : `CI: ${p.ci || ''}`;
+
+        document.getElementById('paciente_id_seleccionado').value = p.id;
+        document.getElementById('paciente_avatar').textContent   = iniciales;
+        document.getElementById('paciente_sel_nombre').textContent = (p.nombre_completo || '').toUpperCase();
+        document.getElementById('paciente_sel_ci').innerHTML =
+            `<i class="fa-regular fa-id-card text-primary text-[9px]"></i> ${ciDisplay}`;
+        document.getElementById('paciente_sel_tel').innerHTML =
+            `<i class="fa-solid fa-phone text-primary text-[9px]"></i> ${p.telefono || 'Sin teléfono'}`;
+
+        // Transición al estado listo
+        _mostrarEstadoPaciente('listo');
+
+        // Limpiar dropdown y campo de búsqueda
+        document.getElementById('resultados_pacientes').classList.add('hidden');
+        document.getElementById('resultados_pacientes').innerHTML = '';
+        document.getElementById('busqueda_paciente_input').value = '';
+        _setIconoBusqueda(false);
+    }
+
+    /** Limpia la selección y vuelve al estado vacío */
+    function limpiarPaciente() {
+        document.getElementById('paciente_id_seleccionado').value = '';
+        document.getElementById('paciente_avatar').textContent = '?';
+        document.getElementById('paciente_sel_nombre').textContent = '---';
+        document.getElementById('paciente_sel_ci').innerHTML =
+            '<i class="fa-regular fa-id-card text-primary text-[9px]"></i> ---';
+        document.getElementById('paciente_sel_tel').innerHTML =
+            '<i class="fa-solid fa-phone text-primary text-[9px]"></i> ---';
+
+        _mostrarEstadoPaciente('vacio');
+        document.getElementById('resultados_pacientes').classList.add('hidden');
+        document.getElementById('resultados_pacientes').innerHTML = '';
+        document.getElementById('busqueda_paciente_input').value = '';
+        _setIconoBusqueda(false);
+        document.getElementById('busqueda_paciente_input').focus();
+    }
+
+    // 6. MODAL 1: CONFIRMAR CITA MÉDICA
+    function abrirModalConfirmacion(cupo, fechaStr) {
+        const pacId = document.getElementById('paciente_id_seleccionado').value;
+        if (!pacId) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Paciente Requerido',
+                text: 'Por favor seleccione un paciente antes de emitir la ficha médica.',
+                confirmButtonColor: 'var(--primary)',
+                customClass: { popup: 'rounded-[24px]' }
+            });
+            const inputBusq = document.getElementById('busqueda_paciente_input');
+            if (inputBusq) inputBusq.focus();
+            return;
+        }
+
+        slotPendienteConfirmar = { cupo: cupo, fecha: fechaStr };
+
+        let nombrePaciente = '';
+        {% if is_paciente %}
+        nombrePaciente = '{{ paciente_fijo.nombre_completo }} (ID - {{ paciente_fijo.tipo_titular }})';
+        {% else %}
+        nombrePaciente = document.getElementById('paciente_sel_nombre').textContent;
+        {% endif %}
+
+        const fParts = fechaStr.split('-');
+        const fDisplay = `${fParts[2]}/${fParts[1]}/${fParts[0]}`;
+
+        document.getElementById('modal_conf_paciente').textContent = nombrePaciente;
+        document.getElementById('modal_conf_consultorio').textContent = document.getElementById('display_consultorio').textContent;
+        document.getElementById('modal_conf_medico').textContent = document.getElementById('display_medico_nombre').textContent.replace('DR/A. ', '');
+        document.getElementById('modal_conf_fecha').textContent = fDisplay;
+        document.getElementById('modal_conf_hora').textContent = cupo.hora_inicio;
+        document.getElementById('modal_conf_nro').textContent = `#${String(cupo.numero_ficha).padStart(2, '0')}`;
+
+        document.getElementById('modal_confirmar_cita').classList.remove('hidden');
+    }
+
+    function cerrarModalConfirmacion() {
+        document.getElementById('modal_confirmar_cita').classList.add('hidden');
+        slotPendienteConfirmar = null;
+    }
+
+    function confirmarEmisionCita() {
+        if (!slotPendienteConfirmar) return;
+
+        const pacId = document.getElementById('paciente_id_seleccionado').value;
+        const btn = document.getElementById('btn_modal_aceptar');
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> Emitiendo...`;
+
+        const payload = {
+            paciente_id: pacId,
+            medico_id: currentMedicoId,
+            fecha: slotPendienteConfirmar.fecha,
+            hora_inicio: slotPendienteConfirmar.cupo.hora_inicio,
+            hora_fin: slotPendienteConfirmar.cupo.hora_fin,
+            horario_id: slotPendienteConfirmar.cupo.horario_id || null,
+            tipo_atencion: '{{ servicio_nombre }}',
+            numero_ficha: slotPendienteConfirmar.cupo.numero_ficha,
+            reprogramar_codigo: '{{ cita_reprogramar.codigo_cita|default:"" }}'
+        };
+
+        fetch('/clinica/citas/api/emitir/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: JSON.stringify(payload)
+        })
+        .then(res => res.json())
+        .then(data => {
+            btn.disabled = false;
+            btn.innerHTML = `<i class="fa-solid fa-check"></i> Aceptar y Emitir`;
+
+            if (data.ok) {
+                cerrarModalConfirmacion();
+                abrirModalExito(data);
+            } else {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'No se pudo emitir',
+                    text: data.mensaje || 'No fue posible reservar el turno seleccionado.',
+                    confirmButtonColor: 'var(--primary)',
+                    customClass: { popup: 'rounded-[24px]' }
+                });
+                cerrarModalConfirmacion();
+                cargarTurnosDia(slotPendienteConfirmar ? slotPendienteConfirmar.fecha : currentDayStr);
+            }
+        })
+        .catch(err => {
+            btn.disabled = false;
+            btn.innerHTML = `<i class="fa-solid fa-check"></i> Aceptar y Emitir`;
+            Swal.fire({
+                icon: 'error',
+                title: 'Error de Conexión',
+                text: 'Hubo un fallo de comunicación con el servidor al emitir la ficha.',
+                confirmButtonColor: 'var(--primary)',
+                customClass: { popup: 'rounded-[24px]' }
+            });
+            console.error(err);
+        });
+    }
+
+    // 7. MODAL 2: CITA PROGRAMADA CON ÉXITO
+    function abrirModalExito(data) {
+        document.getElementById('btn_ver_ticket_modal').href = data.ticket_url;
+        document.getElementById('modal_exito_cita').classList.remove('hidden');
+    }
+
+    function cerrarModalExitoYContinuar() {
+        document.getElementById('modal_exito_cita').classList.add('hidden');
+        window.location.href = "{% url 'citas_programadas' %}";
+    }
+
+    // 8. REGISTRO RÁPIDO DE PACIENTE AJAX EN RESERVA
+    function guardarNuevoPacienteAjaxReserva(e) {
+        e.preventDefault();
+        const form = e.target;
+        const btn = document.getElementById('btn-submit-nuevo-paciente-reserva');
+        const formData = new FormData(form);
+        const payload = Object.fromEntries(formData.entries());
+
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> Registrando...`;
+
+        fetch("{% url 'api_registrar_paciente_rapido' %}", {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: JSON.stringify(payload)
+        })
+        .then(r => r.json())
+        .then(res => {
+            btn.disabled = false;
+            btn.innerHTML = `<i class="fa-solid fa-save"></i> Registrar y Seleccionar`;
+
+            if (res.ok) {
+                // Cerrar modal
+                const modalEl = document.getElementById('modal-nuevo-paciente-reserva');
+                const modalObj = bootstrap.Modal.getInstance(modalEl);
+                if (modalObj) modalObj.hide();
+
+                // Seleccionar al nuevo paciente de inmediato
+                seleccionarPacienteAdmin(res.paciente);
+
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Paciente Registrado',
+                    text: res.mensaje,
+                    timer: 1500,
+                    showConfirmButton: false,
+                    customClass: { popup: 'rounded-[24px]' }
+                });
+            } else {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Atención',
+                    text: res.mensaje,
+                    customClass: { popup: 'rounded-[24px]' }
+                });
+            }
+        })
+        .catch(() => {
+            btn.disabled = false;
+            btn.innerHTML = `<i class="fa-solid fa-save"></i> Registrar y Seleccionar`;
+            Swal.fire('Error', 'Fallo de conexión al registrar paciente', 'error');
+        });
+    }
+</script>
+{% endblock %}

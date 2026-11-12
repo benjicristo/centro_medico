@@ -1,0 +1,222 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Comprobante Ficha Médica #{{ cita.numero_ficha|stringformat:"02d" }} - Centro Médico{% endblock %}
+{% block breadcrumb %}Fichas Médicas / Comprobante de Atención{% endblock %}
+
+{% block content %}
+<div class="max-w-xl mx-auto py-6 space-y-5">
+
+    <!-- BARRA SUPERIOR DE ACCIONES (No se imprime) -->
+    <div class="p-4 rounded-2xl bg-card border border-card shadow-sm flex flex-wrap items-center justify-between gap-3 no-print">
+        <a href="{% url 'citas_emision' %}" class="btn btn-sm btn-outline-secondary px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5">
+            <i class="fa-solid fa-arrow-left"></i> Emitir Otra Ficha
+        </a>
+        <div class="flex items-center gap-2">
+            <a href="{% url 'citas_programadas' %}" class="btn btn-sm btn-outline-primary px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5">
+                <i class="fa-solid fa-clock-rotate-left"></i> Ver Citas Programadas
+            </a>
+            <button type="button" onclick="window.print()" class="btn btn-sm btn-primary px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider shadow-md shadow-primary/20 flex items-center gap-1.5">
+                <i class="fa-solid fa-print"></i> Imprimir Ticket Térmico
+            </button>
+        </div>
+    </div>
+
+    <!-- CONTENEDOR DEL TICKET TÉRMICO POS (Estilo Recibo de Tienda / Consulta Médica) -->
+    <div class="ticket-thermal-container mx-auto transition-all" style="max-width: {% if config.ancho_papel == '58mm' %}260px{% else %}330px{% endif %};">
+        
+        <!-- Borde Dentado Superior (Torn Paper Zigzag) -->
+        <div class="zigzag-top"></div>
+
+        <div class="receipt-body bg-white text-slate-900 px-5 py-4 shadow-2xl border-x border-slate-300 font-mono text-center text-xs leading-relaxed relative" id="ticket-print-area">
+            
+            <!-- Logo -->
+            {% if config.mostrar_logo %}
+            <div class="mb-2">
+                <img src="{% if sede and sede.logo %}{{ sede.logo.url }}{% elif clinica_actual and clinica_actual.logo %}{{ clinica_actual.logo.url }}{% else %}{% static 'img/logo.png' %}{% endif %}" class="max-h-12 max-w-[120px] mx-auto object-contain" alt="Logo" onerror="this.style.display='none'">
+            </div>
+            {% endif %}
+
+            <!-- Encabezado Institucional Principal -->
+            <h2 class="font-black text-sm uppercase m-0 tracking-wider text-slate-950 font-mono">{{ config.titulo|default:"CENTRO MÉDICO ESCÓBAR" }}</h2>
+            <p class="text-[10px] font-bold text-slate-600 m-0 mt-0.5 uppercase tracking-wide">{{ config.subtitulo|default:"Ficha de Atención Médica" }}</p>
+            
+            <!-- Fecha y Hora de Emisión (Estilo POS) -->
+            {% if config.mostrar_fecha_emision %}
+                <p class="m-0 mt-1.5 text-[10px] font-bold text-slate-700 font-mono">
+                    {{ hoy_str }}
+                </p>
+            {% endif %}
+
+            <!-- Datos Institucionales Secundarios -->
+            <div class="text-[9px] text-slate-500 mt-1 space-y-0.5">
+                {% if config.mostrar_sede and sede %}
+                    <p class="m-0 font-semibold">Sede: {{ sede.nombre }}</p>
+                {% endif %}
+                {% if config.mostrar_nit and sede and sede.nit %}
+                    <p class="m-0">NIT: {{ sede.nit }}</p>
+                {% endif %}
+                {% if config.mostrar_telefono and sede and sede.telefono %}
+                    <p class="m-0">Telf: {{ sede.telefono }}</p>
+                {% endif %}
+                {% if config.mostrar_direccion and sede and sede.direccion %}
+                    <p class="m-0">{{ sede.direccion }}</p>
+                {% endif %}
+            </div>
+
+            <!-- Línea Divisoria Sólida Superior -->
+            <div class="border-t-2 border-slate-900 my-2.5"></div>
+
+            <!-- Lista Numerada de Datos (Formato Recibo de Tienda / Consulta Médica) -->
+            <table class="w-full text-left font-mono text-[10px] leading-snug">
+                <tbody>
+                    <tr class="align-top">
+                        <td class="text-slate-500 py-0.5 w-[42%]">1. PACIENTE</td>
+                        <td class="font-bold text-slate-950 text-right py-0.5">{{ cita.paciente.persona.get_nombre_completo|default:cita.paciente.email }}</td>
+                    </tr>
+                    <tr class="align-top">
+                        <td class="text-slate-500 py-0.5">2. C.I. / DOC</td>
+                        <td class="font-bold text-slate-950 text-right py-0.5">{{ cita.paciente.persona.get_documento_formateado|default:"-" }}</td>
+                    </tr>
+                    <tr class="align-top">
+                        <td class="text-slate-500 py-0.5">3. SERVICIO</td>
+                        <td class="font-bold text-slate-950 text-right py-0.5 uppercase">{{ cita.tipo_atencion }}</td>
+                    </tr>
+                    <tr class="align-top">
+                        <td class="text-slate-500 py-0.5">4. MÉDICO</td>
+                        <td class="font-bold text-slate-950 text-right py-0.5">Dr. {{ cita.medico.persona.get_nombre_completo|default:cita.medico.email }}</td>
+                    </tr>
+                    {% if config.mostrar_consultorio and cita.consultorio %}
+                    <tr class="align-top">
+                        <td class="text-slate-500 py-0.5">5. CONSULTORIO</td>
+                        <td class="font-black text-slate-950 text-right py-0.5">{{ cita.consultorio.nombre }} (Piso {{ cita.consultorio.piso }})</td>
+                    </tr>
+                    {% endif %}
+                    <tr class="align-top">
+                        <td class="text-slate-500 py-0.5">6. FECHA ATENCIÓN</td>
+                        <td class="font-bold text-slate-950 text-right py-0.5">{{ cita.fecha|date:"d/m/Y" }}</td>
+                    </tr>
+                    <tr class="align-top">
+                        <td class="text-slate-500 py-0.5">7. HORARIO</td>
+                        <td class="font-black text-slate-950 text-right py-0.5">{{ cita.hora_inicio|time:"H:i" }} - {{ cita.hora_fin|time:"H:i" }}</td>
+                    </tr>
+                    <tr class="align-top">
+                        <td class="text-slate-500 py-0.5">8. ESTADO</td>
+                        <td class="font-bold text-slate-950 text-right py-0.5 uppercase">{{ cita.get_estado_display }}</td>
+                    </tr>
+                    {% if cita.motivo_consulta %}
+                    <tr class="align-top">
+                        <td class="text-slate-500 py-0.5">9. MOTIVO</td>
+                        <td class="text-slate-700 italic text-right py-0.5 text-[9px]">{{ cita.motivo_consulta|truncatechars:45 }}</td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+
+            <!-- Línea Divisoria Sólida -->
+            <div class="border-t-2 border-slate-900 my-2.5"></div>
+
+            <!-- Ficha Médica Destacada (Estilo TOTAL de Recibo Térmico) -->
+            <div class="flex items-center justify-between font-mono my-1">
+                <span class="text-[11px] font-black uppercase tracking-wider text-slate-700">FICHA ATENCIÓN:</span>
+                <span class="text-2xl font-black text-slate-950 tracking-wider"># {{ cita.numero_ficha|stringformat:"02d" }}</span>
+            </div>
+            <div class="flex items-center justify-between font-mono text-[9px] text-slate-500">
+                <span>CÓDIGO DE RESERVA:</span>
+                <span class="font-bold text-slate-900 font-mono">{{ cita.codigo_cita }}</span>
+            </div>
+
+            <!-- Línea Divisoria Sólida -->
+            <div class="border-t-2 border-slate-900 my-2.5"></div>
+
+            <!-- Código QR de Check-in -->
+            {% if config.mostrar_qr and qr_base64 %}
+            <div class="my-2.5 flex flex-col items-center justify-center">
+                <div class="p-1.5 border border-slate-400 bg-white inline-block">
+                    <img src="data:image/png;base64,{{ qr_base64 }}" alt="QR Code" width="{{ config.tamanio_qr|default:110 }}" height="{{ config.tamanio_qr|default:110 }}" class="mx-auto">
+                </div>
+                <!-- Código de Referencia tipo Barcode como el ejemplo: #1237448587532# -->
+                <span class="font-mono text-[9px] text-slate-800 font-bold mt-1.5 tracking-wider">#{{ cita.codigo_cita }}#</span>
+                <span class="text-[8px] text-slate-400 uppercase tracking-tight mt-0.5">Pase Digital / Check-in en Recepción</span>
+            </div>
+            {% endif %}
+
+            <!-- Mensaje de Pie / Indicaciones -->
+            <div class="mt-2 text-[9px] text-slate-700 leading-normal border-t border-slate-200 pt-2 font-mono">
+                <p class="m-0 whitespace-pre-line">{{ config.mensaje_pie }}</p>
+            </div>
+
+            <!-- Mensaje Promocional -->
+            {% if config.mensaje_promocional %}
+            <div class="mt-2.5 p-2 bg-slate-100 rounded border border-slate-300 text-[9px] font-bold text-slate-800">
+                <span>💡 </span><span>{{ config.mensaje_promocional }}</span>
+            </div>
+            {% endif %}
+
+            <!-- Pie del Software -->
+            <div class="mt-3 pt-1 text-[8px] text-slate-400 font-mono">
+                SISTEMA MÉDICO ESCÓBAR · TICKETING POS
+            </div>
+        </div>
+
+        <!-- Borde Dentado Inferior (Torn Paper Zigzag) -->
+        <div class="zigzag-bottom"></div>
+    </div>
+
+</div>
+
+<style>
+/* Estilo del borde dentado térmico superior e inferior (Sawtooth / Zigzag Receipt Edges) */
+.zigzag-top {
+    width: 100%;
+    height: 10px;
+    background: linear-gradient(45deg, #ffffff 5px, transparent 0),
+                linear-gradient(-45deg, #ffffff 5px, transparent 0);
+    background-size: 10px 10px;
+    background-repeat: repeat-x;
+    filter: drop-shadow(0 -2px 3px rgba(0, 0, 0, 0.05));
+}
+.zigzag-bottom {
+    width: 100%;
+    height: 10px;
+    background: linear-gradient(135deg, #ffffff 5px, transparent 0),
+                linear-gradient(-135deg, #ffffff 5px, transparent 0);
+    background-size: 10px 10px;
+    background-repeat: repeat-x;
+    filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.08));
+}
+
+@media print {
+    body * {
+        visibility: hidden !important;
+    }
+    .no-print, #sidebar, header, nav, footer, .topbar {
+        display: none !important;
+    }
+    .ticket-thermal-container, .ticket-thermal-container * {
+        visibility: visible !important;
+    }
+    .ticket-thermal-container {
+        position: absolute !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
+        max-width: {% if config.ancho_papel == '58mm' %}58mm{% else %}80mm{% endif %} !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+    .receipt-body {
+        box-shadow: none !important;
+        border: none !important;
+        padding: 6px !important;
+    }
+    .zigzag-top, .zigzag-bottom, .zigzag-edge {
+        display: none !important;
+    }
+    @page {
+        size: {% if config.ancho_papel == '58mm' %}58mm{% else %}80mm{% endif %} auto;
+        margin: 0mm;
+    }
+}
+</style>
+{% endblock %}

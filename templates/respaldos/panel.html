@@ -9,173 +9,333 @@
 <link rel="stylesheet" href="{% static 'vendor/datatables/buttons.dataTables.min.css' %}">
 <link rel="stylesheet" href="{% static 'vendor/datatables/responsive.dataTables.min.css' %}">
 <link rel="stylesheet" href="{% static 'css/libs/datatables.css' %}?v=1.0.9">
+<style>
+    /* Estilos sutiles para las tarjetas de selección y el modal nativo */
+    .scope-option input:checked + .scope-card {
+        border-color: rgb(var(--color-primary, 37 99 235));
+        background-color: rgba(59, 130, 246, 0.06);
+    }
+    .scope-option input:checked + .scope-card .scope-check {
+        opacity: 1;
+        transform: scale(1);
+    }
+    dialog::backdrop {
+        background: rgba(15, 23, 42, 0.55);
+        backdrop-filter: blur(3px);
+    }
+</style>
 {% endblock %}
 
 {% block content %}
 <div class="space-y-6">
 
-    <!-- Header Principal -->
-    <div class="p-6 rounded-3xl bg-card border border-card shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div class="flex items-center gap-4">
-            <div class="w-14 h-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center text-2xl font-black shadow-inner shrink-0">
+    <!-- Header Funcional con Métricas Reales -->
+    <div class="p-5 sm:p-6 rounded-2xl bg-card border border-card shadow-sm flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+        <div class="flex items-start sm:items-center gap-4">
+            <div class="w-11 h-11 rounded-xl bg-primary/10 text-primary flex items-center justify-center text-lg shrink-0 mt-0.5 sm:mt-0">
                 <i class="fa-solid fa-database"></i>
             </div>
             <div>
-                <h2 class="text-lg font-black text-title-custom uppercase tracking-wider m-0">Respaldos y Copias de Seguridad</h2>
-                <p class="text-xs text-muted-custom font-medium mt-1 m-0">Genera copias de seguridad de la base de datos o restaura información previamente respaldada.</p>
+                <h1 class="text-base sm:text-lg font-bold text-title-custom tracking-tight m-0">
+                    Copias de Seguridad y Restauración
+                </h1>
+                <p class="text-xs text-muted-custom mt-0.5 m-0">
+                    Exporta instantáneas de la base de datos en formato JSON o recupera registros desde un respaldo previo.
+                </p>
             </div>
         </div>
-        <div class="flex items-center gap-2">
-            <span class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 flex items-center gap-1.5">
-                <i class="fa-solid fa-shield-halved"></i> Protección de Datos
-            </span>
+
+        <!-- Resumen de estado en lugar de badge decorativo -->
+        <div class="flex flex-wrap items-center gap-3 w-full lg:w-auto pt-3 lg:pt-0 border-t lg:border-t-0 border-card">
+            <div class="px-3.5 py-2 rounded-xl bg-slate-500/5 border border-card flex items-center gap-2.5">
+                <i class="fa-regular fa-clock text-primary text-xs"></i>
+                <div class="leading-tight">
+                    <span class="block text-[10px] font-semibold uppercase tracking-wider text-muted-custom">Último respaldo</span>
+                    <span class="text-xs font-bold text-title-custom">
+                        {% if backups %}
+                            {{ backups.0.fecha_creacion|date:"d/m/Y H:i" }}
+                        {% else %}
+                            Sin registros
+                        {% endif %}
+                    </span>
+                </div>
+            </div>
+
+            <div class="px-3.5 py-2 rounded-xl bg-slate-500/5 border border-card flex items-center gap-2.5">
+                <i class="fa-solid fa-layer-group text-emerald-600 text-xs"></i>
+                <div class="leading-tight">
+                    <span class="block text-[10px] font-semibold uppercase tracking-wider text-muted-custom">Total guardados</span>
+                    <span class="text-xs font-bold text-title-custom">{{ backups|length }} archivo{{ backups|length|pluralize }}</span>
+                </div>
+            </div>
         </div>
     </div>
 
-    <!-- Rejilla de Acciones Principales -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <!-- Paneles Principales -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         
-        <!-- Tarjeta 1: Generar Copia de Seguridad -->
-        <div class="p-6 rounded-3xl bg-card border border-card shadow-sm space-y-5">
-            <div class="flex items-center gap-3 border-b border-card pb-4">
-                <div class="w-10 h-10 rounded-2xl bg-primary/10 text-primary flex items-center justify-center text-lg font-black shrink-0">
-                    <i class="fa-solid fa-cloud-arrow-down"></i>
-                </div>
-                <div>
-                    <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0">Generar Copia de Seguridad</h3>
-                    <p class="text-xs text-muted-custom font-medium m-0 mt-0.5">Crea un archivo descargable con los datos seleccionados.</p>
-                </div>
-            </div>
-
-            <form method="POST" action="{% url 'panel_respaldos' %}" class="space-y-4">
-                {% csrf_token %}
-                <input type="hidden" name="accion_type" value="generar">
-
-                <div>
-                    <label class="block text-xs font-bold text-subtitle-custom uppercase mb-2">Información a Respaldar</label>
-                    <select name="alcance" class="form-select m3-input w-full">
-                        <option value="FULL">Sistema Completo (Todos los Datos)</option>
-                        <option value="USUARIOS">Personal y Cuentas de Usuario</option>
-                        <option value="CLINICA">Centros Médicos, Sedes y Consultorios</option>
-                        <option value="AUDITORIA">Historial de Auditoría y Actividad</option>
-                    </select>
-                </div>
-
-                <div class="p-3 rounded-2xl bg-slate-500/5 border border-slate-200/60 dark:border-slate-800 flex items-center justify-between">
-                    <div class="flex items-center gap-2">
-                        <i class="fa-solid fa-file-code text-primary text-sm"></i>
-                        <span class="text-xs font-bold text-title-custom">Formato del Archivo:</span>
+        <!-- Panel Izquierdo (7 cols): Generar Copia de Seguridad -->
+        <div class="lg:col-span-7 p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-card border border-card shadow-sm flex flex-col justify-between">
+            <div>
+                <div class="flex items-center justify-between border-b border-card pb-4 mb-5">
+                    <div>
+                        <h2 class="text-sm font-bold text-title-custom m-0 flex items-center gap-2">
+                            <i class="fa-solid fa-download text-primary text-xs"></i>
+                            Generar nueva copia de seguridad
+                        </h2>
+                        <p class="text-xs text-muted-custom m-0 mt-0.5">Selecciona el módulo que deseas exportar y descargar.</p>
                     </div>
-                    <span class="px-2.5 py-1 rounded-full text-[11px] font-black bg-primary/10 text-primary border border-primary/20">.JSON Legible</span>
+                    <span class="px-2.5 py-1 rounded-md text-[11px] font-mono font-semibold bg-slate-500/10 text-subtitle-custom">
+                        .JSON
+                    </span>
                 </div>
 
-                <button type="submit" class="btn btn-primary w-full py-3 rounded-xl text-xs font-black uppercase tracking-wider shadow-sm flex items-center justify-center gap-2">
-                    <i class="fa-solid fa-download"></i> Crear y Descargar Respaldo
-                </button>
-            </form>
+                <form method="POST" action="{% url 'panel_respaldos' %}" id="form-generar" class="space-y-5">
+                    {% csrf_token %}
+                    <input type="hidden" name="accion_type" value="generar">
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <!-- Opción 1: FULL -->
+                        <label class="scope-option cursor-pointer block">
+                            <input type="radio" name="alcance" value="FULL" class="sr-only" checked>
+                            <div class="scope-card p-3.5 rounded-xl border border-card hover:border-slate-400/60 transition-all h-full flex flex-col justify-between">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="flex items-center gap-2">
+                                        <i class="fa-solid fa-server text-primary text-xs"></i>
+                                        <span class="text-xs font-bold text-title-custom">Sistema Completo</span>
+                                    </div>
+                                    <i class="fa-solid fa-circle-check text-primary text-xs scope-check opacity-0 scale-75 transition-all"></i>
+                                </div>
+                                <p class="text-[11px] text-muted-custom mt-1.5 m-0 leading-relaxed">
+                                    Todos los módulos: sedes, personal, consultorios, agendas y horarios médicos.
+                                </p>
+                            </div>
+                        </label>
+
+                        <!-- Opción 2: CLINICA -->
+                        <label class="scope-option cursor-pointer block">
+                            <input type="radio" name="alcance" value="CLINICA" class="sr-only">
+                            <div class="scope-card p-3.5 rounded-xl border border-card hover:border-slate-400/60 transition-all h-full flex flex-col justify-between">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="flex items-center gap-2">
+                                        <i class="fa-solid fa-hospital text-primary text-xs"></i>
+                                        <span class="text-xs font-bold text-title-custom">Infraestructura Clínica</span>
+                                    </div>
+                                    <i class="fa-solid fa-circle-check text-primary text-xs scope-check opacity-0 scale-75 transition-all"></i>
+                                </div>
+                                <p class="text-[11px] text-muted-custom mt-1.5 m-0 leading-relaxed">
+                                    Centros médicos, sucursales, especialidades y consultorios.
+                                </p>
+                            </div>
+                        </label>
+
+                        <!-- Opción 3: USUARIOS -->
+                        <label class="scope-option cursor-pointer block">
+                            <input type="radio" name="alcance" value="USUARIOS" class="sr-only">
+                            <div class="scope-card p-3.5 rounded-xl border border-card hover:border-slate-400/60 transition-all h-full flex flex-col justify-between">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="flex items-center gap-2">
+                                        <i class="fa-solid fa-user-doctor text-primary text-xs"></i>
+                                        <span class="text-xs font-bold text-title-custom">Personal y Usuarios</span>
+                                    </div>
+                                    <i class="fa-solid fa-circle-check text-primary text-xs scope-check opacity-0 scale-75 transition-all"></i>
+                                </div>
+                                <p class="text-[11px] text-muted-custom mt-1.5 m-0 leading-relaxed">
+                                    Cuentas de acceso, perfiles del personal, roles y permisos.
+                                </p>
+                            </div>
+                        </label>
+
+                        <!-- Opción 4: AUDITORIA -->
+                        <label class="scope-option cursor-pointer block">
+                            <input type="radio" name="alcance" value="AUDITORIA" class="sr-only">
+                            <div class="scope-card p-3.5 rounded-xl border border-card hover:border-slate-400/60 transition-all h-full flex flex-col justify-between">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="flex items-center gap-2">
+                                        <i class="fa-solid fa-clipboard-list text-primary text-xs"></i>
+                                        <span class="text-xs font-bold text-title-custom">Historial de Auditoría</span>
+                                    </div>
+                                    <i class="fa-solid fa-circle-check text-primary text-xs scope-check opacity-0 scale-75 transition-all"></i>
+                                </div>
+                                <p class="text-[11px] text-muted-custom mt-1.5 m-0 leading-relaxed">
+                                    Bitácora de eventos, accesos y trazabilidad de actividad.
+                                </p>
+                            </div>
+                        </label>
+                    </div>
+
+                    <div class="pt-2">
+                        <button type="submit" id="btn-generar" class="btn btn-primary w-full py-2.5 px-4 rounded-xl text-xs font-bold shadow-sm flex items-center justify-center gap-2 transition-all min-h-[42px]">
+                            <i class="fa-solid fa-cloud-arrow-down"></i>
+                            <span>Generar y descargar respaldo</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
         </div>
 
-        <!-- Tarjeta 2: Restaurar Información -->
-        <div class="p-6 rounded-3xl bg-card border border-card shadow-sm space-y-5">
-            <div class="flex items-center gap-3 border-b border-card pb-4">
-                <div class="w-10 h-10 rounded-2xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center text-lg font-black shrink-0">
-                    <i class="fa-solid fa-cloud-arrow-up"></i>
+        <!-- Panel Derecho (5 cols): Restaurar Información -->
+        <div class="lg:col-span-5 p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-card border border-card shadow-sm flex flex-col justify-between">
+            <div>
+                <div class="border-b border-card pb-4 mb-5">
+                    <h2 class="text-sm font-bold text-title-custom m-0 flex items-center gap-2">
+                        <i class="fa-solid fa-rotate-left text-emerald-600 text-xs"></i>
+                        Restaurar desde archivo
+                    </h2>
+                    <p class="text-xs text-muted-custom m-0 mt-0.5">Importa un archivo de respaldo previamente descargado.</p>
                 </div>
-                <div>
-                    <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0">Restaurar Información</h3>
-                    <p class="text-xs text-muted-custom font-medium m-0 mt-0.5">Sube un archivo de respaldo para recuperar datos.</p>
-                </div>
+
+                <form method="POST" action="{% url 'panel_respaldos' %}" enctype="multipart/form-data" id="form-restaurar" class="space-y-4">
+                    {% csrf_token %}
+                    <input type="hidden" name="accion_type" value="restaurar">
+
+                    <!-- Dropzone interactivo -->
+                    <div>
+                        <label for="archivo_backup" id="dropzone-label" class="group flex flex-col items-center justify-center w-full p-5 border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500/70 rounded-xl cursor-pointer bg-slate-500/5 hover:bg-emerald-500/5 transition-all text-center">
+                            <div class="w-9 h-9 rounded-lg bg-emerald-500/10 text-emerald-600 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
+                                <i class="fa-solid fa-file-arrow-up text-sm" id="dropzone-icon"></i>
+                            </div>
+                            <p class="text-xs font-semibold text-title-custom m-0" id="file-name-display">
+                                Haz clic para seleccionar o arrastra un archivo
+                            </p>
+                            <span class="text-[11px] text-muted-custom mt-1" id="file-size-display">
+                                Soporta archivos .json o .jsonl
+                            </span>
+                            <input type="file" id="archivo_backup" name="archivo_backup" accept=".json, .jsonl" required class="sr-only">
+                        </label>
+                    </div>
+
+                    <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed flex items-start gap-2.5">
+                        <i class="fa-solid fa-triangle-exclamation text-amber-500 mt-0.5 shrink-0"></i>
+                        <span>Al restaurar, los registros existentes que coincidan con el identificador del archivo serán actualizados.</span>
+                    </div>
+
+                    <button type="button" id="btn-abrir-confirmacion-restaurar" class="w-full py-2.5 px-4 rounded-xl text-xs font-bold shadow-sm bg-emerald-600 hover:bg-emerald-700 text-white border-0 flex items-center justify-center gap-2 transition-all">
+                        <i class="fa-solid fa-upload"></i>
+                        <span>Restaurar base de datos</span>
+                    </button>
+                </form>
             </div>
-
-            <form method="POST" action="{% url 'panel_respaldos' %}" enctype="multipart/form-data" class="space-y-4" onsubmit="return confirm('¿Confirma que desea restaurar este respaldo en el sistema? Se importarán los registros contenidos.');">
-                {% csrf_token %}
-                <input type="hidden" name="accion_type" value="restaurar">
-
-                <div>
-                    <label class="block text-xs font-bold text-subtitle-custom uppercase mb-2">Seleccionar Archivo de Respaldo (.json)</label>
-                    <input type="file" name="archivo_backup" accept=".json, .jsonl" required class="form-input m3-input w-full file:mr-4 file:py-1.5 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-emerald-600 file:text-white cursor-pointer text-xs">
-                </div>
-
-                <div class="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-700 dark:text-amber-300 font-medium flex items-center gap-2">
-                    <i class="fa-solid fa-triangle-exclamation text-base text-amber-500 shrink-0"></i>
-                    <span><strong>Nota:</strong> Los datos contenidos en el archivo se importarán y actualizarán de forma segura en la base de datos.</span>
-                </div>
-
-                <button type="submit" class="btn btn-success w-full py-3 rounded-xl text-xs font-black uppercase tracking-wider shadow-sm bg-emerald-600 hover:bg-emerald-700 text-white border-0 flex items-center justify-center gap-2">
-                    <i class="fa-solid fa-rotate-left"></i> Iniciar Restauración de Datos
-                </button>
-            </form>
         </div>
 
     </div>
 
     <!-- Tabla Historial de Copias de Seguridad -->
-    <div class="p-6 rounded-3xl bg-card border border-card shadow-sm space-y-4">
-        <div class="flex items-center justify-between border-b border-card pb-3">
-            <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0 flex items-center gap-2">
-                <i class="fa-solid fa-clock-rotate-left text-primary"></i> Copias de Seguridad Generadas
-            </h3>
-            <span class="text-[10px] font-bold text-muted-custom uppercase">Historial Reciente</span>
+    <div class="p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-card border border-card shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-card pb-3">
+            <div>
+                <h2 class="text-sm font-bold text-title-custom m-0 flex items-center gap-2">
+                    <i class="fa-solid fa-clock-rotate-left text-primary text-xs"></i>
+                    Historial de respaldos generados
+                </h2>
+                <p class="text-xs text-muted-custom m-0 mt-0.5">Registro de exportaciones almacenadas en el servidor.</p>
+            </div>
         </div>
 
-        <table id="tabla-respaldos" class="table table-hover align-middle w-full" style="min-width: 820px !important;">
-            <thead>
-                <tr class="border-b border-card">
-                    <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Fecha y Hora</th>
-                    <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Nombre del Archivo</th>
-                    <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Alcance</th>
-                    <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Tamaño</th>
-                    <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Generado por</th>
-                    <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3 text-end">Acciones</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for b in backups %}
-                <tr class="border-b border-card hover:bg-slate-500/5 transition-colors">
-                    <td class="py-3 text-xs font-bold text-title-custom whitespace-nowrap">
-                        <i class="fa-regular fa-calendar text-primary mr-1"></i> {{ b.fecha_creacion|date:"d/m/Y H:i:s" }}
-                    </td>
-                    <td class="py-3 text-xs font-mono font-bold text-title-custom whitespace-nowrap">
-                        {{ b.nombre_archivo }}
-                    </td>
-                    <td class="py-3 text-xs font-semibold text-subtitle-custom whitespace-nowrap">
-                        {{ b.get_alcance_display }}
-                    </td>
-                    <td class="py-3 text-xs font-mono font-extrabold text-emerald-600 whitespace-nowrap">
-                        {{ b.get_tamano_formateado }}
-                    </td>
-                    <td class="py-3 text-xs font-medium text-muted-custom whitespace-nowrap">
-                        {{ b.usuario.email|default:"Sistema" }}
-                    </td>
-                    <td class="py-3 px-4 text-end whitespace-nowrap">
-                        <div class="flex items-center justify-end gap-1.5">
-                            <a href="{% url 'descargar_backup' b.id %}" 
-                               class="btn-action-icon btn-action-icon-teal" 
-                               title="Descargar Respaldo JSON">
-                                <i class="fa-solid fa-download"></i>
-                            </a>
-                            <form action="{% url 'eliminar_backup' b.id %}" method="POST" class="inline" onsubmit="return confirm('¿Desea eliminar permanentemente este archivo de respaldo?');">
-                                {% csrf_token %}
-                                <button type="submit" 
-                                        class="btn-action-icon btn-action-icon-danger" 
-                                        title="Eliminar Respaldo Permanentemente">
-                                    <i class="fa-solid fa-trash-can"></i>
-                                </button>
-                            </form>
-                        </div>
-                    </td>
-                </tr>
-                {% empty %}
-                <tr>
-                    <td colspan="6" class="text-center py-6 text-xs font-bold text-muted-custom">
-                        No se han generado copias de seguridad aún. Utilice el formulario superior para crear la primera.
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+        <div class="overflow-x-auto">
+            <table id="tabla-respaldos" class="table table-hover align-middle w-full" style="min-width: 780px;">
+                <thead>
+                    <tr class="border-b border-card">
+                        <th class="text-[11px] font-semibold uppercase tracking-wider text-muted-custom py-3">Fecha y Hora</th>
+                        <th class="text-[11px] font-semibold uppercase tracking-wider text-muted-custom py-3">Archivo</th>
+                        <th class="text-[11px] font-semibold uppercase tracking-wider text-muted-custom py-3">Alcance</th>
+                        <th class="text-[11px] font-semibold uppercase tracking-wider text-muted-custom py-3">Tamaño</th>
+                        <th class="text-[11px] font-semibold uppercase tracking-wider text-muted-custom py-3">Autor</th>
+                        <th class="text-[11px] font-semibold uppercase tracking-wider text-muted-custom py-3 text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for b in backups %}
+                    <tr class="border-b border-card hover:bg-slate-500/5 transition-colors">
+                        <!-- Fecha y hora separadas visualmente para mejor lectura -->
+                        <td class="py-3 whitespace-nowrap" data-order="{{ b.fecha_creacion|date:'YmdHis' }}">
+                            <div class="text-xs font-semibold text-title-custom">{{ b.fecha_creacion|date:"d/m/Y" }}</div>
+                            <div class="text-[11px] text-muted-custom">{{ b.fecha_creacion|date:"H:i:s" }} hrs</div>
+                        </td>
+
+                        <td class="py-3 whitespace-nowrap">
+                            <div class="flex items-center gap-2">
+                                <i class="fa-regular fa-file-code text-muted-custom text-xs"></i>
+                                <span class="text-xs font-mono font-semibold text-title-custom">{{ b.nombre_archivo }}</span>
+                            </div>
+                        </td>
+
+                        <!-- Badge semántico según el alcance -->
+                        <td class="py-3 whitespace-nowrap">
+                            {% if b.alcance == 'FULL' %}
+                                <span class="px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-primary/10 text-primary border border-primary/20">
+                                    {{ b.get_alcance_display }}
+                                </span>
+                            {% elif b.alcance == 'CLINICA' %}
+                                <span class="px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-teal-500/10 text-teal-600 border border-teal-500/20">
+                                    {{ b.get_alcance_display }}
+                                </span>
+                            {% elif b.alcance == 'USUARIOS' %}
+                                <span class="px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-500/10 text-indigo-600 border border-indigo-500/20">
+                                    {{ b.get_alcance_display }}
+                                </span>
+                            {% else %}
+                                <span class="px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-slate-500/10 text-subtitle-custom border border-card">
+                                    {{ b.get_alcance_display }}
+                                </span>
+                            {% endif %}
+                        </td>
+
+                        <td class="py-3 text-xs font-mono font-semibold text-emerald-600 whitespace-nowrap">
+                            {{ b.get_tamano_formateado }}
+                        </td>
+
+                        <td class="py-3 text-xs text-muted-custom whitespace-nowrap">
+                            {{ b.usuario.email|default:"Sistema automático" }}
+                        </td>
+
+                        <td class="py-3 px-4 text-end whitespace-nowrap">
+                            <div class="flex items-center justify-end gap-1.5">
+                                <a href="{% url 'descargar_backup' b.id %}" 
+                                   class="btn-action-icon btn-action-icon-teal" 
+                                   title="Descargar respaldo JSON">
+                                    <i class="fa-solid fa-download"></i>
+                                </a>
+                                <form action="{% url 'eliminar_backup' b.id %}" method="POST" class="inline form-eliminar-backup" data-filename="{{ b.nombre_archivo }}">
+                                    {% csrf_token %}
+                                    <button type="button" 
+                                            class="btn-action-icon btn-action-icon-danger btn-confirmar-eliminar" 
+                                            title="Eliminar respaldo">
+                                        <i class="fa-solid fa-trash-can"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
+
+<!-- Modal Nativo de Confirmación (Reemplaza los confirm() del navegador) -->
+<dialog id="modal-confirmacion" class="rounded-2xl bg-card border border-card shadow-xl p-0 w-full max-w-md text-left m-auto">
+    <div class="p-6 space-y-4">
+        <div class="flex items-start gap-3.5">
+            <div id="modal-icon-container" class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-base">
+                <i id="modal-icon" class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <div>
+                <h3 id="modal-titulo" class="text-sm font-bold text-title-custom m-0">Confirmar acción</h3>
+                <p id="modal-mensaje" class="text-xs text-muted-custom mt-1 m-0 leading-relaxed"></p>
+            </div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-card">
+            <button type="button" id="btn-modal-cancelar" class="px-4 py-2 rounded-xl text-xs font-semibold text-subtitle-custom hover:bg-slate-500/10 transition-colors">
+                Cancelar
+            </button>
+            <button type="button" id="btn-modal-confirmar" class="px-4 py-2 rounded-xl text-xs font-bold text-white transition-colors">
+                Confirmar
+            </button>
+        </div>
+    </div>
+</dialog>
 {% endblock %}
 
 {% block extra_js %}
@@ -187,12 +347,116 @@
 <script src="{% static 'js/datatables-config.js' %}?v=5.0.0"></script>
 <script>
     $(document).ready(function() {
+        // 1. Inicialización de DataTables
         $('#tabla-respaldos').DataTable({
-            pageLength: 5,
+            pageLength: 8,
             order: [[0, 'desc']],
             columnDefs: [
                 { orderable: false, targets: 5 }
             ]
+        });
+
+        // 2. Mostrar nombre y peso del archivo seleccionado en el Dropzone
+        const fileInput = document.getElementById('archivo_backup');
+        const fileNameDisplay = document.getElementById('file-name-display');
+        const fileSizeDisplay = document.getElementById('file-size-display');
+        const dropzoneIcon = document.getElementById('dropzone-icon');
+        const dropzoneLabel = document.getElementById('dropzone-label');
+
+        fileInput.addEventListener('change', function() {
+            if (this.files && this.files.length > 0) {
+                const file = this.files[0];
+                const sizeKB = (file.size / 1024).toFixed(1);
+                fileNameDisplay.textContent = file.name;
+                fileSizeDisplay.textContent = `${sizeKB} KB · Listo para restaurar`;
+                dropzoneIcon.className = 'fa-solid fa-file-circle-check text-sm';
+                dropzoneLabel.classList.add('border-emerald-500/60', 'bg-emerald-500/5');
+            } else {
+                fileNameDisplay.textContent = 'Haz clic para seleccionar o arrastra un archivo';
+                fileSizeDisplay.textContent = 'Soporta archivos .json o .jsonl';
+                dropzoneIcon.className = 'fa-solid fa-file-arrow-up text-sm';
+                dropzoneLabel.classList.remove('border-emerald-500/60', 'bg-emerald-500/5');
+            }
+        });
+
+        // 3. Feedback de carga al generar respaldo
+        const formGenerar = document.getElementById('form-generar');
+        const btnGenerar = document.getElementById('btn-generar');
+        formGenerar.addEventListener('submit', function() {
+            const originalHTML = btnGenerar.innerHTML;
+            btnGenerar.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Preparando descarga...</span>';
+            btnGenerar.classList.add('opacity-80', 'pointer-events-none');
+            // Reactivar el botón tras 3 segundos porque la descarga de archivo no recarga la página
+            setTimeout(() => {
+                btnGenerar.innerHTML = originalHTML;
+                btnGenerar.classList.remove('opacity-80', 'pointer-events-none');
+            }, 3000);
+        });
+
+        // 4. Control del Modal de Confirmación para Restaurar y Eliminar
+        const modal = document.getElementById('modal-confirmacion');
+        const modalTitulo = document.getElementById('modal-titulo');
+        const modalMensaje = document.getElementById('modal-mensaje');
+        const modalIconContainer = document.getElementById('modal-icon-container');
+        const modalIcon = document.getElementById('modal-icon');
+        const btnConfirmar = document.getElementById('btn-modal-confirmar');
+        const btnCancelar = document.getElementById('btn-modal-cancelar');
+        let accionPendiente = null;
+
+        function abrirModal({ titulo, mensaje, tipo, onConfirm }) {
+            modalTitulo.textContent = titulo;
+            modalMensaje.textContent = mensaje;
+            accionPendiente = onConfirm;
+
+            if (tipo === 'danger') {
+                modalIconContainer.className = 'w-10 h-10 rounded-xl bg-red-500/10 text-red-600 flex items-center justify-center shrink-0 text-base';
+                modalIcon.className = 'fa-solid fa-trash-can';
+                btnConfirmar.className = 'px-4 py-2 rounded-xl text-xs font-bold bg-red-600 hover:bg-red-700 text-white transition-colors';
+                btnConfirmar.textContent = 'Sí, eliminar';
+            } else {
+                modalIconContainer.className = 'w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0 text-base';
+                modalIcon.className = 'fa-solid fa-rotate-left';
+                btnConfirmar.className = 'px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors';
+                btnConfirmar.textContent = 'Sí, restaurar datos';
+            }
+            modal.showModal();
+        }
+
+        btnCancelar.addEventListener('click', () => modal.close());
+        btnConfirmar.addEventListener('click', () => {
+            if (typeof accionPendiente === 'function') {
+                btnConfirmar.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Procesando...';
+                btnConfirmar.disabled = true;
+                accionPendiente();
+            }
+        });
+
+        // Confirmación antes de restaurar
+        const formRestaurar = document.getElementById('form-restaurar');
+        document.getElementById('btn-abrir-confirmacion-restaurar').addEventListener('click', function() {
+            if (!fileInput.files || fileInput.files.length === 0) {
+                fileInput.reportValidity();
+                return;
+            }
+            const nombreArchivo = fileInput.files[0].name;
+            abrirModal({
+                titulo: 'Confirmar restauración de datos',
+                mensaje: `Estás por importar el archivo "${nombreArchivo}". Los registros incluidos se actualizarán en la base de datos del sistema.`,
+                tipo: 'restore',
+                onConfirm: () => formRestaurar.submit()
+            });
+        });
+
+        // Confirmación antes de eliminar en la tabla (delegación para soportar paginación de DataTables)
+        $(document).on('click', '.btn-confirmar-eliminar', function() {
+            const form = $(this).closest('.form-eliminar-backup')[0];
+            const filename = form.getAttribute('data-filename');
+            abrirModal({
+                titulo: 'Eliminar copia de seguridad',
+                mensaje: `¿Deseas eliminar permanentemente el respaldo "${filename}" del servidor? Esta acción no se puede deshacer.`,
+                tipo: 'danger',
+                onConfirm: () => form.submit()
+            });
         });
     });
 </script>

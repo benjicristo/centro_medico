@@ -138,8 +138,9 @@ if (window.jQuery && $.fn && $.fn.dataTable) {
                     var mostrarFecha = $cfg.length ? ($cfg.attr('data-mostrar-fecha') === 'true') : true;
                     var usarColorTema = $cfg.length ? ($cfg.attr('data-usar-color-tema') === 'true') : false;
 
+                    var reportTitle = ($cfg.length && $cfg.attr('data-title')) ? $cfg.attr('data-title') : 'CENTRO MÉDICO';
                     var reportSubtitle = ($cfg.length && $cfg.attr('data-subtitle')) ? $cfg.attr('data-subtitle') : 'GESTIÓN DE SALUD INTEGRAL DE EXCELENCIA';
-                    var reportLogo = ($cfg.length && $cfg.attr('data-logo')) ? $cfg.attr('data-logo') : '/static/img/logo.png';
+                    var reportLogo = ($cfg.length && $cfg.attr('data-logo')) ? $cfg.attr('data-logo') : '';
                     var reportNit = ($cfg.length && $cfg.attr('data-nit')) ? $cfg.attr('data-nit') : '';
                     var reportTel = ($cfg.length && $cfg.attr('data-telefono')) ? $cfg.attr('data-telefono') : '';
                     var reportDir = ($cfg.length && $cfg.attr('data-direccion')) ? $cfg.attr('data-direccion') : '';
@@ -148,11 +149,14 @@ if (window.jQuery && $.fn && $.fn.dataTable) {
 
                     var sedeTipoTxt = esPrincipal ? '(Principal)' : '(Subsede)';
                     var primaryColor = '#0f172a';
+                    var subtitleColor = '#0f172a';
                     if (usarColorTema) {
                         try {
                             primaryColor = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim() || '#0f766e';
+                            subtitleColor = primaryColor;
                         } catch (e) {
                             primaryColor = '#0f766e';
+                            subtitleColor = '#0f766e';
                         }
                     }
 
@@ -173,7 +177,8 @@ if (window.jQuery && $.fn && $.fn.dataTable) {
                         '<div style="display: flex; align-items: center;">' +
                             logoHtml +
                             '<div>' +
-                                '<h2 style="margin:0; font-size: 14px; font-weight: 900; color: ' + primaryColor + '; text-transform: uppercase; letter-spacing: -0.3px;">' + reportSubtitle + '</h2>' +
+                                '<h1 style="margin:0; font-size: 15px; font-weight: 900; color: #0f172a; text-transform: uppercase; letter-spacing: -0.3px;">' + reportTitle + '</h1>' +
+                                '<h2 style="margin:2px 0 0 0; font-size: 11px; font-weight: 800; color: ' + subtitleColor + '; text-transform: uppercase; letter-spacing: -0.2px;">' + reportSubtitle + '</h2>' +
                                 sedeHtml +
                             '</div>' +
                         '</div>' +

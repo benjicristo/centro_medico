@@ -1,0 +1,14 @@
+# 1. Crear entorno virtual
+py -3.12 -m venv venv
+
+# 2. Activar entorno (Windows)
+.\venv\Scripts\activate
+
+# 3. Instalar requerimientos (con versión fijada)
+pip install -r requirements.txt
+
+# 4. Ejecutar migraciones
+python manage.py migrate
+
+# 5. Correr el servidor
+python manage.py runserver

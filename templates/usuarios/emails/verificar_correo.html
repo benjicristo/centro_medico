@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Confirma tu correo - Centro Médico Escóbar</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #334155;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #f1f5f9; padding: 30px 10px;">
+        <tr>
+            <td align="center">
+                <table role="presentation" width="100%" max-width="560px" cellspacing="0" cellpadding="0" border="0" style="max-width: 560px; background-color: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.08);">
+                    <!-- Header -->
+                    <tr>
+                        <td style="background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%); padding: 32px 28px; text-align: center;">
+                            <h1 style="margin: 0; color: #ffffff; font-size: 22px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase;">
+                                CENTRO MÉDICO ESCÓBAR
+                            </h1>
+                            <p style="margin: 6px 0 0; color: #e0f2fe; font-size: 13px; font-weight: 500;">
+                                Excelencia y Calidad en Salud Integral
+                            </p>
+                        </td>
+                    </tr>
+
+                    <!-- Body -->
+                    <tr>
+                        <td style="padding: 36px 32px;">
+                            <h2 style="margin: 0 0 16px; color: #0f172a; font-size: 20px; font-weight: 700;">
+                                ¡Hola, {{ nombre }}! 👋
+                            </h2>
+                            <p style="margin: 0 0 20px; line-height: 1.6; font-size: 14px; color: #475569;">
+                                Has sido registrado satisfactoriamente en nuestra plataforma de salud. Para activar completamente tu cuenta de paciente y poder recibir tus <strong>comprobantes de citas médicas</strong>, <strong>fichas de atención</strong> y <strong>novedades de salud</strong>, por favor confirma tu correo electrónico:
+                            </p>
+
+                            <!-- CTA Button -->
+                            <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin: 28px auto;">
+                                <tr>
+                                    <td align="center" style="border-radius: 12px; background: #0284c7;">
+                                        <a href="{{ enlace_verificacion }}" target="_blank" style="display: inline-block; padding: 14px 32px; font-size: 15px; color: #ffffff; text-decoration: none; font-weight: 700; border-radius: 12px; letter-spacing: 0.3px;">
+                                            Verificar mi Correo Electrónico
+                                        </a>
+                                    </td>
+                                </tr>
+                            </table>
+
+                            <p style="margin: 20px 0 0; line-height: 1.5; font-size: 12px; color: #64748b;">
+                                Si el botón no funciona, también puedes copiar y pegar el siguiente enlace en tu navegador:<br>
+                                <a href="{{ enlace_verificacion }}" style="color: #0284c7; word-break: break-all; text-decoration: underline;">{{ enlace_verificacion }}</a>
+                            </p>
+
+                            <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 28px 0 20px;">
+
+                            <p style="margin: 0; font-size: 11px; color: #94a3b8; line-height: 1.5;">
+                                🔒 Este enlace es seguro y personal. Si tú no solicitaste este registro en el Centro Médico Escóbar, puedes ignorar este mensaje con tranquilidad.
+                            </p>
+                        </td>
+                    </tr>
+
+                    <!-- Footer -->
+                    <tr>
+                        <td style="background-color: #f8fafc; padding: 20px 32px; text-align: center; border-top: 1px solid #f1f5f9;">
+                            <p style="margin: 0; font-size: 11px; color: #94a3b8;">
+                                © 2026 Centro Médico Escóbar · Todos los derechos reservados.
+                            </p>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>

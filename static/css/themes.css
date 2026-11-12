@@ -19,6 +19,7 @@ html {
    -------------------------------------------------------------------------- */
 /* Modo Claro (Light Mode) */
 :root[data-mode="light"] {
+    color-scheme: light;
     --bg-main: #f8fafc;
     --text-main: #1e293b;
     --card-bg: #ffffff;
@@ -55,6 +56,7 @@ html {
 
 /* Modo Noche (Dark Mode) */
 :root[data-mode="dark"] {
+    color-scheme: dark;
     --bg-main: #09090b;          /* Zinc 950 - Jet Black neutro */
     --text-main: #fafafa;
     --card-bg: #18181b;          /* Zinc 900 */
@@ -154,10 +156,10 @@ html {
 
 /* Amarillo */
 :root[data-theme="yellow"] {
-    --primary: #ca8a04;
-    --primary-light: #eab308;
-    --primary-dark: #713f12;
-    --primary-rgba: rgba(202, 138, 4, 0.1);
+    --primary: #b45309;
+    --primary-light: #d97706;
+    --primary-dark: #78350f;
+    --primary-rgba: rgba(180, 83, 9, 0.1);
 }
 :root[data-mode="light"][data-theme="yellow"] { --bg-main: #fffdf2; --sidebar-panel-bg: #fffbe3; }
 :root[data-mode="dark"][data-theme="yellow"] { --bg-main: #0c0b03; --sidebar-panel-bg: #141205; }
@@ -286,3 +288,6 @@ html {
     --md-sys-color-on-primary-container: var(--primary, #0f766e);
     --md-sys-color-primary-rgba: var(--primary-rgba, rgba(15, 118, 110, 0.15));
 }
+
+.bg-primary-rgba { background-color: var(--primary-rgba) !important; }
+.shadow-xs, .shadow-2xs { box-shadow: var(--shadow-sm) !important; }

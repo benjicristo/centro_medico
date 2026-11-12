@@ -12,53 +12,115 @@
 {% endblock %}
 
 {% block content %}
-<div class="space-y-6">
-    <!-- Header info -->
-    <div class="p-6 rounded-2xl bg-card border border-card shadow-sm flex flex-col md:flex-row items-center justify-between gap-6 transition-all duration-300">
-        <div class="space-y-1">
-            <h2 class="text-xl font-black text-title-custom m-0">Estructura y Sedes Médicas</h2>
-            <p class="text-xs text-muted-custom font-medium m-0">
-                Visualización jerárquica de la sede principal y sub-sedes. Utilice el modal para registrar o modificar datos.
-            </p>
-        </div>
-        <div>
-            <button type="button" class="btn btn-primary px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider shadow-sm flex items-center gap-2 border-0" data-bs-toggle="modal" data-bs-target="#sedeFormModal">
-                <i class="fa-solid fa-hospital-user text-sm"></i> Registrar Nueva Sede
-            </button>
-        </div>
-    </div>
-
+<div>
     <!-- Organigrama Jerárquico de Sedes Clínicas (Matriz y Sucursales) -->
-    <div class="p-5 sm:p-6 rounded-2xl sm:rounded-3xl bg-card border border-card shadow-sm space-y-6 transition-all duration-300 overflow-x-auto">
+    <div class="p-4 sm:p-6 rounded-2xl sm:rounded-[28px] bg-card border border-card shadow-lg space-y-6 transition-all duration-300 overflow-x-auto">
         
-        <!-- Encabezado del Mapa Jerárquico -->
-        <div class="flex flex-col sm:flex-row items-center justify-between gap-4 border-b border-card pb-4">
-            <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-2xl bg-primary/10 text-primary flex items-center justify-center text-lg font-black shrink-0">
+        <!-- Encabezado Único e Integrado Estilo Hope UI -->
+        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-card pb-5">
+            <div class="flex items-center gap-3 sm:gap-3.5">
+                <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center text-lg sm:text-xl font-black shrink-0 border border-primary/20 shadow-xs">
                     <i class="fa-solid fa-sitemap"></i>
                 </div>
                 <div>
-                    <h3 class="text-sm sm:text-base font-black text-title-custom uppercase tracking-wider m-0">
-                        Estructura Orgánica de Sedes
-                    </h3>
+                    <div class="flex items-center gap-2 flex-wrap mb-1">
+                        <h2 class="text-base sm:text-xl font-black text-title-custom tracking-tight m-0 uppercase">Estructura Orgánica de Sedes</h2>
+                        {% if principal %}
+                        <span class="badge bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-black py-1 px-3 rounded-full border border-emerald-500/20 uppercase tracking-wider">
+                            <i class="fa-solid fa-building-circle-check mr-1"></i> 1 Sede Matriz
+                        </span>
+                        <span class="badge bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-[10px] font-black py-1 px-3 rounded-full border border-indigo-500/20 uppercase tracking-wider">
+                            <i class="fa-solid fa-code-branch mr-1"></i> {{ sub_sedes|length }} Sub-Sede{% if sub_sedes|length != 1 %}s{% endif %}
+                        </span>
+                        {% endif %}
+                    </div>
                     <p class="text-xs text-muted-custom font-medium m-0">
-                        Mapa jerárquico oficial: Sede Matriz Central y Sub-Sedes operativas.
+                        Mapa jerárquico oficial del establecimiento médico, sede matriz central y sub-sedes operativas.
                     </p>
                 </div>
             </div>
-
-            {% if principal %}
-            <div class="flex items-center gap-2 flex-wrap">
-                <span class="badge bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-black py-1.5 px-3 rounded-full border border-emerald-500/20 uppercase tracking-wider">
-                    <i class="fa-solid fa-building-circle-check mr-1"></i> 1 Sede Matriz
-                </span>
-                <span class="badge bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-[10px] font-black py-1.5 px-3 rounded-full border border-indigo-500/20 uppercase tracking-wider">
-                    <i class="fa-solid fa-code-branch mr-1"></i> {{ sub_sedes|length }} Sub-Sede{% if sub_sedes|length != 1 %}s{% endif %}
-                </span>
+            
+            <div class="w-full sm:w-auto flex items-center gap-2 shrink-0">
+                <button type="button" class="w-full sm:w-auto btn btn-primary px-5 py-2.5 rounded-2xl text-xs font-black uppercase tracking-wider shadow-md flex items-center justify-center gap-2 border-0 transition-all hover:scale-105 cursor-pointer min-h-[42px]" data-bs-toggle="modal" data-bs-target="#sedeFormModal">
+                    <i class="fa-solid fa-hospital-user text-sm"></i> Registrar Nueva Sede
+                </button>
             </div>
+        </div>
+
+        <!-- Pestañas de Navegación (Operativas vs Papelera) -->
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 border-b border-card pb-4">
+            <a href="{% url 'clinica_sedes' %}" class="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center justify-between sm:justify-start gap-2 border {% if not estado_actual %}bg-primary text-white border-primary shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-card hover:bg-primary/10 hover:text-primary{% endif %}">
+                <span class="flex items-center gap-2"><i class="fa-solid fa-sitemap text-xs"></i> Sedes Operativas</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if not estado_actual %}bg-white/20 text-white{% else %}bg-primary/10 text-primary{% endif %}">{{ total_activas|add:total_inactivas }}</span>
+            </a>
+
+            {% if is_admin %}
+            <a href="?estado=papelera" class="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center justify-between sm:justify-start gap-2 border {% if estado_actual == 'papelera' %}bg-rose-600 text-white border-rose-600 shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-card hover:bg-rose-500/10 hover:text-rose-600{% endif %}">
+                <span class="flex items-center gap-2"><i class="fa-solid fa-trash-can text-xs"></i> Papelera</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if estado_actual == 'papelera' %}bg-white/20 text-white{% else %}bg-rose-500/10 text-rose-600{% endif %}">{{ total_eliminadas }}</span>
+            </a>
             {% endif %}
         </div>
 
+        {% if estado_actual == 'papelera' %}
+        <!-- VISTA DE PAPELERA DE RECICLAJE (SOLO ADMIN) -->
+        <div class="space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm font-black text-rose-600 dark:text-rose-400 uppercase tracking-wider m-0 flex items-center gap-2">
+                    <i class="fa-solid fa-trash-can"></i> Sedes en Papelera de Reciclaje
+                </h3>
+                <span class="text-xs text-muted-custom font-semibold">{{ sedes_eliminadas|length }} sede(s) en papelera</span>
+            </div>
+            {% if sedes_eliminadas %}
+                <div class="overflow-x-auto">
+                    <table class="table table-hover align-middle w-full min-w-[700px]">
+                        <thead>
+                            <tr class="border-b border-card">
+                                <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 text-start">Sede</th>
+                                <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 text-start">NIT</th>
+                                <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 text-start">Dirección / Teléfono</th>
+                                <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 text-start">Fecha Eliminación</th>
+                                <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 text-end">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for s in sedes_eliminadas %}
+                            <tr class="border-b border-card hover:bg-slate-500/5">
+                                <td class="py-3 px-4">
+                                    <span class="text-xs font-black text-title-custom block">{{ s.nombre }}</span>
+                                    {% if s.es_principal %}
+                                    <span class="text-[10px] text-amber-600 font-bold uppercase">(Sede Principal)</span>
+                                    {% endif %}
+                                </td>
+                                <td class="py-3 px-4 text-xs font-bold text-subtitle-custom">{{ s.nit|default:"-" }}</td>
+                                <td class="py-3 px-4 text-xs text-muted-custom">
+                                    <div><i class="fa-solid fa-location-dot mr-1"></i>{{ s.direccion|truncatechars:40 }}</div>
+                                    <div><i class="fa-solid fa-phone mr-1"></i>{{ s.telefono }}</div>
+                                </td>
+                                <td class="py-3 px-4 text-xs text-muted-custom font-semibold">
+                                    {{ s.fecha_eliminacion|date:"d/m/Y H:i"|default:"-" }}
+                                </td>
+                                <td class="py-3 px-4 text-end">
+                                    <form method="POST" action="{% url 'clinica_sede_restaurar' s.pk %}" class="inline">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-sm btn-outline-success rounded-xl text-xs font-black px-3 py-1.5 inline-flex items-center gap-1.5 shadow-xs">
+                                            <i class="fa-solid fa-trash-arrow-up"></i> Restaurar
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="text-center p-8 text-slate-400">
+                    <i class="fa-solid fa-trash-can text-3xl mb-2 opacity-40"></i>
+                    <p class="text-xs font-bold uppercase tracking-wider">La papelera de sedes está vacía</p>
+                </div>
+            {% endif %}
+        </div>
+        {% else %}
         <!-- Contenedor del Árbol Organigrama -->
         <div class="tree-container min-w-[700px] py-2">
             {% if principal %}
@@ -95,7 +157,7 @@
                             NIT: {{ principal.nit|default:"No registrado" }}
                         </span>
 
-                        <div class="w-full space-y-1.5 text-xs mb-4">
+                        <div class="w-full space-y-1.5 text-xs mb-3">
                             <p class="text-subtitle-custom font-medium text-center m-0 flex items-center justify-center gap-1.5">
                                 <i class="fa-solid fa-location-dot text-primary"></i> 
                                 <span>{{ principal.direccion|truncatechars:55 }}</span>
@@ -106,14 +168,47 @@
                             </p>
                         </div>
 
+                        <!-- Métricas de Infraestructura Física del Establecimiento -->
+                        <div class="grid grid-cols-2 gap-2 w-full my-2 bg-slate-500/5 p-2 rounded-xl border border-card text-center">
+                            <div>
+                                <span class="text-[9px] uppercase font-bold text-muted-custom block">Pisos</span>
+                                <span class="text-xs font-black text-title-custom flex items-center justify-center gap-1">
+                                    <i class="fa-solid fa-layer-group text-primary"></i>
+                                    {{ principal.numero_pisos }} {% if principal.numero_pisos == 1 %}Planta{% else %}Pisos{% endif %}
+                                </span>
+                            </div>
+                            <div>
+                                <span class="text-[9px] uppercase font-bold text-muted-custom block">Salas</span>
+                                <span class="text-xs font-black text-title-custom flex items-center justify-center gap-1">
+                                    <i class="fa-solid fa-door-open text-primary"></i>
+                                    {{ principal.consultorios.count }} / {{ principal.total_salas }}
+                                </span>
+                            </div>
+                        </div>
+
                         <!-- Acciones -->
-                        <div class="flex gap-2 w-full mt-auto pt-3 border-t border-card">
-                            <a href="?edit={{ principal.pk }}" class="btn btn-sm btn-outline-secondary w-1/2 rounded-xl text-[10px] font-black py-2.5 border-slate-200 dark:border-slate-700 text-subtitle-custom flex justify-center items-center gap-1.5 hover:bg-primary hover:text-white transition-all">
+                        <div class="flex gap-2 w-full mt-auto pt-3 border-t border-card flex-wrap">
+                            <a href="?edit={{ principal.pk }}" class="btn btn-sm btn-outline-secondary flex-1 rounded-xl text-[10px] font-black py-2.5 border-slate-200 dark:border-slate-700 text-subtitle-custom flex justify-center items-center gap-1.5 hover:bg-primary hover:text-white transition-all">
                                 <i class="fa-solid fa-pen-to-square"></i> Modificar
                             </a>
-                            <button type="button" class="btn btn-sm btn-outline-danger w-1/2 rounded-xl text-[10px] font-black py-2.5 flex justify-center items-center gap-1.5 border-slate-200 dark:border-slate-700 text-rose-500 hover:bg-rose-500 hover:text-white btn-delete-sede transition-all" data-pk="{{ principal.pk }}" data-nombre="{{ principal.nombre }}" data-principal="true">
-                                <i class="fa-solid fa-trash-can"></i> Eliminar
+                            {% if principal.activo %}
+                            <form method="POST" action="{% url 'clinica_sede_toggle_activo' principal.pk %}" class="flex-1">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-outline-warning w-full rounded-xl text-[10px] font-black py-2.5 flex justify-center items-center gap-1.5 border-slate-200 dark:border-slate-700 text-amber-500 hover:bg-amber-500 hover:text-white transition-all" title="Desactivar Sede">
+                                    <i class="fa-solid fa-pause"></i> Desactivar
+                                </button>
+                            </form>
+                            {% else %}
+                            <form method="POST" action="{% url 'clinica_sede_toggle_activo' principal.pk %}" class="flex-1">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-outline-success w-full rounded-xl text-[10px] font-black py-2.5 flex justify-center items-center gap-1.5 border-slate-200 dark:border-slate-700 text-emerald-500 hover:bg-emerald-500 hover:text-white transition-all" title="Activar Sede">
+                                    <i class="fa-solid fa-play"></i> Activar
+                                </button>
+                            </form>
+                            <button type="button" class="btn btn-sm btn-outline-danger flex-1 rounded-xl text-[10px] font-black py-2.5 flex justify-center items-center gap-1.5 border-slate-200 dark:border-slate-700 text-rose-500 hover:bg-rose-500 hover:text-white btn-delete-sede transition-all" data-pk="{{ principal.pk }}" data-nombre="{{ principal.nombre }}" data-principal="true" title="Mover a Papelera">
+                                <i class="fa-solid fa-trash-can"></i> Papelera
                             </button>
+                            {% endif %}
                         </div>
 
                     </div>
@@ -164,13 +259,46 @@
                                         </p>
                                     </div>
 
-                                    <div class="flex gap-2 w-full mt-auto pt-2 border-t border-card">
-                                        <a href="?edit={{ centro.pk }}" class="btn btn-sm btn-outline-secondary w-1/2 rounded-xl text-[10px] font-black py-2 border-slate-200 dark:border-slate-700 text-subtitle-custom flex justify-center items-center gap-1.5 hover:bg-primary hover:text-white transition-all">
+                                    <!-- Métricas de Infraestructura Sub-sede -->
+                                    <div class="grid grid-cols-2 gap-2 w-full my-2 bg-slate-500/5 p-1.5 rounded-xl border border-card text-center">
+                                        <div>
+                                            <span class="text-[8px] uppercase font-bold text-muted-custom block">Pisos</span>
+                                            <span class="text-[11px] font-black text-title-custom flex items-center justify-center gap-1">
+                                                <i class="fa-solid fa-layer-group text-primary"></i>
+                                                {{ centro.numero_pisos }} {% if centro.numero_pisos == 1 %}Planta{% else %}Pisos{% endif %}
+                                            </span>
+                                        </div>
+                                        <div>
+                                            <span class="text-[8px] uppercase font-bold text-muted-custom block">Salas</span>
+                                            <span class="text-[11px] font-black text-title-custom flex items-center justify-center gap-1">
+                                                <i class="fa-solid fa-door-open text-primary"></i>
+                                                {{ centro.consultorios.count }} / {{ centro.total_salas }}
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <div class="flex gap-2 w-full mt-auto pt-2 border-t border-card flex-wrap">
+                                        <a href="?edit={{ centro.pk }}" class="btn btn-sm btn-outline-secondary flex-1 rounded-xl text-[10px] font-black py-2 border-slate-200 dark:border-slate-700 text-subtitle-custom flex justify-center items-center gap-1.5 hover:bg-primary hover:text-white transition-all">
                                             <i class="fa-solid fa-pen-to-square"></i> Modificar
                                         </a>
-                                        <button type="button" class="btn btn-sm btn-outline-danger w-1/2 rounded-xl text-[10px] font-black py-2 flex justify-center items-center gap-1.5 border-slate-200 dark:border-slate-700 text-rose-500 hover:bg-rose-500 hover:text-white btn-delete-sede transition-all" data-pk="{{ centro.pk }}" data-nombre="{{ centro.nombre }}" data-principal="false">
-                                            <i class="fa-solid fa-trash-can"></i> Eliminar
+                                        {% if centro.activo %}
+                                        <form method="POST" action="{% url 'clinica_sede_toggle_activo' centro.pk %}" class="flex-1">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-sm btn-outline-warning w-full rounded-xl text-[10px] font-black py-2 flex justify-center items-center gap-1.5 border-slate-200 dark:border-slate-700 text-amber-500 hover:bg-amber-500 hover:text-white transition-all" title="Desactivar Sub-Sede">
+                                                <i class="fa-solid fa-pause"></i> Desactivar
+                                            </button>
+                                        </form>
+                                        {% else %}
+                                        <form method="POST" action="{% url 'clinica_sede_toggle_activo' centro.pk %}" class="flex-1">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-sm btn-outline-success w-full rounded-xl text-[10px] font-black py-2 flex justify-center items-center gap-1.5 border-slate-200 dark:border-slate-700 text-emerald-500 hover:bg-emerald-500 hover:text-white transition-all" title="Activar Sub-Sede">
+                                                <i class="fa-solid fa-play"></i> Activar
+                                            </button>
+                                        </form>
+                                        <button type="button" class="btn btn-sm btn-outline-danger flex-1 rounded-xl text-[10px] font-black py-2 flex justify-center items-center gap-1.5 border-slate-200 dark:border-slate-700 text-rose-500 hover:bg-rose-500 hover:text-white btn-delete-sede transition-all" data-pk="{{ centro.pk }}" data-nombre="{{ centro.nombre }}" data-principal="false" title="Mover a Papelera">
+                                            <i class="fa-solid fa-trash-can"></i> Papelera
                                         </button>
+                                        {% endif %}
                                     </div>
 
                                 </div>
@@ -186,14 +314,17 @@
                 </div>
             {% endif %}
         </div>
+        {% endif %}
     </div>
 </div>
+{% endblock %}
 
+{% block modals %}
 <!-- Modal CRUD Formulario Centro Médico -->
 <div class="modal fade" id="sedeFormModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="sedeFormModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg">
-        <div class="modal-content bg-card border border-card rounded-2xl shadow-xl overflow-hidden transition-all duration-300">
-            <div class="modal-header border-b px-6 py-4 flex items-center justify-between">
+        <div class="modal-content bg-card border border-card rounded-[28px] shadow-2xl overflow-hidden transition-all duration-300">
+            <div class="modal-header border-b px-4 sm:px-6 py-4 flex items-center justify-between">
                 <div>
                     <h5 class="modal-title text-sm font-black text-title-custom uppercase tracking-wider" id="sedeFormModalLabel">
                         {% if edit_mode %}Modificar Sede Clínica{% else %}Registrar Nueva Sede Clínica{% endif %}
@@ -206,7 +337,7 @@
             </div>
             
             <form method="POST" enctype="multipart/form-data" id="clinic-form">
-                <div class="modal-body p-6 space-y-5">
+                <div class="modal-body p-4 sm:p-6 space-y-5">
                     {% csrf_token %}
                     
                     {{ form.telefono }}
@@ -266,6 +397,71 @@
                         </div>
                     </div>
 
+                    <!-- Infraestructura Física del Establecimiento (Guiada y Adaptada a la Realidad) -->
+                    <div class="p-4 sm:p-5 rounded-2xl bg-primary/5 border border-primary/20 space-y-4">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center text-sm shrink-0 border border-primary/20">
+                                <i class="fa-solid fa-building-circle-check"></i>
+                            </div>
+                            <div>
+                                <h6 class="text-xs font-black uppercase tracking-wider text-title-custom m-0">Infraestructura Física del Establecimiento</h6>
+                                <p class="text-[10px] text-muted-custom font-medium m-0">Define la distribución del inmueble para que el personal médico registre consultorios sin confusiones.</p>
+                            </div>
+                        </div>
+
+                        <!-- Pregunta Guiada: ¿Tiene pisos superiores? -->
+                        <div class="space-y-2 pt-1">
+                            <label class="text-xs font-bold uppercase tracking-wider text-subtitle-custom block">
+                                ¿El establecimiento cuenta con pisos superiores sobre la Planta Baja? *
+                            </label>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <label class="p-3.5 rounded-xl border border-card bg-card hover:border-primary/50 cursor-pointer flex items-center gap-3 transition-all" id="label-pb-only">
+                                    <input type="radio" name="radio_pisos_mode" id="radio-pb-only" value="no" class="form-radio text-primary h-4 w-4">
+                                    <div>
+                                        <span class="text-xs font-bold text-title-custom block">No, es solo Planta Baja</span>
+                                        <span class="text-[10px] text-muted-custom block">1 sola planta a nivel de calle (sin pisos arriba)</span>
+                                    </div>
+                                </label>
+                                <label class="p-3.5 rounded-xl border border-card bg-card hover:border-primary/50 cursor-pointer flex items-center gap-3 transition-all" id="label-con-pisos">
+                                    <input type="radio" name="radio_pisos_mode" id="radio-con-pisos" value="si" class="form-radio text-primary h-4 w-4">
+                                    <div>
+                                        <span class="text-xs font-bold text-title-custom block">Sí, tiene pisos superiores</span>
+                                        <span class="text-[10px] text-muted-custom block">Planta Baja + 1 o más pisos en altura</span>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Panel desplegable: ¿Cuántos pisos superiores tiene? -->
+                        <div id="panel-pisos-superiores" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-4 p-3 rounded-xl bg-slate-500/5 border border-card">
+                            <div class="space-y-1.5">
+                                <label for="input_pisos_superiores" class="text-xs font-bold uppercase tracking-wider text-muted-custom block flex items-center gap-1.5">
+                                    <i class="fa-solid fa-layer-group text-primary"></i> Pisos Altos (sobre PB) *
+                                </label>
+                                <input type="number" id="input_pisos_superiores" min="1" max="49" value="1" class="form-input w-full px-4 py-2.5 rounded-xl font-bold text-xs" placeholder="Ej. 1">
+                                <span class="text-[10px] text-muted-custom block">Ej. 1 si llega hasta Piso 1; 2 si llega hasta Piso 2.</span>
+                            </div>
+                            <div class="flex flex-col justify-center text-xs">
+                                <span class="text-muted-custom font-bold uppercase text-[10px]">Niveles que tendrá la sede:</span>
+                                <span id="preview-niveles-texto" class="font-bold text-primary text-xs mt-1 bg-card p-2 rounded-lg border border-card">
+                                    Planta Baja (PB) y Piso 1
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Input real oculto de Django -->
+                        <input type="hidden" name="numero_pisos" id="id_numero_pisos" value="{{ form.instance.numero_pisos|default:1 }}">
+
+                        <!-- Capacidad Total de Salas o Consultorios -->
+                        <div class="space-y-1.5 pt-1">
+                            <label for="id_total_salas" class="text-xs font-bold uppercase tracking-wider text-muted-custom block flex items-center gap-1.5">
+                                <i class="fa-solid fa-door-open text-primary"></i> Capacidad Total de Salas o Consultorios *
+                            </label>
+                            {{ form.total_salas }}
+                            <span class="text-[10px] text-muted-custom block pl-1">Número total de salas o consultorios físicos que alberga esta sede médica.</span>
+                        </div>
+                    </div>
+
                     <!-- Logotipo -->
                     <div class="space-y-2">
                         <label for="id_logo" class="text-xs font-bold uppercase tracking-wider text-muted-custom block pl-1">Logotipo Corporativo (Fondo transparente PNG/WebP, Max 2MB)</label>
@@ -313,9 +509,9 @@
                     </div>
                 </div>
                 
-                <div class="modal-footer border-t px-6 py-4 flex justify-end gap-3 bg-slate-500/5">
-                    <button type="button" class="btn btn-outline-secondary px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider border-slate-200 dark:border-slate-700 text-subtitle-custom" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" id="btn-submit" class="btn btn-primary px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider border-0 shadow-md" disabled>
+                <div class="modal-footer border-t px-4 sm:px-6 py-4 flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 bg-slate-500/5">
+                    <button type="button" class="w-full sm:w-auto btn btn-outline-secondary px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider border-card text-subtitle-custom" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" id="btn-submit" class="w-full sm:w-auto btn btn-primary px-5 py-2.5 rounded-2xl text-xs font-black uppercase tracking-wider border-0 shadow-md flex items-center justify-center" disabled>
                         <i class="fa-solid fa-cloud-arrow-up mr-2"></i> Guardar Sede
                     </button>
                 </div>
@@ -435,9 +631,9 @@
                 // Inicializar mapa si no existe
                 if (!map) {
                     map = L.map('map').setView([selectedLat, selectedLng], 14);
-                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
                         maxZoom: 19,
-                        attribution: '© OpenStreetMap'
+                        attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ, TomTom'
                     }).addTo(map);
                     
                     marker = L.marker([selectedLat, selectedLng], { draggable: true }).addTo(map);
@@ -520,6 +716,65 @@
             }
         });
         
+        // --- CONTROLADOR DE INFRAESTRUCTURA DE PISOS (GUIADO) ---
+        const $inputNumPisosReal = $('#id_numero_pisos');
+        const $panelPisosSup = $('#panel-pisos-superiores');
+        const $inputPisosSup = $('#input_pisos_superiores');
+        const $previewNiveles = $('#preview-niveles-texto');
+        const $radioPbOnly = $('#radio-pb-only');
+        const $radioConPisos = $('#radio-con-pisos');
+        const $labelPbOnly = $('#label-pb-only');
+        const $labelConPisos = $('#label-con-pisos');
+
+        function actualizarInfraestructuraUI() {
+            const numPisos = parseInt($inputNumPisosReal.val()) || 1;
+            if (numPisos <= 1) {
+                $radioPbOnly.prop('checked', true);
+                $radioConPisos.prop('checked', false);
+                $panelPisosSup.addClass('hidden');
+                $labelPbOnly.addClass('border-primary bg-primary/5').removeClass('border-card bg-card');
+                $labelConPisos.removeClass('border-primary bg-primary/5').addClass('border-card bg-card');
+            } else {
+                $radioPbOnly.prop('checked', false);
+                $radioConPisos.prop('checked', true);
+                $panelPisosSup.removeClass('hidden');
+                $inputPisosSup.val(numPisos - 1);
+                $labelConPisos.addClass('border-primary bg-primary/5').removeClass('border-card bg-card');
+                $labelPbOnly.removeClass('border-primary bg-primary/5').addClass('border-card bg-card');
+                
+                const pisosAltos = numPisos - 1;
+                if (pisosAltos === 1) {
+                    $previewNiveles.text('Planta Baja (PB) y Piso 1');
+                } else {
+                    $previewNiveles.text(`Planta Baja (PB) y Pisos 1 al ${pisosAltos}`);
+                }
+            }
+        }
+
+        $('input[name="radio_pisos_mode"]').on('change', function() {
+            if ($(this).val() === 'no') {
+                $inputNumPisosReal.val(1);
+            } else {
+                const altos = parseInt($inputPisosSup.val()) || 1;
+                $inputNumPisosReal.val(1 + altos);
+            }
+            actualizarInfraestructuraUI();
+        });
+
+        $inputPisosSup.on('input change', function() {
+            let val = parseInt($(this).val()) || 1;
+            if (val < 1) val = 1;
+            if (val > 49) val = 49;
+            $inputNumPisosReal.val(1 + val);
+            if (val === 1) {
+                $previewNiveles.text('Planta Baja (PB) y Piso 1');
+            } else {
+                $previewNiveles.text(`Planta Baja (PB) y Pisos 1 al ${val}`);
+            }
+        });
+
+        actualizarInfraestructuraUI();
+
         // Enviar formulario
         $('#clinic-form').submit(function() {
             updateHiddenPhone();

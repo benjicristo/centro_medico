@@ -1,0 +1,394 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Gestión de Pacientes - Centro Médico{% endblock %}
+{% block breadcrumb %}Usuarios / Gestión de Pacientes{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'vendor/datatables/jquery.dataTables.min.css' %}">
+<link rel="stylesheet" href="{% static 'vendor/datatables/buttons.dataTables.min.css' %}">
+<link rel="stylesheet" href="{% static 'vendor/datatables/responsive.dataTables.min.css' %}">
+<link rel="stylesheet" href="{% static 'css/libs/datatables.css' %}?v=1.0.9">
+{% endblock %}
+
+{% block content %}
+<div>
+    <!-- Data Table Card Unificado Estilo Hope UI -->
+    <div class="p-4 sm:p-6 md:p-8 rounded-2xl sm:rounded-[28px] bg-card border border-card shadow-lg transition-all duration-300 space-y-5">
+        
+        <!-- Cabecera de la Tarjeta (Título + Botón de Registrar) -->
+        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-card pb-5">
+            <div class="space-y-1">
+                <h2 class="text-lg sm:text-xl md:text-2xl font-black text-title-custom m-0 flex items-center gap-2">
+                    <i class="fa-solid fa-hospital-user text-primary"></i> Gestión de Pacientes
+                </h2>
+                <p class="text-xs text-muted-custom font-medium m-0">
+                    Nómina oficial de pacientes registrados en el sistema médico. Registro y control exclusivo para Administración y Recepción.
+                </p>
+            </div>
+            <a href="{% url 'registrar_paciente' %}" class="w-full sm:w-auto btn btn-primary px-5 py-2.5 rounded-2xl text-xs font-black uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 min-h-[42px]">
+                <i class="fa-solid fa-user-plus text-sm"></i> Registrar Nuevo Paciente
+            </a>
+        </div>
+        
+        <!-- Pestañas de Filtro Rápido por Sede Asignada -->
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 border-b border-card pb-4">
+            <a href="?sede=activa" class="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center justify-between sm:justify-start gap-2 border {% if filtro_actual == 'activa' and not estado_actual %}bg-primary text-white border-primary shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-card hover:bg-primary/10 hover:text-primary{% endif %}">
+                <span class="flex items-center gap-2"><i class="fa-solid fa-hospital text-xs"></i> Sede Activa: {{ clinica_actual.nombre|default:"Sede Actual" }}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if filtro_actual == 'activa' and not estado_actual %}bg-white/20 text-white{% else %}bg-primary/10 text-primary{% endif %}">{{ total_activa }}</span>
+            </a>
+
+            <a href="?sede=sin_asignar" class="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center justify-between sm:justify-start gap-2 border {% if filtro_actual == 'sin_asignar' and not estado_actual %}bg-amber-500 text-white border-amber-500 shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-card hover:bg-amber-500/10 hover:text-amber-600{% endif %}">
+                <span class="flex items-center gap-2"><i class="fa-solid fa-triangle-exclamation text-xs"></i> Sin Asignar a Sede</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if filtro_actual == 'sin_asignar' and not estado_actual %}bg-white/20 text-white{% else %}bg-amber-500/10 text-amber-600{% endif %}">{{ total_sin_asignar }}</span>
+            </a>
+
+            <a href="?sede=todas" class="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center justify-between sm:justify-start gap-2 border {% if filtro_actual == 'todas' and not estado_actual %}bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900 border-slate-800 dark:border-slate-200 shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-card hover:bg-slate-500/10{% endif %}">
+                <span class="flex items-center gap-2"><i class="fa-solid fa-globe text-xs"></i> Todos los Pacientes</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if filtro_actual == 'todas' and not estado_actual %}bg-white/20 text-white dark:text-slate-900{% else %}bg-slate-500/20 text-title-custom{% endif %}">{{ total_todas }}</span>
+            </a>
+
+            {% if request.user.role == 'ADMIN' or request.user.is_superuser %}
+            <a href="?estado=papelera" class="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center justify-between sm:justify-start gap-2 border {% if estado_actual == 'papelera' %}bg-rose-600 text-white border-rose-600 shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-card hover:bg-rose-500/10 hover:text-rose-600{% endif %}">
+                <span class="flex items-center gap-2"><i class="fa-solid fa-trash-can text-xs"></i> Papelera</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if estado_actual == 'papelera' %}bg-white/20 text-white{% else %}bg-rose-500/10 text-rose-600{% endif %}">{{ total_eliminados }}</span>
+            </a>
+            {% endif %}
+        </div>
+
+        <div class="overflow-x-auto">
+            <table id="tabla-pacientes" class="table table-hover align-middle w-full min-w-[900px]">
+                <thead>
+                    <tr class="border-b border-card">
+                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 whitespace-nowrap text-start">Paciente</th>
+                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 whitespace-nowrap text-start">Documento (CI)</th>
+                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 whitespace-nowrap text-start">Teléfono / Celular</th>
+                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 whitespace-nowrap text-start">Correo Electrónico</th>
+                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 whitespace-nowrap text-start">Sede Asignada</th>
+                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 whitespace-nowrap text-start">Estado</th>
+                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 text-end whitespace-nowrap">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in pacientes %}
+                    <tr class="border-b border-card hover:bg-slate-500/5 transition-colors {% if not p.user.is_active %}opacity-70 bg-slate-500/5{% endif %}">
+                        <!-- 1. Paciente (Nombre + Foto o Inicial) -->
+                        <td class="py-3 px-4 whitespace-nowrap">
+                            <div class="flex items-center gap-3.5">
+                                {% if p.foto_perfil %}
+                                    <img src="{{ p.foto_perfil.url }}" alt="Foto" class="w-10 h-10 rounded-full object-cover border-2 border-primary/20 shadow-xs flex-shrink-0">
+                                {% else %}
+                                    <div class="w-10 h-10 rounded-full bg-primary-rgba text-primary flex items-center justify-center font-black text-xs border border-primary/10 flex-shrink-0">
+                                        {{ p.nombres|slice:":1"|upper }}
+                                    </div>
+                                {% endif %}
+                                <div class="flex flex-col text-start">
+                                    <span class="text-xs font-extrabold text-title-custom leading-snug">{{ p.get_nombre_completo }}</span>
+                                    <span class="text-[11px] font-medium text-subtitle-custom flex items-center gap-1 mt-0.5">
+                                        Sexo: {{ p.get_genero_display }} · Nac: {{ p.fecha_nacimiento|date:"d/m/Y"|default:"-" }}
+                                    </span>
+                                </div>
+                            </div>
+                        </td>
+
+                        <!-- 2. Documento (CI) -->
+                        <td class="py-3 px-4 whitespace-nowrap">
+                            <span class="text-xs font-bold text-title-custom block whitespace-nowrap">
+                                <i class="fa-solid fa-id-card text-muted-custom mr-1"></i> {{ p.get_documento_formateado }}
+                            </span>
+                        </td>
+
+                        <!-- 3. Teléfono -->
+                        <td class="py-3 px-4 whitespace-nowrap">
+                            {% if p.telefono_principal or p.user.phone %}
+                                <span class="text-xs font-semibold text-subtitle-custom block whitespace-nowrap">
+                                    <i class="fa-solid fa-phone text-primary text-[10px] mr-1"></i> {{ p.telefono_principal|default:p.user.phone }}
+                                </span>
+                            {% else %}
+                                <span class="text-[11px] text-muted-custom italic">Sin teléfono</span>
+                            {% endif %}
+                        </td>
+
+                        <!-- 4. Correo Electrónico -->
+                        <td class="py-3 px-4 whitespace-nowrap">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-xs text-slate-700 dark:text-slate-300">{{ p.user.email }}</span>
+                                {% if p.user.email_verificado %}
+                                    <i class="fa-solid fa-circle-check text-emerald-500 text-xs" title="Correo verificado"></i>
+                                {% else %}
+                                    <span class="text-[9px] bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 px-2 py-0.5 rounded-full font-bold">No verificado</span>
+                                {% endif %}
+                            </div>
+                        </td>
+
+                        <!-- 5. Sede Asignada -->
+                        <td class="py-3 px-4 whitespace-nowrap">
+                            {% if p.centro_medico %}
+                            <span class="badge bg-teal-500/10 text-teal-600 dark:text-teal-400 text-[10px] font-black py-1.5 px-3 rounded-full border border-teal-500/20 uppercase whitespace-nowrap">
+                                <i class="fa-solid fa-hospital mr-1"></i> {{ p.centro_medico.nombre }}
+                            </span>
+                            {% else %}
+                            <span class="badge bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-black py-1.5 px-3 rounded-full border border-amber-500/20 uppercase whitespace-nowrap">
+                                <i class="fa-solid fa-triangle-exclamation mr-1"></i> Sin Asignar
+                            </span>
+                            {% endif %}
+                        </td>
+
+                        <!-- 6. Estado -->
+                        <td class="py-3 px-4 whitespace-nowrap">
+                            {% if p.user.eliminado %}
+                            <span class="badge bg-rose-500/10 text-rose-600 text-[10px] font-black py-1.5 px-3 rounded-full border border-rose-500/20 uppercase whitespace-nowrap">
+                                <i class="fa-solid fa-trash-can mr-1"></i> Papelera
+                            </span>
+                            {% elif p.user.is_active %}
+                            <span class="badge bg-emerald-500/10 text-emerald-600 text-[10px] font-black py-1.5 px-3 rounded-full border border-emerald-500/20 uppercase whitespace-nowrap">
+                                <i class="fa-solid fa-circle-check mr-1"></i> Activo
+                            </span>
+                            {% else %}
+                            <span class="badge bg-amber-500/10 text-amber-600 text-[10px] font-black py-1.5 px-3 rounded-full border border-amber-500/20 uppercase whitespace-nowrap">
+                                <i class="fa-solid fa-circle-pause mr-1"></i> Pausado
+                            </span>
+                            {% endif %}
+                        </td>
+
+                        <!-- 7. Acciones -->
+                        <td class="py-3 px-4 text-end whitespace-nowrap">
+                            <div class="flex items-center justify-end gap-1.5">
+                                {% if estado_actual == 'papelera' %}
+                                    {% if request.user.role == 'ADMIN' or request.user.is_superuser %}
+                                    <form method="POST" action="{% url 'toggle_usuario_activo' p.user.id %}" class="inline">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="accion" value="restaurar">
+                                        <button type="submit" class="btn-action-icon btn-action-icon-success" title="Restaurar Paciente desde Papelera">
+                                            <i class="fa-solid fa-trash-arrow-up"></i>
+                                        </button>
+                                    </form>
+                                    {% endif %}
+                                {% else %}
+                                    <a href="{% url 'detalle_usuario' p.id %}" 
+                                       class="btn-action-icon btn-action-icon-info" 
+                                       title="Ver Ficha del Paciente">
+                                        <i class="fa-solid fa-eye"></i>
+                                    </a>
+                                    <a href="{% url 'registrar_paciente' %}?edit={{ p.id }}" 
+                                       class="btn-action-icon btn-action-icon-warning" 
+                                       title="Editar Paciente">
+                                        <i class="fa-solid fa-pen-to-square"></i>
+                                    </a>
+                                    {% if p.user.is_active %}
+                                    <button type="button" 
+                                            onclick="abrirModalPausar({{ p.user.id }}, '{{ p.get_nombre_completo|escapejs }}', '{{ p.get_documento_formateado|escapejs }}', '{{ p.user.email|escapejs }}')"
+                                            class="btn-action-icon btn-action-icon-danger" 
+                                            title="Pausar Acceso del Paciente">
+                                        <i class="fa-solid fa-ban"></i>
+                                    </button>
+                                    {% else %}
+                                    <button type="button" 
+                                            onclick="abrirModalGestionPausado({{ p.user.id }}, '{{ p.get_nombre_completo|escapejs }}', '{{ p.get_documento_formateado|escapejs }}', '{{ p.user.email|escapejs }}')"
+                                            class="btn-action-icon btn-action-icon-warning" 
+                                            title="Gestionar Paciente Pausado (Activar o Eliminar)">
+                                        <i class="fa-solid fa-user-gear"></i>
+                                    </button>
+                                    {% endif %}
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" class="text-center py-8 text-muted-custom text-xs">
+                            <i class="fa-solid fa-user-xmark text-3xl mb-2 block opacity-40"></i>
+                            No hay pacientes registrados en este criterio.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block modals %}
+<!-- ==================== MODAL 1: PAUSAR ACCESO (ACTIVO -> PAUSADO) ==================== -->
+<div class="modal fade" id="modalPausarPaciente" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content rounded-[28px] bg-card border border-card shadow-2xl overflow-hidden">
+            <div class="p-4 sm:p-5 border-b border-card flex items-center justify-between bg-rose-500/10">
+                <h3 class="text-sm font-black text-rose-600 dark:text-rose-400 uppercase tracking-wider m-0 flex items-center gap-2">
+                    <i class="fa-solid fa-user-lock"></i> Pausar Acceso de Paciente
+                </h3>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="form-pausar-paciente" method="POST" action="" class="p-4 sm:p-5 space-y-4">
+                {% csrf_token %}
+                <input type="hidden" name="accion" value="pausar">
+
+                <div class="p-3.5 rounded-xl bg-slate-500/5 border border-card space-y-1.5 text-xs">
+                    <div class="flex items-center justify-between">
+                        <span class="text-muted-custom font-semibold">Paciente:</span>
+                        <strong id="pausar-nombre" class="text-title-custom text-right"></strong>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-muted-custom font-semibold">C.I. / Documento:</span>
+                        <span id="pausar-ci" class="font-bold text-subtitle-custom"></span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-muted-custom font-semibold">Correo:</span>
+                        <span id="pausar-email" class="text-muted-custom font-mono text-[11px]"></span>
+                    </div>
+                </div>
+
+                <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-title-custom flex items-start gap-2.5">
+                    <i class="fa-solid fa-triangle-exclamation text-amber-600 flex-shrink-0 mt-0.5"></i>
+                    <p class="m-0 leading-relaxed text-[11px] text-subtitle-custom">
+                        Al pausar esta cuenta, el paciente <strong class="text-title-custom">no podrá solicitar nuevas citas médicas</strong> ni ingresar a su portal web. Sus citas previas o historial se mantendrán intactos.
+                    </p>
+                </div>
+
+                <div class="pt-3 border-t border-card flex flex-col-reverse sm:flex-row items-center justify-end gap-2">
+                    <button type="button" class="w-full sm:w-auto btn btn-outline-secondary px-4 py-2 rounded-xl text-xs font-bold" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="w-full sm:w-auto btn btn-danger px-5 py-2 rounded-xl text-xs font-black uppercase shadow-md flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-ban"></i> Confirmar y Pausar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== MODAL 2: GESTIÓN DE PACIENTE PAUSADO (REACTIVAR O ELIMINAR) ==================== -->
+<div class="modal fade" id="modalGestionPausado" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content rounded-[28px] bg-card border border-card shadow-2xl overflow-hidden">
+            <div class="p-4 sm:p-5 border-b border-card flex items-center justify-between bg-amber-500/10">
+                <div class="flex items-center gap-2">
+                    <div class="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-600 flex items-center justify-center text-sm">
+                        <i class="fa-solid fa-user-gear"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0">Cuenta Pausada</h3>
+                        <span class="text-[10px] text-amber-600 font-bold uppercase">Gestión de Reactivación o Eliminación</span>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            
+            <div class="p-4 sm:p-5 space-y-4">
+                <!-- Ficha del paciente seleccionado -->
+                <div class="p-3.5 rounded-xl bg-slate-500/5 border border-card space-y-1.5 text-xs">
+                    <div class="flex items-center justify-between">
+                        <span class="text-muted-custom font-semibold">Paciente:</span>
+                        <strong id="gestion-nombre" class="text-title-custom text-right"></strong>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-muted-custom font-semibold">Documento:</span>
+                        <span id="gestion-ci" class="font-bold text-subtitle-custom"></span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-muted-custom font-semibold">Estado Actual:</span>
+                        <span class="badge bg-rose-500/10 text-rose-600 border border-rose-500/20 text-[10px] font-bold">PAUSADO / INACTIVO</span>
+                    </div>
+                </div>
+
+                <p class="text-xs text-muted-custom font-medium m-0">
+                    Elija qué acción desea realizar con esta cuenta de paciente:
+                </p>
+
+                <!-- Tarjeta 1: Reactivar Cuenta -->
+                <div class="p-4 rounded-xl border border-emerald-500/20 bg-emerald-500/5 space-y-2">
+                    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                        <div>
+                            <h4 class="text-xs font-black text-emerald-600 dark:text-emerald-400 m-0 uppercase flex items-center gap-1.5">
+                                <i class="fa-solid fa-circle-check"></i> 1. Reactivar Acceso
+                            </h4>
+                            <p class="text-[11px] text-subtitle-custom m-0 mt-1 leading-snug">
+                                Restablece el acceso para que el paciente pueda solicitar nuevas citas médicas e ingresar a su portal.
+                            </p>
+                        </div>
+                        <form id="form-reactivar-paciente" method="POST" action="" class="w-full sm:w-auto">
+                            {% csrf_token %}
+                            <input type="hidden" name="accion" value="activar">
+                            <button type="submit" class="w-full sm:w-auto btn btn-sm btn-success px-4 py-2 rounded-xl text-xs font-black uppercase whitespace-nowrap shadow-sm">
+                                Reactivar
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Tarjeta 2: Eliminar Cuenta -->
+                <div class="p-4 rounded-xl border border-rose-500/20 bg-rose-500/5 space-y-2">
+                    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                        <div>
+                            <h4 class="text-xs font-black text-rose-600 dark:text-rose-400 m-0 uppercase flex items-center gap-1.5">
+                                <i class="fa-solid fa-trash-can"></i> 2. Eliminar Paciente
+                            </h4>
+                            <p class="text-[11px] text-subtitle-custom m-0 mt-1 leading-snug">
+                                Elimina permanentemente la cuenta. Si ya cuenta con historial de citas médicas registradas, el sistema protegerá la integridad y mantendrá la cuenta pausada.
+                            </p>
+                        </div>
+                        <form id="form-eliminar-paciente" method="POST" action="" onsubmit="return confirm('¿Está seguro de proceder con la eliminación de este paciente?');" class="w-full sm:w-auto">
+                            {% csrf_token %}
+                            <input type="hidden" name="accion" value="eliminar">
+                            <button type="submit" class="w-full sm:w-auto btn btn-sm btn-danger px-4 py-2 rounded-xl text-xs font-black uppercase whitespace-nowrap shadow-sm">
+                                Eliminar
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="pt-2 border-t border-card flex items-center justify-end">
+                    <button type="button" class="w-full sm:w-auto btn btn-outline-secondary px-4 py-2 rounded-xl text-xs font-bold" data-bs-dismiss="modal">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- Scripts de DataTables Locales -->
+<script src="{% static 'vendor/datatables/jquery.dataTables.min.js' %}"></script>
+<script src="{% static 'vendor/datatables/dataTables.buttons.min.js' %}"></script>
+<script src="{% static 'vendor/datatables/buttons.html5.min.js' %}"></script>
+<script src="{% static 'vendor/datatables/buttons.print.min.js' %}"></script>
+<script src="{% static 'vendor/datatables/dataTables.responsive.min.js' %}"></script>
+<script src="{% static 'vendor/datatables/jszip.min.js' %}"></script>
+
+<!-- Configurador Global del Sistema -->
+<script src="{% static 'js/datatables-config.js' %}?v=5.0.0"></script>
+
+<script>
+$(document).ready(function() {
+    $('#tabla-pacientes').DataTable({
+        pageLength: 10,
+        order: [[0, 'asc']],
+        columnDefs: [
+            { orderable: false, targets: 6 }
+        ]
+    });
+});
+
+// Modal para Pausar Paciente Activo
+function abrirModalPausar(userId, userName, userCi, userEmail) {
+    document.getElementById('pausar-nombre').textContent = userName;
+    document.getElementById('pausar-ci').textContent = userCi || 'Sin Documento';
+    document.getElementById('pausar-email').textContent = userEmail || 'Sin Correo';
+    document.getElementById('form-pausar-paciente').action = `/usuarios/toggle/${userId}/`;
+
+    const modal = new bootstrap.Modal(document.getElementById('modalPausarPaciente'));
+    modal.show();
+}
+
+// Modal para Gestionar Paciente Pausado (Reactivar o Eliminar)
+function abrirModalGestionPausado(userId, userName, userCi, userEmail) {
+    document.getElementById('gestion-nombre').textContent = userName;
+    document.getElementById('gestion-ci').textContent = userCi || 'Sin Documento';
+    document.getElementById('form-reactivar-paciente').action = `/usuarios/toggle/${userId}/`;
+    document.getElementById('form-eliminar-paciente').action = `/usuarios/toggle/${userId}/`;
+
+    const modal = new bootstrap.Modal(document.getElementById('modalGestionPausado'));
+    modal.show();
+}
+</script>
+{% endblock %}

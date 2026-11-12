@@ -15,45 +15,43 @@
 {% block content %}
 <div class="space-y-6">
     <!-- Header de la Sección -->
-    <div class="p-6 rounded-2xl bg-card border border-card shadow-sm flex flex-col md:flex-row items-center justify-between gap-6 transition-all duration-300">
+    <div class="p-4 sm:p-6 rounded-2xl bg-card border border-card shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 transition-all duration-300">
         <div class="space-y-1">
-            <h2 class="text-xl font-black text-title-custom m-0 flex items-center gap-2">
+            <h2 class="text-lg sm:text-xl font-black text-title-custom m-0 flex items-center gap-2">
                 <i class="fa-solid fa-user-shield text-primary"></i> Roles y Permisos de Usuarios
             </h2>
             <p class="text-xs text-muted-custom font-medium m-0">
                 Administración centralizada de seguridad: asignación de roles, activación/pausa de cuentas y control de accesos.
             </p>
         </div>
-        <a href="{% url 'gestion_usuarios' %}" class="btn btn-outline-secondary px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-2">
+        <a href="{% url 'gestion_usuarios' %}" class="w-full sm:w-auto btn btn-outline-secondary px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 min-h-[42px]">
             <i class="fa-solid fa-users"></i> Gestión de Cuentas
         </a>
     </div>
 
     <!-- DataTable M3 Estándar con Skeleton Loader -->
-    <div class="p-6 rounded-2xl bg-card border border-card shadow-sm space-y-4">
+    <div class="p-4 sm:p-6 rounded-2xl bg-card border border-card shadow-sm space-y-4">
         
         <!-- Pestañas de Filtro Rápido por Sede Asignada -->
-        <div class="flex flex-wrap items-center gap-2 border-b border-card pb-4">
-            <a href="?sede=activa" class="px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center gap-2 border {% if filtro_actual == 'activa' %}bg-primary text-white border-primary shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-slate-200 dark:border-slate-800 hover:bg-primary/10 hover:text-primary{% endif %}">
-                <i class="fa-solid fa-hospital text-xs"></i>
-                <span>Sede Activa: {{ clinica_actual.nombre|default:"Sede Actual" }}</span>
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 border-b border-card pb-4">
+            <a href="?sede=activa" class="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center justify-between sm:justify-start gap-2 border {% if filtro_actual == 'activa' %}bg-primary text-white border-primary shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-card hover:bg-primary/10 hover:text-primary{% endif %}">
+                <span class="flex items-center gap-2"><i class="fa-solid fa-hospital text-xs"></i> Sede Activa: {{ clinica_actual.nombre|default:"Sede Actual" }}</span>
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if filtro_actual == 'activa' %}bg-white/20 text-white{% else %}bg-primary/10 text-primary{% endif %}">{{ total_activa }}</span>
             </a>
 
-            <a href="?sede=sin_asignar" class="px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center gap-2 border {% if filtro_actual == 'sin_asignar' %}bg-amber-500 text-white border-amber-500 shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-slate-200 dark:border-slate-800 hover:bg-amber-500/10 hover:text-amber-600{% endif %}">
-                <i class="fa-solid fa-triangle-exclamation text-xs"></i>
-                <span>Sin Asignar a Sede</span>
+            <a href="?sede=sin_asignar" class="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center justify-between sm:justify-start gap-2 border {% if filtro_actual == 'sin_asignar' %}bg-amber-500 text-white border-amber-500 shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-card hover:bg-amber-500/10 hover:text-amber-600{% endif %}">
+                <span class="flex items-center gap-2"><i class="fa-solid fa-triangle-exclamation text-xs"></i> Sin Asignar a Sede</span>
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if filtro_actual == 'sin_asignar' %}bg-white/20 text-white{% else %}bg-amber-500/10 text-amber-600{% endif %}">{{ total_sin_asignar }}</span>
             </a>
 
-            <a href="?sede=todas" class="px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center gap-2 border {% if filtro_actual == 'todas' %}bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900 border-slate-800 dark:border-slate-200 shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-slate-200 dark:border-slate-800 hover:bg-slate-500/10{% endif %}">
-                <i class="fa-solid fa-globe text-xs"></i>
-                <span>Todas las Sedes</span>
+            <a href="?sede=todas" class="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center justify-between sm:justify-start gap-2 border {% if filtro_actual == 'todas' %}bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900 border-slate-800 dark:border-slate-200 shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-card hover:bg-slate-500/10{% endif %}">
+                <span class="flex items-center gap-2"><i class="fa-solid fa-globe text-xs"></i> Todas las Sedes</span>
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if filtro_actual == 'todas' %}bg-white/20 text-white dark:text-slate-900{% else %}bg-slate-500/20 text-title-custom{% endif %}">{{ total_todas }}</span>
             </a>
         </div>
 
-        <table id="tabla-roles" class="table table-hover align-middle w-full min-w-[900px]">
+        <div class="overflow-x-auto w-full">
+            <table id="tabla-roles" class="table table-hover align-middle w-full min-w-[900px]">
                 <thead>
                     <tr class="border-b border-card">
                         <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 whitespace-nowrap text-start">Personal / Usuario</th>
@@ -210,18 +208,20 @@
         </div>
     </div>
 </div>
+{% endblock %}
 
+{% block modals %}
 <!-- ==================== MODAL 1: CAMBIAR ROL DE USUARIO ==================== -->
 <div class="modal fade" id="modalCambiarRol" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered max-w-md">
-        <div class="modal-content rounded-2xl bg-card border border-card shadow-2xl overflow-hidden">
-            <div class="p-5 border-b border-card flex items-center justify-between">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content rounded-[28px] bg-card border border-card shadow-2xl overflow-hidden">
+            <div class="p-4 sm:p-5 border-b border-card flex items-center justify-between">
                 <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0 flex items-center gap-2">
                     <i class="fa-solid fa-user-gear text-primary"></i> Cambiar Rol de Usuario
                 </h3>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <form id="form-cambiar-rol" method="POST" action="" class="p-5 space-y-4">
+            <form id="form-cambiar-rol" method="POST" action="" class="p-4 sm:p-5 space-y-4">
                 {% csrf_token %}
                 <p class="text-xs text-muted-custom font-medium m-0">
                     Cambiando el rol de la cuenta: <strong id="modal-email-display" class="text-title-custom"></strong>
@@ -246,9 +246,9 @@
                     </select>
                 </div>
 
-                <div class="pt-3 border-t border-card flex items-center justify-end gap-2">
-                    <button type="button" class="btn btn-outline-secondary px-4 py-2 rounded-xl text-xs font-bold" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="btn btn-primary px-5 py-2 rounded-xl text-xs font-black uppercase shadow-md">
+                <div class="pt-3 border-t border-card flex flex-col-reverse sm:flex-row items-center justify-end gap-2">
+                    <button type="button" class="w-full sm:w-auto btn btn-outline-secondary px-4 py-2 rounded-xl text-xs font-bold" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="w-full sm:w-auto btn btn-primary px-5 py-2 rounded-xl text-xs font-black uppercase shadow-md flex items-center justify-center">
                         <i class="fa-solid fa-floppy-disk mr-1"></i> Guardar Rol
                     </button>
                 </div>
@@ -259,15 +259,15 @@
 
 <!-- ==================== MODAL 2: RESTABLECER CONTRASEÑA ==================== -->
 <div class="modal fade" id="modalResetPass" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered max-w-md">
-        <div class="modal-content rounded-2xl bg-card border border-card shadow-2xl overflow-hidden">
-            <div class="p-5 border-b border-card flex items-center justify-between">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content rounded-[28px] bg-card border border-card shadow-2xl overflow-hidden">
+            <div class="p-4 sm:p-5 border-b border-card flex items-center justify-between">
                 <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0 flex items-center gap-2">
                     <i class="fa-solid fa-key text-amber-500"></i> Restablecer Contraseña
                 </h3>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <form id="form-reset-pass" method="POST" action="" class="p-5 space-y-4">
+            <form id="form-reset-pass" method="POST" action="" class="p-4 sm:p-5 space-y-4">
                 {% csrf_token %}
                 <p class="text-xs text-muted-custom font-medium m-0">
                     Restableciendo contraseña para: <strong id="modal-reset-email" class="text-title-custom"></strong>
@@ -278,9 +278,9 @@
                     <input type="password" name="new_password" class="form-control m3-input w-full" placeholder="••••••••" required minlength="6">
                 </div>
 
-                <div class="pt-3 border-t border-card flex items-center justify-end gap-2">
-                    <button type="button" class="btn btn-outline-secondary px-4 py-2 rounded-xl text-xs font-bold" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="btn btn-warning px-5 py-2 rounded-xl text-xs font-black uppercase text-white shadow-md">
+                <div class="pt-3 border-t border-card flex flex-col-reverse sm:flex-row items-center justify-end gap-2">
+                    <button type="button" class="w-full sm:w-auto btn btn-outline-secondary px-4 py-2 rounded-xl text-xs font-bold" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="w-full sm:w-auto btn btn-warning px-5 py-2 rounded-xl text-xs font-black uppercase text-white shadow-md flex items-center justify-center">
                         <i class="fa-solid fa-shield-halved mr-1"></i> Actualizar Password
                     </button>
                 </div>

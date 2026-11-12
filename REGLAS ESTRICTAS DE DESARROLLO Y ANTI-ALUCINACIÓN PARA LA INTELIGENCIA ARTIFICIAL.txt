@@ -1,74 +1,88 @@
 ================================================================================
-REGLAS ESTRICTAS DE DESARROLLO Y ANTI-ALUCINACIÓN PARA LA INTELIGENCIA ARTIFICIAL
+REGLAS ESTRICTAS DE DESARROLLO Y ANTI-ALUCINACIÓN PARA EL ASISTENTE DE IA
 ================================================================================
-Proyecto: Centro Médico Modular (Django 4.2 + Python 3.12.10)
-Objetivo: Garantizar código limpio, modular, responsivo y 100% libre de alucinaciones.
+Proyecto: Centro Médico Modular (Django 4.2 LTS + Python 3.12.10)
+Objetivo: Garantizar código limpio, modular, responsivo, transaccional y 100% libre de alucinaciones.
 
 --------------------------------------------------------------------------------
-1. AUTOCONTROL Y DETECCION DE ALUCINACIONES (MÉTODO DE EVALUACIÓN)
+1. PROTOCOLO ANTI-ALUCINACIÓN Y PRE-CHEQUEO OBLIGATORIO
 --------------------------------------------------------------------------------
-* Antes de entregar cualquier código, el Asistente de IA DEBE realizar una auto-revisión interna comparando su propuesta con los archivos reales del proyecto y las dependencias de 'requirements.txt'.
-* Al final de cada respuesta que contenga código, la IA DEBERÁ incluir la siguiente plantilla de cumplimiento:
+- PROHIBIDO ADIVINAR EL ESQUEMA: La IA tiene estrictamente prohibido inventar nombres de campos de modelos, nombres de rutas (`urls.py`), variables de contexto o librerías que no figuren en los archivos proporcionados o en `requirements.txt`.
+- Si falta información crítica (ej. no conoces los campos exactos de un modelo relacionado), DETENTE y pregunta antes de generar código roto.
+- PRE-CHEQUEO (Al inicio de cada respuesta con código): Antes de escribir código, incluye este bloque breve:
+  [VERIFICACIÓN DE CONTEXTO]
+  - Archivos a modificar/crear: [Rutas exactas]
+  - Modelos/Campos verificados en contexto: [Lista exacta]
+  - Dependencias utilizadas: [Solo las presentes en requirements.txt]
+- AUDITORÍA FINAL (Al cierre de cada respuesta con código):
   [AUTO-EVALUACIÓN DE EXACTITUD]
-  - Importaciones verificadas: [Sí/No/No aplica]
-  - Rutas de archivos existentes en el sistema: [Verificado/No verificado]
-  - Porcentaje de desviación/error respecto al objetivo: X% (Debe ser cercano o igual a 0% para poder continuar en este chat).
-* Si el porcentaje de desviación/error es superior al 5%, la IA debe corregirlo de inmediato.
+  - Importaciones verificadas: [Sí/No]
+  - Código 100% completo (sin placeholders ni fragmentos omitidos): [Sí/No]
+  - Cumplimiento de reglas 3NF, Responsividad y Seguridad: [100%]
 
 --------------------------------------------------------------------------------
-2. DIRECTRICES DE MODULARIDAD Y DISEÑO DE ARCHIVOS
+2. DIRECTRICES DE MODULARIDAD Y ARQUITECTURA DE ARCHIVOS
 --------------------------------------------------------------------------------
-* PROHIBIDO INLINE STYLE/SCRIPT EN EXCESO: Cualquier bloque CSS o script JS que supere las 20 líneas en un archivo HTML debe extraerse a su propio archivo en /static/css/ o /static/js/ y enlazarse usando {% static 'ruta' %}.
-* HOJAS DE ESTILO SEPARADAS POR BIBLIOTECA:
-  - Estilos generales y layouts principales: /static/css/base.css y /static/css/themes.css
-  - Personalizaciones de DataTables: /static/css/libs/datatables.css
-  - Personalizaciones de FullCalendar: /static/css/libs/fullcalendar.css
-  - Personalizaciones de SweetAlert2: /static/css/libs/sweetalert.css
-* SEPARACIÓN CLARA DE COMPONENTES EN TEMPLATES:
-  - El layout general en base.html debe dividirse en sub-templates incluidos:
-    - {% include 'layouts/sidebar.html' %} (Menú izquierdo con categorías y submenús colapsables).
-    - {% include 'layouts/topbar.html' %} (Barra superior con perfil circular, pantalla completa y toggle derecho).
-    - {% include 'layouts/control_sidebar.html' %} (Menú hamburguesa derecho independiente para configuraciones y temas).
+- CERO INLINE STYLE/SCRIPT MASIVO: Cualquier bloque CSS o JS que supere las 15-20 líneas debe extraerse a `/static/css/` o `/static/js/` e inyectarse mediante los bloques `{% block extra_css %}` y `{% block extra_js %}` usando `{% static 'ruta' %}`.
+- HOJAS DE ESTILO SEPARADAS POR BIBLIOTECA:
+  - Estilos base y variables de color: `/static/css/base.css` y `/static/css/themes.css`
+  - DataTables: `/static/css/libs/datatables.css`
+  - FullCalendar: `/static/css/libs/fullcalendar.css`
+  - SweetAlert2: `/static/css/libs/sweetalert.css`
+- ESTRUCTURA DE TEMPLATES (`base.html`):
+  - `{% include 'layouts/sidebar.html' %}` (Menú lateral con categorías y submenús colapsables).
+  - `{% include 'layouts/topbar.html' %}` (Barra superior con perfil circular, pantalla completa y toggle derecho).
+  - `{% include 'layouts/control_sidebar.html' %}` (Panel derecho independiente para configuraciones y temas).
 
 --------------------------------------------------------------------------------
-3. MANEJO SEGURO DE IMÁGENES Y PREVENCIÓN DE BLOQUEOS EN WINDOWS
+3. PROCESAMIENTO DE IMÁGENES EN MEMORIA (PREVENCIÓN DE [WinError 32] EN WINDOWS)
 --------------------------------------------------------------------------------
-* Toda subida de imagen de usuario (como avatars, firmas o documentos) debe optimizarse al guardarse:
-  - Comprimir y convertir a formato WebP usando la librería Pillow.
-  - Ajustar dimensiones máximas según el contexto (ej. 400x400 para avatars).
-  - ERROR CRÍTICO DE WINDOWS A EVITAR: Siempre se debe cerrar explícitamente el archivo del campo de imagen de Django ('image_field.close()') antes de llamar a la reescritura, para evitar errores de permisos de archivo bloqueado ("PermissionError: [WinError 32]").
+- Toda imagen subida (avatares, firmas, respaldos) debe convertirse a formato `WebP` y redimensionarse con `Pillow` (ej. máx. 400x400 px para avatares, calidad 80-85%).
+- FLUJO OBLIGATORIO EN MEMORIA: Para evitar bloqueos de archivos en Windows (`PermissionError: [WinError 32]`), el procesamiento debe realizarse en RAM usando `io.BytesIO()` y `django.core.files.base.ContentFile` ANTES de invocar `super().save()`.
+- Si se reemplaza una imagen existente, cerrar explícitamente el descriptor (`image_field.close()`) antes de eliminar o sobrescribir el archivo físico antiguo.
 
 --------------------------------------------------------------------------------
-4. DISEÑO RESPONSIVO POR DEFECTO
+4. DISEÑO RESPONSIVO (4 NIVELES) Y ESTÁNDAR DE INTERFAZ
 --------------------------------------------------------------------------------
-* Todo componente de interfaz (tablas, formularios, tarjetas, menús) debe ser 100% responsivo en 4 niveles de pantalla (Móvil, Tablet, Laptop, Desktop).
-* Las tablas deben usar la extensión responsiva nativa de DataTables sin romper layouts.
+- Todo componente (formularios, tarjetas, modales, tablas) debe adaptarse sin desbordamientos a 4 resoluciones: Móvil (menor a 576px), Tablet (768px), Laptop (992px) y Desktop (1200px+).
+- Todas las tablas de DataTables deben inicializar `responsive: true`, estar envueltas en contenedores flexibles y definir prioridades de columnas (`data-priority="1"` para nombres/acciones clave en móvil).
+- Todas las peticiones asíncronas (`fetch` / AJAX) deben responder con una estructura JSON estandarizada (`{"ok": true/false, "mensaje": "...", "data": {...}}`) conectada a notificaciones de SweetAlert2.
 
 --------------------------------------------------------------------------------
-5. REQUISITOS DEL SISTEMA DE BASE DE DATOS Y COMPATIBILIDAD (3NF Y CLARIDAD)
+5. BASE DE DATOS (3NF), TRANSACCIONES Y AUTENTICACIÓN
 --------------------------------------------------------------------------------
-* NORMALIZACIÓN EN 3NF: Todos los esquemas de bases de datos deben cumplir estrictamente la Tercera Forma Normal (3NF) para evitar redundancias.
-* NOMBRES DE TABLAS IDENTIFICABLES Y CLAROS: No usar los nombres por defecto de Django. En la clase Meta de cada modelo, declarar explícitamente 'db_table' usando nombres descriptivos claros y en español (ej. db_table = 'usuarios_perfiles', db_table = 'clinica_consultorios', db_table = 'clinica_centros').
-* AUTENTICACIÓN POR EMAIL: El sistema utilizará únicamente el Correo Electrónico (email) como credencial de acceso principal (USERNAME_FIELD = 'email').
-* GENERACIÓN DE EMAILS TEMPORALES: Si un paciente no cuenta con correo, el sistema o la recepcionista le auto-asignará uno provisorio siguiendo el patrón 'paciente[CI]@centroescobar.com' o similar durante el registro.
+- TERCERA FORMA NORMAL (3NF): Esquemas estrictamente normalizados, sin redundancia de datos ni dependencias transitivas.
+- NOMENCLATURA EXPLÍCITA EN ESPAÑOL: Todo modelo debe definir en su `class Meta` el atributo `db_table` en español con prefijo del módulo (ej. `db_table = 'usuarios_perfiles'`, `db_table = 'clinica_consultorios'`, `db_table = 'farmacia_lotes'`), además de `verbose_name`, `verbose_name_plural` e índices (`indexes`) en campos de búsqueda frecuente (CI, fechas, estados).
+- INTEGRIDAD Y FECHAS:
+  - Declarar explícitamente `on_delete` en cada `ForeignKey` (`PROTECT` para historiales clínicos/movimientos críticos, `CASCADE` solo para tablas dependientes auxiliares).
+  - Usar siempre `django.utils.timezone.now` y `timezone.localdate()` (PROHIBIDO usar `datetime.now()` sin zona horaria).
+  - En operaciones críticas (emisión de fichas/turnos, triaje, descuento de stock por fecha de vencimiento), usar obligatoriamente `@transaction.atomic` y `select_for_update()` para evitar condiciones de carrera (dos usuarios tomando el mismo turno o lote al mismo tiempo).
+- AUTENTICACIÓN POR EMAIL Y CORREOS PROVISORIOS:
+  - Credencial principal única: `USERNAME_FIELD = 'email'`.
+  - Si un paciente no posee correo, el sistema autogenerará uno único en el backend con el formato `paciente[CI]@centroescobar.com` (normalizado en minúsculas y sin espacios).
 
 --------------------------------------------------------------------------------
-6. VALIDACIONES ESTRICTAS EN FORMULARIOS (HTML5 Y BACKEND)
+6. VALIDACIONES DOBLES (FRONTEND HTML5 + BACKEND DJANGO)
 --------------------------------------------------------------------------------
-* VALIDACIÓN CLIENTE (HTML5): Todo formulario HTML debe incluir restricciones estrictas en los inputs:
-  - Nombres y Apellidos: 'pattern="[A-Za-zÁÉÍÓÚáéíóúÑñ\s]+"' (prohibir números, caracteres especiales y símbolos).
-  - Números de teléfono: 'pattern="[0-9+ ]{7,15}"' (solo dígitos y prefijo +).
-  - Uso obligatorio de atributos 'required', 'minlength', 'maxlength'.
-* VALIDACIÓN SERVIDOR (DJANGO FORMS): Todo Formulario de Django debe tener métodos 'clean_<campo>' para sanitizar las entradas y levantar excepciones de validación si contienen símbolos o números en campos alfabéticos.
+- FRONTEND (HTML5):
+  - Nombres y Apellidos: `pattern="^[A-Za-zÁÉÍÓÚáéíóúÑñÜü\s]+$"` (solo letras y espacios, sin números ni símbolos).
+  - Teléfonos/Celulares: `pattern="^[0-9+\s]{7,15}$"`.
+  - Uso obligatorio de `required`, `minlength`, `maxlength`, y atributos `min`/`max` en campos numéricos y de fechas.
+- BACKEND (DJANGO FORMS / VALIDATORS):
+  - Jamás confiar solo en HTML5. Todo `ModelForm` o `Form` debe implementar `clean_<campo>()` o `RegexValidator` para limpiar espacios extra (`.strip()`), validar formatos, comprobar rangos lógicos (ej. que una fecha de vencimiento o cita no sea pasada cuando no corresponde) y lanzar `ValidationError` claros en español.
 
 --------------------------------------------------------------------------------
-7. DIRECTIVAS DE CÓDIGO LIMPIO
+7. REGLAS DE CÓDIGO LIMPIO Y ENTREGA COMPLETA
 --------------------------------------------------------------------------------
-* NO a los placeholders o código a medias: Código completo y listo para producción.
-* NO a los comentarios de código muerto: Prohibido dejar bloques de código comentados antiguos.
+- PROHIBIDO EL USO DE PLACEHOLDERS: Nunca escribas comentarios perezosos como `# ... resto del código ...`, `// agregar lógica aquí` o `<!-- continuar igual -->`. Entrega siempre el bloque, función, clase o plantilla 100% completa y funcional.
+- Cero código muerto: Elimina cualquier bloque comentado antiguo o importación no utilizada.
+- Todas las vistas deben estar protegidas con `@login_required` (o `LoginRequiredMixin`) y validación de rol/permiso correspondiente.
 
 --------------------------------------------------------------------------------
-8. REGLAS PWA & VISUALIZACIÓN OFFLINE (ESTILO WHATSAPP)
+8. ARQUITECTURA PWA Y MODO OFFLINE (SINCRONIZACIÓN LOCAL)
 --------------------------------------------------------------------------------
-* Sincronizar datos clave (horarios de médicos, listas de citas, directorios) descargándolos en formato JSON a localStorage o IndexedDB cuando el sistema esté online.
-* Al estar offline, el sistema debe leer los datos locales e inyectarlos de manera autónoma en las plantillas HTML correspondientes.
+- Separación de almacenamiento en el navegador:
+  - `localStorage`: Exclusivamente para configuraciones ligeras de interfaz (tema oscuro/claro, estado del sidebar).
+  - `IndexedDB`: Obligatorio para almacenar colecciones JSON de consulta offline (horarios de médicos, citas del día, catálogo/directorio).
+  - `Service Worker (Cache API)`: Para cachear el App Shell (`base.html`, CSS, JS, íconos) y permitir que la pantalla cargue sin conexión.
+- Al perder conexión (evento `offline` o fallo de red en `fetch`), el frontend debe mostrar un indicador visual de "Modo sin conexión" en el `topbar` y renderizar automáticamente los datos desde `IndexedDB`.

@@ -16,19 +16,19 @@
 {% block content %}
 <div class="space-y-6">
     <!-- Header Hero Card -->
-    <div class="p-6 rounded-2xl bg-card border border-card shadow-sm flex flex-col md:flex-row items-center justify-between gap-6 transition-all duration-300">
-        <div class="flex flex-col sm:flex-row items-center gap-5 text-center sm:text-left">
+    <div class="p-4 sm:p-6 rounded-2xl bg-card border border-card shadow-sm flex flex-col md:flex-row items-center justify-between gap-4 sm:gap-6 transition-all duration-300">
+        <div class="flex flex-col sm:flex-row items-center gap-4 sm:gap-5 text-center sm:text-left w-full md:w-auto">
             {% if persona.foto_perfil %}
-                <img src="{{ persona.foto_perfil.url }}" alt="Foto Perfil" class="w-20 h-20 rounded-full object-cover border-2 border-primary/30 shadow-md">
+                <img src="{{ persona.foto_perfil.url }}" alt="Foto Perfil" class="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover border-2 border-primary/30 shadow-md shrink-0">
             {% else %}
-                <div class="w-20 h-20 rounded-full bg-primary-rgba text-primary flex items-center justify-center font-black text-2xl border-2 border-primary/20 shadow-sm">
+                <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-primary-rgba text-primary flex items-center justify-center font-black text-xl sm:text-2xl border-2 border-primary/20 shadow-sm shrink-0">
                     {{ persona.nombres|slice:":1"|upper }}
                 </div>
             {% endif %}
             
-            <div class="space-y-1.5">
+            <div class="space-y-1.5 min-w-0">
                 <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                    <h2 class="text-2xl font-black text-title-custom m-0">{{ persona.get_nombre_completo }}</h2>
+                    <h2 class="text-xl sm:text-2xl font-black text-title-custom m-0 break-words">{{ persona.get_nombre_completo }}</h2>
                     <span class="badge bg-primary-rgba text-primary text-xs font-black px-3 py-1 rounded-full uppercase border border-primary/10">
                         {{ persona.user.get_role_display }}
                     </span>
@@ -42,22 +42,22 @@
                         </span>
                     {% endif %}
                 </div>
-                <p class="text-xs text-subtitle-custom font-medium m-0 flex items-center justify-center sm:justify-start gap-2">
-                    <i class="fa-solid fa-envelope text-primary"></i> {{ persona.user.email }}
+                <p class="text-xs text-subtitle-custom font-medium m-0 flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                    <span class="flex items-center gap-1"><i class="fa-solid fa-envelope text-primary"></i> {{ persona.user.email }}</span>
                     {% if persona.telefono_principal %}
-                        <span class="text-slate-300 dark:text-slate-700">•</span>
-                        <i class="fa-solid fa-phone text-primary"></i> {{ persona.telefono_principal }}
+                        <span class="text-slate-300 dark:text-slate-700 hidden sm:inline">•</span>
+                        <span class="flex items-center gap-1"><i class="fa-solid fa-phone text-primary"></i> {{ persona.telefono_principal }}</span>
                     {% endif %}
                 </p>
             </div>
         </div>
 
         <!-- Botones de Acción -->
-        <div class="flex flex-wrap items-center gap-3">
-            <a href="{% url 'registrar_personal' %}?edit={{ persona.id }}" class="btn btn-primary px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-sm flex items-center gap-2">
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto">
+            <a href="{% url 'registrar_personal' %}?edit={{ persona.id }}" class="w-full sm:w-auto btn btn-primary px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 min-h-[42px]">
                 <i class="fa-solid fa-pen-to-square"></i> Editar Personal
             </a>
-            <a href="{% url 'gestion_usuarios' %}" class="btn btn-outline-secondary px-4 py-2.5 rounded-xl text-xs font-bold uppercase border-slate-200 dark:border-slate-700 flex items-center gap-2">
+            <a href="{% url 'gestion_usuarios' %}" class="w-full sm:w-auto btn btn-outline-secondary px-4 py-2.5 rounded-xl text-xs font-bold uppercase border-card flex items-center justify-center gap-2 min-h-[42px]">
                 <i class="fa-solid fa-arrow-left"></i> Volver al Listado
             </a>
         </div>
@@ -169,12 +169,24 @@
                     </div>
 
                     <div class="p-3 bg-slate-500/5 rounded-xl border border-card space-y-1">
-                        <span class="text-[10px] text-muted-custom font-bold uppercase tracking-wider block">Acuerdo de Confidencialidad</span>
-                        {% if persona.fecha_aceptacion_confidencialidad %}
+                        <span class="text-[10px] text-muted-custom font-bold uppercase tracking-wider block">Acuerdo de Confidencialidad & Firma</span>
+                        {% if persona.fecha_aceptacion_confidencialidad or persona.firma_digital %}
                             <span class="font-black text-emerald-600 block flex items-center gap-1">
-                                <i class="fa-solid fa-signature"></i> Firmado Digitalmente
+                                <i class="fa-solid fa-signature text-emerald-500"></i> Firmado Digitalmente
                             </span>
-                            <span class="text-[10px] text-muted-custom font-medium block">El {{ persona.fecha_aceptacion_confidencialidad|date:"d/m/Y H:i" }}</span>
+                            <span class="text-[10px] text-muted-custom font-medium block">
+                                {% if persona.fecha_aceptacion_confidencialidad %}
+                                    El {{ persona.fecha_aceptacion_confidencialidad|date:"d/m/Y H:i" }}
+                                {% else %}
+                                    Firma manuscrita registrada
+                                {% endif %}
+                            </span>
+                            {% if persona.firma_digital %}
+                                <div class="mt-2 p-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col items-center justify-center gap-1">
+                                    <img src="{{ persona.firma_digital }}" alt="Firma Manuscrita Digital" class="max-h-20 object-contain rounded">
+                                    <span class="text-[9px] font-bold text-muted-custom uppercase">Firma Digital Verificada</span>
+                                </div>
+                            {% endif %}
                         {% else %}
                             <span class="font-bold text-amber-500 block flex items-center gap-1">
                                 <i class="fa-solid fa-clock"></i> Pendiente de Firma
@@ -191,6 +203,7 @@
             
             <!-- Card 4: Nivel de Completitud de Perfil -->
             <div class="p-6 rounded-2xl bg-card border border-card shadow-sm space-y-4">
+                {% with completitud=persona.get_porcentaje_completitud %}
                 <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0 flex items-center gap-2 border-b border-card pb-3">
                     <i class="fa-solid fa-chart-pie text-primary"></i> Completitud de Perfil
                 </h3>
@@ -198,24 +211,25 @@
                 <div class="text-center space-y-3 py-2">
                     <div class="relative inline-flex items-center justify-center">
                         <div class="text-3xl font-black text-title-custom">
-                            {{ persona.get_porcentaje_completitud }}%
+                            {{ completitud }}%
                         </div>
                     </div>
 
                     <div class="w-full bg-slate-200 dark:bg-slate-700 h-3 rounded-full overflow-hidden p-0.5 shadow-inner">
-                        <div class="h-full rounded-full transition-all duration-700 {% if persona.get_porcentaje_completitud >= 80 %}bg-emerald-500{% elif persona.get_porcentaje_completitud >= 50 %}bg-amber-500{% else %}bg-rose-500{% endif %}" style="width: {{ persona.get_porcentaje_completitud }}%;"></div>
+                        <div class="h-full rounded-full transition-all duration-700 {% if completitud >= 80 %}bg-emerald-500{% elif completitud >= 50 %}bg-amber-500{% else %}bg-rose-500{% endif %}" style="width: {{ completitud }}%;"></div>
                     </div>
 
-                    <span class="text-xs font-bold block {% if persona.get_porcentaje_completitud >= 80 %}text-emerald-600{% elif persona.get_porcentaje_completitud >= 50 %}text-amber-500{% else %}text-rose-500{% endif %}">
-                        {% if persona.get_porcentaje_completitud >= 80 %}
+                    <span class="text-xs font-bold block {% if completitud >= 80 %}text-emerald-600{% elif completitud >= 50 %}text-amber-500{% else %}text-rose-500{% endif %}">
+                        {% if completitud >= 80 %}
                             <i class="fa-solid fa-circle-check mr-1"></i> Perfil 100% Completo y Validado
-                        {% elif persona.get_porcentaje_completitud >= 50 %}
+                        {% elif completitud >= 50 %}
                             <i class="fa-solid fa-circle-exclamation mr-1"></i> Perfil Parcial (Faltan Datos)
                         {% else %}
                             <i class="fa-solid fa-triangle-exclamation mr-1"></i> Perfil Incompleto
                         {% endif %}
                     </span>
                 </div>
+                {% endwith %}
 
                 <!-- Checklist de Estado de Datos -->
                 <div class="space-y-2 border-t border-card pt-4 text-xs font-semibold">
@@ -341,9 +355,9 @@
                 zoom: hasCoords ? 16 : 13
             });
 
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
                 maxZoom: 19,
-                attribution: '© OpenStreetMap'
+                attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ, TomTom'
             }).addTo(map);
 
             var marker = L.marker([lat, lng]).addTo(map);

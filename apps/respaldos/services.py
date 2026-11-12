@@ -8,15 +8,19 @@ from django.utils import timezone
 from .models import RegistroBackup
 from apps.auditoria.services import registrar_log_auditoria
 from apps.usuarios.models import CustomUser, Persona, ContactoEmergencia
-from apps.clinica.models import CentroMedico, Consultorio
+from apps.clinica.models import (
+    CentroMedico, Consultorio, TipoConsultorio, ReportHeaderConfig,
+    TicketConfig, Especialidad, MedicoEspecialidad,
+    HorarioMedico, HorarioNoDisponible, CitaMedica
+)
 from apps.auditoria.models import LogAuditoria
 
 def obtener_queryset_por_alcance(alcance):
     """
     Filtra y recopila los objetos de la base de datos respetando la jerarquía de dependencias (Padre -> Hijo).
 
-    Garantiza que las entidades padre (Centros Médicos, Usuarios) se serialicen antes que
-    las entidades dependientes o fijas (Personas, Consultorios, Logs de Auditoría).
+    Garantiza que las entidades padre (Centros Médicos, Usuarios, Tipos de Consultorio) se serialicen antes que
+    las entidades dependientes (Personas, Consultorios, Horarios, Contactos, Logs de Auditoría).
 
     Parámetros:
         alcance (str): Ámbito de exportación ('FULL', 'USUARIOS', 'CLINICA', 'AUDITORIA').
@@ -28,18 +32,38 @@ def obtener_queryset_por_alcance(alcance):
     if alcance == 'USUARIOS':
         modelos.extend(serializers.serialize('python', CustomUser.objects.all()))
         modelos.extend(serializers.serialize('python', Persona.objects.all()))
+        modelos.extend(serializers.serialize('python', ContactoEmergencia.objects.all()))
     elif alcance == 'CLINICA':
         modelos.extend(serializers.serialize('python', CentroMedico.objects.all()))
+        modelos.extend(serializers.serialize('python', ReportHeaderConfig.objects.all()))
+        modelos.extend(serializers.serialize('python', TicketConfig.objects.all()))
+        modelos.extend(serializers.serialize('python', TipoConsultorio.objects.all()))
         modelos.extend(serializers.serialize('python', Consultorio.objects.all()))
+        modelos.extend(serializers.serialize('python', Especialidad.objects.all()))
+        modelos.extend(serializers.serialize('python', HorarioMedico.objects.all()))
+        modelos.extend(serializers.serialize('python', HorarioNoDisponible.objects.all()))
     elif alcance == 'AUDITORIA':
         modelos.extend(serializers.serialize('python', LogAuditoria.objects.all()))
     else:  # FULL (Sistema Completo)
-        # 1. Modelos Principales (Sin dependencias externas)
+        # 1. Sedes y configuraciones institucionales
         modelos.extend(serializers.serialize('python', CentroMedico.objects.all()))
-        modelos.extend(serializers.serialize('python', CustomUser.objects.all()))
-        # 2. Modelos Dependientes (Con llaves foráneas a CentroMedico o CustomUser)
+        modelos.extend(serializers.serialize('python', ReportHeaderConfig.objects.all()))
+        modelos.extend(serializers.serialize('python', TicketConfig.objects.all()))
+        modelos.extend(serializers.serialize('python', TipoConsultorio.objects.all()))
         modelos.extend(serializers.serialize('python', Consultorio.objects.all()))
+        modelos.extend(serializers.serialize('python', Especialidad.objects.all()))
+        # 2. Usuarios y Personal
+        modelos.extend(serializers.serialize('python', CustomUser.objects.all()))
+        # 3. Datos Personales y Contactos de Emergencia
         modelos.extend(serializers.serialize('python', Persona.objects.all()))
+        modelos.extend(serializers.serialize('python', ContactoEmergencia.objects.all()))
+        # 4. Asignaciones de Especialidad, Agendas y Turnos Médicos
+        modelos.extend(serializers.serialize('python', MedicoEspecialidad.objects.all()))
+        modelos.extend(serializers.serialize('python', HorarioMedico.objects.all()))
+        modelos.extend(serializers.serialize('python', HorarioNoDisponible.objects.all()))
+        # 5. Citas Médicas y Fichas
+        modelos.extend(serializers.serialize('python', CitaMedica.objects.all()))
+        # 6. Trazabilidad y Huellas Digitales
         modelos.extend(serializers.serialize('python', LogAuditoria.objects.all()))
     return modelos
 
@@ -120,30 +144,44 @@ def restaurar_backup(archivo, request=None, user=None):
     """
     nombre = getattr(archivo, 'name', 'backup.json')
     contenido = archivo.read().decode('utf-8')
-    items = json.loads(contenido)
 
-    # Deserializar objetos Django omitiendo campos inexistentes por compatibilidad
-    json_reconstruido = json.dumps(items, cls=DjangoJSONEncoder)
-    objetos_deserializados = list(serializers.deserialize('json', json_reconstruido, ignorenonexistent=True))
+    # Deserializar objetos Django directamente sin re-serialización intermedia
+    objetos_deserializados = list(serializers.deserialize('json', contenido, ignorenonexistent=True))
 
     # Prioridad de inserción (Padre -> Hijo) para evitar Foreign Key Violations
     MODEL_PRIORITY = {
         'clinica.centromedico': 1,
-        'usuarios.customuser': 2,
-        'clinica.consultorio': 3,
-        'usuarios.persona': 4,
-        'usuarios.contactoemergencia': 5,
-        'auditoria.logauditoria': 6,
+        'clinica.reportheaderconfig': 2,
+        'clinica.ticketconfig': 3,
+        'clinica.tipoconsultorio': 4,
+        'clinica.consultorio': 5,
+        'clinica.especialidad': 6,
+        'usuarios.customuser': 7,
+        'usuarios.persona': 8,
+        'usuarios.contactoemergencia': 9,
+        'clinica.medicoespecialidad': 10,
+        'clinica.horariomedico': 11,
+        'clinica.horarionodisponible': 12,
+        'clinica.citamedica': 13,
+        'auditoria.logauditoria': 14,
     }
 
-    # Prioridad de eliminación (Hijo -> Padre) para limpiar antes de restaurar
+    # Prioridad de eliminación (Hijo -> Padre) para limpiar antes de restaurar sin Foreign Key Violations
     DELETE_PRIORITY = {
         'auditoria.logauditoria': 1,
-        'usuarios.contactoemergencia': 2,
-        'usuarios.persona': 3,
-        'clinica.consultorio': 4,
-        'usuarios.customuser': 5,
-        'clinica.centromedico': 6,
+        'clinica.citamedica': 2,
+        'clinica.medicoespecialidad': 3,
+        'clinica.horarionodisponible': 4,
+        'clinica.horariomedico': 5,
+        'usuarios.contactoemergencia': 6,
+        'usuarios.persona': 7,
+        'clinica.consultorio': 8,
+        'clinica.tipoconsultorio': 9,
+        'clinica.especialidad': 10,
+        'clinica.ticketconfig': 11,
+        'clinica.reportheaderconfig': 12,
+        'usuarios.customuser': 13,
+        'clinica.centromedico': 14,
     }
 
     def get_priority(deserialized_obj):

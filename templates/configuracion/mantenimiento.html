@@ -1,162 +1,233 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Mantenimiento y Caché del Sistema - Centro Médico Escóbar{% endblock %}
+{% block title %}Limpieza de Caché - Centro Médico Escóbar{% endblock %}
+{% block breadcrumb %}Configuración / Limpieza de Caché{% endblock %}
 
-{% block breadcrumb %}Configuración / Mantenimiento y Caché{% endblock %}
+{% block extra_css %}
+<style>
+    /* Animaciones estilo Clean Master (Turbina, Radar, Partículas y Onda Expansiva) */
+    @keyframes spinSlow {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+    }
+    @keyframes spinReverse {
+        from { transform: rotate(360deg); }
+        to { transform: rotate(0deg); }
+    }
+    @keyframes floatIdle {
+        0%, 100% { transform: translateY(0px); }
+        50% { transform: translateY(-6px); }
+    }
+    @keyframes shockwave {
+        0% { transform: scale(0.9); opacity: 0.8; }
+        100% { transform: scale(1.45); opacity: 0; }
+    }
+    @keyframes suckIn {
+        0% { transform: rotate(var(--angle)) translateY(-135px) scale(1); opacity: 0; }
+        30% { opacity: 1; }
+        100% { transform: rotate(calc(var(--angle) + 120deg)) translateY(-20px) scale(0); opacity: 0; }
+    }
+
+    .cm-ring-outer {
+        animation: spinSlow 18s linear infinite;
+    }
+    .cm-ring-inner {
+        animation: spinReverse 12s linear infinite;
+    }
+    /* Aceleración de turbina cuando está limpiando */
+    .is-cleaning .cm-ring-outer {
+        animation: spinSlow 1.4s linear infinite;
+    }
+    .is-cleaning .cm-ring-inner {
+        animation: spinReverse 0.9s linear infinite;
+    }
+
+    /* Barrido de radar cónico */
+    .cm-radar {
+        background: conic-gradient(from 0deg, transparent 55%, rgba(16, 185, 129, 0.35) 100%);
+        animation: spinSlow 1.1s linear infinite;
+    }
+
+    /* Flotación suave en reposo */
+    .cm-orb-wrapper:not(.is-cleaning) .cm-core-icon {
+        animation: floatIdle 3s ease-in-out infinite;
+    }
+
+    /* Partículas absorbidas hacia el centro */
+    .cm-particle {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 7px;
+        height: 7px;
+        margin-top: -3.5px;
+        margin-left: -3.5px;
+        border-radius: 9999px;
+        pointer-events: none;
+        opacity: 0;
+    }
+    .is-cleaning .cm-particle {
+        animation: suckIn 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+        animation-delay: var(--delay);
+    }
+
+    /* Onda expansiva al completar el 100% */
+    .cm-shockwave-active {
+        animation: shockwave 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Transición suave del arco SVG */
+    #cm-progress-ring {
+        transition: stroke-dashoffset 0.12s linear, stroke 0.3s ease;
+    }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="w-full max-w-7xl mx-auto space-y-6 sm:space-y-8 px-1 sm:px-2 lg:px-4">
+<!-- pt-8 evita que la tarjeta choque con el banner verde superior de base.html -->
+<div class="w-full max-w-3xl mx-auto pt-8 pb-10 px-2 sm:px-4">
 
-    <!-- Header Principal Membretado y Responsivo -->
-    <div class="p-5 sm:p-6 rounded-2xl sm:rounded-3xl bg-card border border-card shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4 transition-all duration-300">
-        <div class="space-y-1.5 max-w-2xl">
-            <div class="flex items-center gap-2 flex-wrap">
-                <span class="badge bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-black py-1 px-3 rounded-full border border-amber-500/20 uppercase tracking-wider">
-                    <i class="fa-solid fa-screwdriver-wrench mr-1"></i> Mantenimiento de Sistema
-                </span>
-                <span class="badge bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-black py-1 px-3 rounded-full border border-emerald-500/20 uppercase tracking-wider">
-                    <i class="fa-solid fa-shield-check mr-1"></i> Estado Óptimo
+    <div class="p-6 sm:p-10 rounded-3xl bg-card border border-card shadow-lg text-center flex flex-col items-center justify-center relative overflow-hidden">
+
+        <!-- Luces ambientales de fondo -->
+        <div id="cm-ambient-top" class="absolute -top-28 -left-28 w-72 h-72 bg-primary/10 rounded-full blur-3xl pointer-events-none transition-colors duration-700"></div>
+        <div id="cm-ambient-bottom" class="absolute -bottom-28 -right-28 w-72 h-72 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none transition-colors duration-700"></div>
+
+        <!-- Píldora superior de estado (Muestra confirmación post-recarga sin chocar con el header) -->
+        <div class="relative z-10 mb-6 flex flex-wrap items-center justify-center gap-2">
+            <div id="cm-top-badge" class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-500/10 text-subtitle-custom border border-card flex items-center gap-2 transition-all duration-300">
+                <span id="cm-top-dot" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span id="cm-top-text">Calculando estado de memoria...</span>
+            </div>
+        </div>
+
+        <!-- ========================================================== -->
+        <!-- BOTÓN CENTRAL INTERACTIVO ESTILO CLEAN MASTER              -->
+        <!-- ========================================================== -->
+        <div id="cm-orb-wrapper" class="cm-orb-wrapper relative group cursor-pointer my-2 select-none flex items-center justify-center w-64 h-64 sm:w-72 sm:h-72" onclick="iniciarMotorCleanMaster()">
+
+            <!-- Halo de resplandor dinámico -->
+            <div id="cm-glow" class="absolute inset-4 rounded-full bg-primary/20 blur-2xl opacity-75 group-hover:opacity-100 group-hover:scale-105 transition-all duration-500"></div>
+
+            <!-- Onda de choque final (oculta hasta llegar al 100%) -->
+            <div id="cm-shockwave" class="
+                absolute inset-6 rounded-full border-4 border-emerald-500 opacity-0 pointer-events-none">
+            </div>
+
+            <!-- Aro tecnológico exterior giratorio -->
+            <div id="cm-ring-outer" class="cm-ring-outer absolute inset-2 rounded-full border-2 border-dashed border-primary/25 group-hover:border-primary/45 transition-colors duration-500 pointer-events-none"></div>
+
+            <!-- Aro interior a contra-rotación -->
+            <div id="cm-ring-inner" class="cm-ring-inner absolute inset-6 rounded-full border border-dotted border-primary/20 pointer-events-none"></div>
+
+            <!-- Barrido de radar (solo visible mientras limpia) -->
+            <div id="cm-radar" class="cm-radar absolute inset-7 rounded-full opacity-0 transition-opacity duration-300 pointer-events-none"></div>
+
+            <!-- Partículas de vórtice (absorbidas al limpiar) -->
+            <span class="cm-particle bg-primary" style="--angle: 0deg; --delay: 0s;"></span>
+            <span class="cm-particle bg-emerald-400" style="--angle: 45deg; --delay: 0.15s;"></span>
+            <span class="cm-particle bg-teal-400" style="--angle: 90deg; --delay: 0.3s;"></span>
+            <span class="cm-particle bg-primary" style="--angle: 135deg; --delay: 0.45s;"></span>
+            <span class="cm-particle bg-emerald-400" style="--angle: 180deg; --delay: 0.2s;"></span>
+            <span class="cm-particle bg-teal-400" style="--angle: 225deg; --delay: 0.5s;"></span>
+            <span class="cm-particle bg-primary" style="--angle: 270deg; --delay: 0.1s;"></span>
+            <span class="cm-particle bg-emerald-400" style="--angle: 315deg; --delay: 0.35s;"></span>
+
+            <!-- Anillo SVG de Progreso (0% a 100%) -->
+            <svg class="absolute inset-0 w-full h-full -rotate-90 pointer-events-none" viewBox="0 0 240 240">
+                <!-- Pista de fondo -->
+                <circle cx="120" cy="120" r="96" fill="none" stroke="currentColor" stroke-width="8" class="text-slate-500/10"></circle>
+                <!-- Arco de progreso dinámico -->
+                <circle id="cm-progress-ring" cx="120" cy="120" r="96" fill="none" stroke="currentColor" stroke-width="8"
+                        stroke-linecap="round"
+                        stroke-dasharray="603.18"
+                        stroke-dashoffset="603.18"
+                        class="text-primary drop-shadow-sm"></circle>
+            </svg>
+
+            <!-- Núcleo del Botón -->
+            <div id="cm-core" class="relative z-10 w-44 h-44 sm:w-48 sm:h-48 rounded-full bg-card border-2 border-primary/20 shadow-xl flex flex-col items-center justify-center group-hover:scale-105 active:scale-95 transition-all duration-300">
+                
+                <!-- Ícono central (Cambia de Escoba -> Turbina/Cohete -> Check) -->
+                <div class="cm-core-icon mb-1">
+                    <i id="cm-icon" class="fa-solid fa-broom text-4xl sm:text-5xl text-primary group-hover:-rotate-12 transition-transform duration-300"></i>
+                </div>
+
+                <!-- Contador gigante de porcentaje (oculto en reposo, protagonista al limpiar) -->
+                <div id="cm-percent-wrap" class="hidden leading-none my-0.5">
+                    <span id="cm-percent" class="text-3xl sm:text-4xl font-black font-mono text-title-custom tracking-tight">0</span>
+                    <span class="text-sm font-extrabold text-primary">%</span>
+                </div>
+
+                <!-- Etiqueta de acción dentro del botón -->
+                <span id="cm-action-badge" class="mt-2 px-3.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-primary text-white shadow-sm group-hover:shadow transition-all duration-300">
+                    Toca para Optimizar
                 </span>
             </div>
-            <h2 class="text-lg sm:text-xl font-black text-title-custom m-0 tracking-tight">
-                Mantenimiento, Caché y Rendimiento del Sistema
+        </div>
+
+        <!-- Textos dinámicos centrales -->
+        <div class="relative z-10 space-y-1.5 max-w-md mx-auto mt-4">
+            <h2 id="cm-title" class="text-xl sm:text-2xl font-black text-title-custom m-0 tracking-tight">
+                Acelerador y Purga de Caché
             </h2>
-            <p class="text-xs text-muted-custom font-medium m-0 leading-relaxed">
-                Herramientas dedicadas para purgar la memoria del servidor, desregistrar cachés locales del navegador (PWA) y forzar la actualización instantánea de cambios sin perder tu sesión activa.
+            <p id="cm-subtitle" class="text-xs sm:text-sm text-muted-custom font-medium m-0 leading-relaxed">
+                Presiona el núcleo central para liberar archivos temporales, refrescar estilos y sincronizar el servidor manteniendo tu sesión activa.
             </p>
         </div>
 
-        <div class="w-full md:w-auto flex flex-col sm:flex-row items-center gap-2.5 shrink-0">
-            <button type="button" onclick="purgarCacheYSistema()" class="w-full sm:w-auto btn btn-warning px-5 py-3 rounded-xl sm:rounded-2xl text-xs font-black uppercase tracking-wider text-white shadow-md flex items-center justify-center gap-2 border-0 hover:bg-amber-600 transition-all">
-                <i class="fa-solid fa-broom text-sm"></i>
-                <span>Purgar Caché y Refrescar</span>
-            </button>
-        </div>
-    </div>
+        <!-- ========================================================== -->
+        <!-- 4 MÓDULOS INFERIORES QUE SE ILUMINAN EN TIEMPO REAL        -->
+        <!-- ========================================================== -->
+        <div class="relative z-10 grid grid-cols-2 sm:grid-cols-4 gap-3 w-full mt-8 pt-6 border-t border-card text-left">
+            
+            <!-- Módulo 1: Sesión -->
+            <div id="mod-1" class="p-3 rounded-2xl bg-slate-500/5 border border-card flex items-center gap-2.5 transition-all duration-300">
+                <div id="mod-icon-1" class="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center text-xs shrink-0 transition-colors">
+                    <i class="fa-solid fa-memory"></i>
+                </div>
+                <div class="min-w-0">
+                    <span class="block text-[11px] font-bold text-title-custom truncate">Sesión Temporal</span>
+                    <span id="mod-status-1" class="block text-[10px] font-semibold text-muted-custom truncate">Listo</span>
+                </div>
+            </div>
 
-    <!-- Malla de Módulos de Mantenimiento (100% Responsivo: 1 col móvil, 2 col tablet, 3 col pc) -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+            <!-- Módulo 2: Cache Storage -->
+            <div id="mod-2" class="p-3 rounded-2xl bg-slate-500/5 border border-card flex items-center gap-2.5 transition-all duration-300">
+                <div id="mod-icon-2" class="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center text-xs shrink-0 transition-colors">
+                    <i class="fa-solid fa-layer-group"></i>
+                </div>
+                <div class="min-w-0">
+                    <span class="block text-[11px] font-bold text-title-custom truncate">Cache Storage</span>
+                    <span id="mod-status-2" class="block text-[10px] font-semibold text-muted-custom truncate">Listo</span>
+                </div>
+            </div>
 
-        <!-- Card 1: Caché del Servidor Django -->
-        <div class="p-5 sm:p-6 rounded-2xl sm:rounded-3xl bg-card border border-card shadow-sm flex flex-col justify-between space-y-4 hover:border-teal-500/40 transition-all duration-300">
-            <div class="space-y-3">
-                <div class="w-12 h-12 rounded-2xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center text-xl font-black shrink-0">
+            <!-- Módulo 3: Service Workers -->
+            <div id="mod-3" class="p-3 rounded-2xl bg-slate-500/5 border border-card flex items-center gap-2.5 transition-all duration-300">
+                <div id="mod-icon-3" class="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center text-xs shrink-0 transition-colors">
+                    <i class="fa-solid fa-gears"></i>
+                </div>
+                <div class="min-w-0">
+                    <span class="block text-[11px] font-bold text-title-custom truncate">Service Workers</span>
+                    <span id="mod-status-3" class="block text-[10px] font-semibold text-muted-custom truncate">Listo</span>
+                </div>
+            </div>
+
+            <!-- Módulo 4: Servidor Django -->
+            <div id="mod-4" class="p-3 rounded-2xl bg-slate-500/5 border border-card flex items-center gap-2.5 transition-all duration-300">
+                <div id="mod-icon-4" class="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center text-xs shrink-0 transition-colors">
                     <i class="fa-solid fa-server"></i>
                 </div>
-                <div>
-                    <h3 class="text-sm sm:text-base font-extrabold text-title-custom m-0">
-                        Caché del Servidor Backend
-                    </h3>
-                    <p class="text-xs text-muted-custom font-medium mt-1 leading-relaxed">
-                        Limpia las consultas de base de datos en memoria y las vistas renderizadas en el servidor Django (<code class="text-[11px] font-mono text-teal-600">cache.clear()</code>).
-                    </p>
-                </div>
-            </div>
-            
-            <div class="pt-3 border-t border-card flex items-center justify-between text-xs">
-                <span class="font-bold text-muted-custom">Estado Servidor:</span>
-                <span class="font-black text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                    <i class="fa-solid fa-circle text-[8px]"></i> Activo (Memory DB)
-                </span>
-            </div>
-        </div>
-
-        <!-- Card 2: Caché Local PWA & Service Worker -->
-        <div class="p-5 sm:p-6 rounded-2xl sm:rounded-3xl bg-card border border-card shadow-sm flex flex-col justify-between space-y-4 hover:border-indigo-500/40 transition-all duration-300">
-            <div class="space-y-3">
-                <div class="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-xl font-black shrink-0">
-                    <i class="fa-solid fa-microchip"></i>
-                </div>
-                <div>
-                    <h3 class="text-sm sm:text-base font-extrabold text-title-custom m-0">
-                        Service Worker y PWA Offline
-                    </h3>
-                    <p class="text-xs text-muted-custom font-medium mt-1 leading-relaxed">
-                        Desregistra los workers en segundo plano y elimina los archivos estáticos HTML/JS/CSS almacenados localmente en la Cache Storage API.
-                    </p>
+                <div class="min-w-0">
+                    <span class="block text-[11px] font-bold text-title-custom truncate">Servidor Django</span>
+                    <span id="mod-status-4" class="block text-[10px] font-semibold text-muted-custom truncate">Listo</span>
                 </div>
             </div>
 
-            <div class="pt-3 border-t border-card flex items-center justify-between text-xs">
-                <span class="font-bold text-muted-custom">PWA Storage:</span>
-                <span class="font-black text-indigo-600 dark:text-indigo-400 flex items-center gap-1">
-                    <i class="fa-solid fa-check text-[10px]"></i> Sincronizado
-                </span>
-            </div>
         </div>
 
-        <!-- Card 3: Recarga Dura Inteligente Bypass -->
-        <div class="p-5 sm:p-6 rounded-2xl sm:rounded-3xl bg-card border border-card shadow-sm flex flex-col justify-between space-y-4 hover:border-amber-500/40 transition-all duration-300 md:col-span-2 lg:col-span-1">
-            <div class="space-y-3">
-                <div class="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center text-xl font-black shrink-0">
-                    <i class="fa-solid fa-arrows-rotate"></i>
-                </div>
-                <div>
-                    <h3 class="text-sm sm:text-base font-extrabold text-title-custom m-0">
-                        Recarga Inteligente sin Perder Sesión
-                    </h3>
-                    <p class="text-xs text-muted-custom font-medium mt-1 leading-relaxed">
-                        Fuerza al navegador a solicitar todos los recursos con un parámetro de tiempo único (<code class="text-[11px] font-mono text-amber-600">?_v=timestamp</code>) manteniendo tu sesión abierta.
-                    </p>
-                </div>
-            </div>
-
-            <div class="pt-3 border-t border-card flex items-center justify-between text-xs">
-                <span class="font-bold text-muted-custom">Sesión Activa:</span>
-                <span class="font-black text-amber-600 dark:text-amber-400 flex items-center gap-1">
-                    <i class="fa-solid fa-lock text-[10px]"></i> Protegida (Cookies OK)
-                </span>
-            </div>
-        </div>
-
-    </div>
-
-    <!-- Panel de Diagnóstico e Información del Sistema -->
-    <div class="p-5 sm:p-6 rounded-2xl sm:rounded-3xl bg-card border border-card shadow-sm space-y-5">
-        <div class="flex items-center justify-between border-b border-card pb-4">
-            <h3 class="text-sm sm:text-base font-black text-title-custom uppercase tracking-wider m-0 flex items-center gap-2">
-                <i class="fa-solid fa-gauge-high text-primary"></i> Diagnóstico de Recursos del Navegador
-            </h3>
-            <span class="text-[10px] font-extrabold text-primary uppercase tracking-wider bg-primary/10 px-2.5 py-1 rounded-full">
-                Tiempo Real
-            </span>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div class="p-4 rounded-2xl bg-slate-500/5 border border-card space-y-1">
-                <span class="text-[10px] font-bold text-muted-custom uppercase block">Navegador Activo</span>
-                <span id="diag-browser" class="text-xs font-black text-title-custom block truncate">Detectando...</span>
-            </div>
-
-            <div class="p-4 rounded-2xl bg-slate-500/5 border border-card space-y-1">
-                <span class="text-[10px] font-bold text-muted-custom uppercase block">Plataforma / SO</span>
-                <span id="diag-os" class="text-xs font-black text-title-custom block truncate">Detectando...</span>
-            </div>
-
-            <div class="p-4 rounded-2xl bg-slate-500/5 border border-card space-y-1">
-                <span class="text-[10px] font-bold text-muted-custom uppercase block">Estado de Red</span>
-                <span id="diag-online" class="text-xs font-black text-emerald-600 dark:text-emerald-400 block flex items-center gap-1">
-                    <i class="fa-solid fa-wifi text-[10px]"></i> Online (Conectado)
-                </span>
-            </div>
-
-            <div class="p-4 rounded-2xl bg-slate-500/5 border border-card space-y-1">
-                <span class="text-[10px] font-bold text-muted-custom uppercase block">Sede Asignada</span>
-                <span class="text-xs font-black text-primary block truncate">
-                    {{ clinica_actual.nombre|default:"Centro Médico Principal" }}
-                </span>
-            </div>
-        </div>
-
-        <div class="pt-4 border-t border-card flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-            <span class="text-muted-custom font-medium text-center sm:text-left">
-                <i class="fa-solid fa-circle-info text-primary mr-1"></i> Si realiza cambios en el código o estilos CSS, use el botón superior para ver los cambios al instante.
-            </span>
-            <button type="button" onclick="purgarCacheYSistema()" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-slate-500/10 hover:bg-amber-500 hover:text-white text-title-custom font-bold transition-all text-xs border border-card flex items-center justify-center gap-1.5">
-                <i class="fa-solid fa-broom"></i> Ejecutar Limpieza Ahora
-            </button>
-        </div>
     </div>
 
 </div>
@@ -164,30 +235,201 @@
 
 {% block extra_js %}
 <script>
-    document.addEventListener('DOMContentLoaded', () => {
-        // Diagnóstico en vivo del navegador
-        const ua = navigator.userAgent;
-        let browserName = "Navegador Web";
-        if (ua.includes("Chrome")) browserName = "Google Chrome";
-        else if (ua.includes("Firefox")) browserName = "Mozilla Firefox";
-        else if (ua.includes("Safari")) browserName = "Apple Safari";
-        else if (ua.includes("Edg")) browserName = "Microsoft Edge";
+    let isCleaning = false;
+    const CIRCUMFERENCE = 603.18; // 2 * PI * 96
 
-        const browserEl = document.getElementById('diag-browser');
-        const osEl = document.getElementById('diag-os');
-        const onlineEl = document.getElementById('diag-online');
+    // Actualiza el anillo SVG y el número de porcentaje
+    function setRingProgress(percent) {
+        const ring = document.getElementById('cm-progress-ring');
+        const percentEl = document.getElementById('cm-percent');
+        const clamped = Math.min(100, Math.max(0, Math.round(percent)));
+        if (ring) {
+            ring.style.strokeDashoffset = CIRCUMFERENCE - (clamped / 100) * CIRCUMFERENCE;
+        }
+        if (percentEl) {
+            percentEl.textContent = clamped;
+        }
+    }
 
-        if (browserEl) browserEl.textContent = browserName;
-        if (osEl) osEl.textContent = navigator.platform || "Sistema Operativo";
-        if (onlineEl) {
-            if (navigator.onLine) {
-                onlineEl.innerHTML = '<i class="fa-solid fa-wifi text-[10px]"></i> En Línea (Online)';
-                onlineEl.className = 'text-xs font-black text-emerald-600 dark:text-emerald-400 block';
-            } else {
-                onlineEl.innerHTML = '<i class="fa-solid fa-wifi-slash text-[10px]"></i> Sin Conexión (Offline)';
-                onlineEl.className = 'text-xs font-black text-rose-600 dark:text-rose-400 block';
+    // Anima el progreso suavemente entre un rango (ej. de 25% a 55%)
+    function animateProgressRange(from, to, durationMs) {
+        return new Promise(resolve => {
+            const start = performance.now();
+            function tick(now) {
+                const elapsed = now - start;
+                const progress = Math.min(1, elapsed / durationMs);
+                const current = from + (to - from) * progress;
+                setRingProgress(current);
+                if (progress < 1) {
+                    requestAnimationFrame(tick);
+                } else {
+                    resolve();
+                }
             }
+            requestAnimationFrame(tick);
+        });
+    }
+
+    // Cambia el estado visual de cada una de las 4 cápsulas inferiores
+    function setModuleState(index, state, labelText) {
+        const card = document.getElementById(`mod-${index}`);
+        const icon = document.getElementById(`mod-icon-${index}`);
+        const status = document.getElementById(`mod-status-${index}`);
+
+        if (!card || !icon || !status) return;
+
+        if (state === 'active') {
+            card.className = 'p-3 rounded-2xl bg-primary/10 border border-primary/40 flex items-center gap-2.5 transition-all duration-300 scale-[1.02]';
+            icon.className = 'w-8 h-8 rounded-xl bg-primary text-white flex items-center justify-center text-xs shrink-0';
+            icon.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+            status.className = 'block text-[10px] font-bold text-primary truncate';
+            status.textContent = labelText || 'Purgando...';
+        } else if (state === 'done') {
+            card.className = 'p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-2.5 transition-all duration-300';
+            icon.className = 'w-8 h-8 rounded-xl bg-emerald-500 text-white flex items-center justify-center text-xs shrink-0';
+            icon.innerHTML = '<i class="fa-solid fa-check"></i>';
+            status.className = 'block text-[10px] font-bold text-emerald-600 dark:text-emerald-400 truncate';
+            status.textContent = labelText || 'Optimizado';
+        }
+    }
+
+    // Diagnóstico inicial al abrir la vista
+    document.addEventListener('DOMContentLoaded', async () => {
+        const topBadge = document.getElementById('cm-top-badge');
+        const topText = document.getElementById('cm-top-text');
+        const url = new URL(window.location.href);
+
+        // Si viene de recargar tras limpiar (?_v=...), mostrar estado recién optimizado
+        if (url.searchParams.has('_v')) {
+            const hora = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            topBadge.className = 'px-4 py-1.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-2';
+            topText.textContent = `Sistema optimizado con éxito · ${hora}`;
+            setRingProgress(100);
+            for (let i = 1; i <= 4; i++) setModuleState(i, 'done', 'Limpio');
+
+            url.searchParams.delete('_v');
+            window.history.replaceState({}, document.title, url.toString());
+            return;
+        }
+
+        // Mostrar métricas reales detectadas en la píldora superior
+        try {
+            let swCount = 0, cacheCount = 0, kbUsed = '0.0';
+            if ('serviceWorker' in navigator) {
+                swCount = (await navigator.serviceWorker.getRegistrations()).length;
+            }
+            if ('caches' in window) {
+                cacheCount = (await caches.keys()).length;
+            }
+            if ('storage' in navigator && 'estimate' in navigator.storage) {
+                const est = await navigator.storage.estimate();
+                kbUsed = ((est.usage || 0) / 1024).toFixed(1);
+            }
+
+            topText.textContent = `Detectado: ${kbUsed} KB en uso · ${cacheCount} cachés · ${swCount} SW · Sesión protegida`;
+            document.getElementById('mod-status-1').textContent = `${sessionStorage.length} temporales`;
+            document.getElementById('mod-status-2').textContent = `${cacheCount} contenedores`;
+            document.getElementById('mod-status-3').textContent = `${swCount} activos`;
+            document.getElementById('mod-status-4').textContent = 'Sincronizado';
+        } catch {
+            topText.textContent = 'Sistema listo para optimización · Sesión activa protegida';
         }
     });
+
+    // Motor Principal de Limpieza estilo Clean Master
+    async function iniciarMotorCleanMaster() {
+        if (isCleaning) return;
+        isCleaning = true;
+
+        const orbWrapper = document.getElementById('cm-orb-wrapper');
+        const radar = document.getElementById('cm-radar');
+        const icon = document.getElementById('cm-icon');
+        const percentWrap = document.getElementById('cm-percent-wrap');
+        const actionBadge = document.getElementById('cm-action-badge');
+        const title = document.getElementById('cm-title');
+        const subtitle = document.getElementById('cm-subtitle');
+        const glow = document.getElementById('cm-glow');
+        const ring = document.getElementById('cm-progress-ring');
+        const shockwave = document.getElementById('cm-shockwave');
+        const topText = document.getElementById('cm-top-text');
+
+        // Activar modo turbina y radar
+        orbWrapper.classList.add('is-cleaning');
+        radar.classList.remove('opacity-0');
+        percentWrap.classList.remove('hidden');
+        setRingProgress(0);
+
+        icon.className = 'fa-solid fa-fan fa-spin text-2xl sm:text-3xl text-primary';
+        actionBadge.textContent = 'Purgando...';
+        actionBadge.className = 'mt-1.5 px-3 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-primary/15 text-primary';
+        title.textContent = 'Analizando y Acelerando Sistema...';
+        topText.textContent = 'Ejecutando secuencia de limpieza profunda...';
+
+        try {
+            // ETAPA 1: Memoria de Sesión (0% -> 25%)
+            setModuleState(1, 'active', 'Limpiando...');
+            subtitle.textContent = 'Liberando memoria de sesión temporal del navegador...';
+            sessionStorage.clear();
+            await animateProgressRange(0, 25, 380);
+            setModuleState(1, 'done', 'Liberado');
+
+            // ETAPA 2: Cache Storage API (25% -> 55%)
+            setModuleState(2, 'active', 'Purgando...');
+            subtitle.textContent = 'Eliminando hojas de estilo y scripts antiguos en caché...';
+            if ('caches' in window) {
+                const keys = await caches.keys();
+                await Promise.all(keys.map(k => caches.delete(k)));
+            }
+            await animateProgressRange(25, 55, 420);
+            setModuleState(2, 'done', 'Purgado');
+
+            // ETAPA 3: Service Workers (55% -> 80%)
+            setModuleState(3, 'active', 'Reiniciando...');
+            subtitle.textContent = 'Desvinculando procesos antiguos en segundo plano...';
+            if ('serviceWorker' in navigator) {
+                const regs = await navigator.serviceWorker.getRegistrations();
+                for (let r of regs) await r.unregister();
+            }
+            await animateProgressRange(55, 80, 380);
+            setModuleState(3, 'done', 'Reiniciado');
+
+            // ETAPA 4: Purga en Servidor Django (80% -> 100%)
+            setModuleState(4, 'active', 'Sincronizando...');
+            subtitle.textContent = 'Sincronizando caché con el servidor de Centro Médico Escóbar...';
+            const fetchPromise = fetch('/usuarios/purga-cache/', {
+                method: 'GET',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            await Promise.all([fetchPromise, animateProgressRange(80, 100, 450)]);
+            setModuleState(4, 'done', 'Sincronizado');
+
+            // ==========================================================
+            // EXPLOSIÓN DE ÉXITO AL 100%
+            // ==========================================================
+            orbWrapper.classList.remove('is-cleaning');
+            radar.classList.add('opacity-0');
+            shockwave.classList.add('cm-shockwave-active');
+
+            ring.classList.replace('text-primary', 'text-emerald-500');
+            glow.className = 'absolute inset-4 rounded-full bg-emerald-500/30 blur-2xl opacity-100 scale-110 transition-all duration-500';
+            icon.className = 'fa-solid fa-shield-check fa-solid fa-circle-check text-3xl sm:text-4xl text-emerald-500 scale-110 transition-transform duration-300';
+            actionBadge.textContent = '¡Completado!';
+            actionBadge.className = 'mt-1.5 px-3.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-600 text-white shadow-sm';
+
+            title.textContent = '¡Sistema 100% Optimizado!';
+            subtitle.textContent = 'Caché liberada con éxito. Aplicando cambios...';
+            topText.textContent = 'Limpieza completada · Recargando interfaz...';
+
+            await new Promise(r => setTimeout(r, 850));
+
+            const url = new URL(window.location.href);
+            url.searchParams.set('_v', Date.now());
+            window.location.href = url.toString();
+
+        } catch (err) {
+            console.error('Error durante la optimización:', err);
+            window.location.reload();
+        }
+    }
 </script>
 {% endblock %}

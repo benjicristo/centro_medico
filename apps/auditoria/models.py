@@ -4,16 +4,16 @@ from django.utils import timezone
 
 class LogAuditoria(models.Model):
     class Acciones(models.TextChoices):
-        CREACION = 'CREACION', 'Creación de Registro'
-        MODIFICACION = 'MODIFICACION', 'Modificación de Datos'
-        DESACTIVACION = 'DESACTIVACION', 'Desactivación / Pausa'
-        ACTIVACION = 'ACTIVACION', 'Activación / Puesta en marcha'
-        ELIMINACION = 'ELIMINACION', 'Eliminación Definitiva'
-        LOGIN = 'LOGIN', 'Inicio de Sesión Exitoso'
+        CREACION = 'CREACION', 'Creación'
+        MODIFICACION = 'MODIFICACION', 'Modificación'
+        DESACTIVACION = 'DESACTIVACION', 'Desactivación'
+        ACTIVACION = 'ACTIVACION', 'Activación'
+        ELIMINACION = 'ELIMINACION', 'Eliminación'
+        LOGIN = 'LOGIN', 'Inicio de Sesión'
         LOGOUT = 'LOGOUT', 'Cierre de Sesión'
-        INTENTO_FALLIDO = 'INTENTO_FALLIDO', 'Intento de Acceso Fallido'
+        INTENTO_FALLIDO = 'INTENTO_FALLIDO', 'Intento Fallido'
         BACKUP_EXPORT = 'BACKUP_EXPORT', 'Exportación de Respaldo'
-        BACKUP_IMPORT = 'BACKUP_IMPORT', 'Restauración / Importación'
+        BACKUP_IMPORT = 'BACKUP_IMPORT', 'Restauración de Respaldo'
 
     id = models.BigAutoField(primary_key=True, db_column='idLogAuditoria')
     usuario = models.ForeignKey(
@@ -38,6 +38,10 @@ class LogAuditoria(models.Model):
         verbose_name = 'Log de Auditoría'
         verbose_name_plural = 'Logs de Auditoría'
         ordering = ['-fecha_registro']
+        indexes = [
+            models.Index(fields=['-fecha_registro'], name='idx_audit_fecha'),
+            models.Index(fields=['modulo', 'accion'], name='idx_audit_mod_acc'),
+        ]
 
     def __str__(self):
         usr = self.usuario.email if self.usuario else 'Sistema/Anónimo'

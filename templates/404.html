@@ -1,0 +1,168 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Página No Encontrada (404) | Centro Médico Escobar</title>
+    <meta name="robots" content="noindex, nofollow">
+
+    <!-- PWA & FAVICON -->
+    <link rel="icon" type="image/png" href="{% static 'img/icono.png' %}">
+    <meta name="theme-color" content="#0f766e">
+
+    <!-- TAILWIND CSS -->
+    <script>
+        window.tailwind = window.tailwind || {};
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        cme: {
+                            teal: '#0f766e',
+                            navy: '#0a192f',
+                            pink: '#ff1493'
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+    <script src="{% static 'vendor/tailwind/tailwind.min.js' %}"></script>
+
+    <!-- FUENTES E ICONOGRAFÍA -->
+    <link href="{% static 'css/fonts.css' %}" rel="stylesheet">
+    <link href="{% static 'vendor/fontawesome/css/all.min.css' %}" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+
+    <!-- ESTILOS VECTORIALES ADOBE ILLUSTRATOR -->
+    <link rel="stylesheet" href="{% static 'web/css/estilos.css' %}?v=13.0.0">
+</head>
+
+<body class="bg-white text-[#0a192f] antialiased min-h-screen flex flex-col justify-between">
+
+    <!-- LIENZO DE FONDO GEMINI CON REPULSIÓN CROMÁTICA -->
+    <canvas id="medical-3d-canvas" aria-hidden="true"></canvas>
+
+    <!-- CAPA DE CONTENIDOS -->
+    <div class="content-layer flex-1 flex flex-col justify-between">
+        
+        <!-- HEADER INSTITUCIONAL -->
+        <header class="py-4 border-b border-[#0a192f] bg-white/95 backdrop-blur-sm shadow-sm">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between">
+                <a href="/" class="flex items-center gap-3">
+                    <img src="{% static 'img/logo.png' %}" alt="Centro Médico Escobar" class="h-10 w-auto">
+                    <div class="hidden sm:flex flex-col">
+                        <span class="text-xs font-black tracking-tight text-[#0a192f] uppercase">
+                            Centro Médico Escobar &bull; El Alto
+                        </span>
+                        <span class="text-[10px] font-mono text-[#0f766e] font-bold">Unidad Quirúrgica 24/7</span>
+                    </div>
+                </a>
+                <a href="tel:+59177703729" class="text-xs font-black text-[#be185d] flex items-center gap-1.5 bg-pink-50 px-3 py-1.5 rounded-full border border-pink-300">
+                    <i class="fa-solid fa-truck-medical text-[#ff1493]"></i>
+                    <span>Urgencias 24h: <strong>77703729</strong></span>
+                </a>
+            </div>
+        </header>
+
+        <!-- SECCIÓN CENTRAL 404 -->
+        <main class="flex-1 flex items-center justify-center p-4 sm:p-6 my-8">
+            <div class="ai-card max-w-xl w-full p-8 sm:p-10 bg-white relative text-center">
+                <div class="card-accent-bar-pink"></div>
+                
+                <!-- Nodos Bézier en las esquinas -->
+                <span class="ai-node ai-node-tl"></span>
+                <span class="ai-node ai-node-tr"></span>
+                <span class="ai-node ai-node-bl"></span>
+                <span class="ai-node ai-node-br"></span>
+
+                <!-- Cabecera Técnica del Artboard -->
+                <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-6 mt-1">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-[#ff1493] animate-pulse"></span>
+                        <span class="text-[11px] font-mono font-bold uppercase tracking-widest text-[#0a192f]">
+                            CME-ARTBOARD // DIAGNÓSTICO 404
+                        </span>
+                    </div>
+                    <span class="px-2.5 py-0.5 rounded-md bg-pink-100 border border-[#ff1493] text-[10px] font-extrabold text-[#be185d] font-mono">
+                        PÁGINA NO ENCONTRADA
+                    </span>
+                </div>
+
+                <!-- Ilustración Vectorial Médica en SVG con Color -->
+                <div class="bg-gradient-to-b from-slate-50 to-pink-50/30 rounded-xl border border-dashed border-pink-300 p-6 mb-6 flex items-center justify-center">
+                    <svg viewBox="0 0 360 180" class="w-full h-auto max-h-[170px]" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <!-- Guías técnicas -->
+                        <line x1="0" y1="45" x2="360" y2="45" stroke="#e2e8f0" stroke-dasharray="4 4"/>
+                        <line x1="0" y1="90" x2="360" y2="90" stroke="#e2e8f0" stroke-dasharray="4 4"/>
+                        <line x1="0" y1="135" x2="360" y2="135" stroke="#e2e8f0" stroke-dasharray="4 4"/>
+                        <line x1="180" y1="0" x2="180" y2="180" stroke="#e2e8f0" stroke-dasharray="4 4"/>
+
+                        <!-- Círculo de mira diagnóstica con pulso -->
+                        <circle cx="180" cy="90" r="70" fill="#fdf2f8" fill-opacity="0.5"/>
+                        <circle cx="180" cy="90" r="65" stroke="#0a192f" stroke-width="2"/>
+                        <circle cx="180" cy="90" r="75" stroke="#0f766e" stroke-width="1.5" stroke-dasharray="5 5"/>
+
+                        <!-- Cruz médica -->
+                        <path d="M168 62H192V78H208V102H192V118H168V102H152V78H168V62Z" fill="#0f766e" fill-opacity="0.18" stroke="#0f766e" stroke-width="2"/>
+
+                        <!-- Trazo ECG alterado / 404 con nodos Bézier -->
+                        <path d="M20 90 H90 L105 60 L120 120 L135 45 L150 135 L165 90 H200 L215 50 L230 130 L245 90 H340" stroke="#0a192f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M120 120 L135 45 L150 135" stroke="#ff1493" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+
+                        <!-- Nodos de anclaje de Illustrator sobre la gráfica -->
+                        <rect x="131" y="41" width="8" height="8" fill="#ffffff" stroke="#ff1493" stroke-width="2"/>
+                        <rect x="146" y="131" width="8" height="8" fill="#ffffff" stroke="#0a192f" stroke-width="2"/>
+                        <circle cx="180" cy="90" r="4" fill="#ff1493"/>
+
+                        <!-- Texto técnico "404" integrado -->
+                        <rect x="140" y="14" width="80" height="24" rx="5" fill="#0a192f"/>
+                        <circle cx="150" cy="26" r="3" fill="#ff1493"/>
+                        <text x="160" y="30" fill="#ffffff" font-size="10.5" font-family="monospace" font-weight="bold">CODE: 404</text>
+                    </svg>
+                </div>
+
+                <!-- Mensaje Empático -->
+                <h1 class="text-2xl sm:text-3xl font-black text-[#0a192f] tracking-tight">
+                    La página que buscas no está disponible
+                </h1>
+                
+                <p class="text-sm text-slate-600 mt-2 mb-6 leading-relaxed max-w-md mx-auto">
+                    Es posible que el enlace haya sido trasladado o la dirección escrita no sea correcta. Nuestros servicios médicos y la guardia quirúrgica 24 horas continúan operativos con total normalidad.
+                </p>
+
+                <!-- Botones de Acción Obligatorios -->
+                <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+                    <a href="/" class="ai-btn-primary">
+                        <i class="fa-solid fa-house text-white"></i>
+                        <span>Regresar al Inicio</span>
+                    </a>
+                    <a href="https://wa.me/59177703729?text=Urgencia%20m%C3%A9dica%2024%20horas" target="_blank" rel="noopener" class="ai-btn-pink">
+                        <i class="fa-solid fa-phone-volume text-white"></i>
+                        <span>Urgencias: 77703729</span>
+                    </a>
+                </div>
+
+                <!-- Subtexto con teléfono de recepción -->
+                <p class="text-xs text-slate-500 mt-6 pt-4 border-t border-slate-200">
+                    ¿Deseas programar una consulta presencial? Llama a Recepción Central: 
+                    <a href="tel:+59175993320" class="font-black text-[#0f766e] hover:underline">75993320</a>
+                </p>
+
+            </div>
+        </main>
+
+        <!-- FOOTER SIMPLE -->
+        <footer class="py-4 border-t border-slate-200 bg-white/95 text-center text-xs text-slate-500">
+            &copy; 2026 Centro Médico Escobar. Zona Santiago II, Mall Oscar, Calle Chiripujio — El Alto, Bolivia.
+        </footer>
+
+    </div>
+
+    <!-- SCRIPT DEL MOTOR DE REPULSIÓN GEMINI -->
+    <script src="{% static 'web/js/medical-3d.js' %}" defer></script>
+</body>
+
+</html>

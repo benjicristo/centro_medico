@@ -1,0 +1,1361 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Especialidades Médicas - Centro Médico Escóbar{% endblock %}
+{% block breadcrumb %}Médicos / Especialidades Médicas{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'vendor/datatables/jquery.dataTables.min.css' %}">
+<link rel="stylesheet" href="{% static 'vendor/datatables/buttons.dataTables.min.css' %}">
+<link rel="stylesheet" href="{% static 'vendor/datatables/responsive.dataTables.min.css' %}">
+<link rel="stylesheet" href="{% static 'css/libs/datatables.css' %}?v=1.0.9">
+<style>
+    /* Ocultar el buscador nativo de DataTables para usar nuestra barra unificada */
+    #list-view-container .dataTables_filter {
+        display: none;
+    }
+    #tabla-especialidades {
+        width: 100% !important;
+    }
+    #list-view-container .dataTables_wrapper {
+        width: 100% !important;
+    }
+
+
+
+    /* Botones de acción circular en tarjeta */
+    .btn-action-icon {
+        width: 32px;
+        height: 32px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.8rem;
+        flex-shrink: 0;
+    }
+
+    /* Swatches de Color Estilo Google Calendar / M3 */
+    .color-swatch-btn {
+        width: 28px;
+        height: 28px;
+        border-radius: 9999px;
+        border: 2px solid transparent;
+        transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        padding: 0;
+    }
+    .color-swatch-btn:hover {
+        transform: scale(1.15);
+    }
+    .color-swatch-btn.active-swatch {
+        box-shadow: 0 0 0 2px var(--card-bg, #ffffff), 0 0 0 4px var(--color-primary, #059669);
+        transform: scale(1.1);
+    }
+
+    /* Tarjetas Interactivas de Selección de Médicos */
+    .doctor-select-card {
+        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        user-select: none;
+        cursor: pointer;
+    }
+    .doctor-select-card:hover {
+        transform: translateY(-1px);
+        border-color: rgba(var(--color-primary-rgb, 13 148 136), 0.4);
+    }
+    .doctor-select-card.selected {
+        border-color: var(--color-primary, #059669) !important;
+        background-color: rgba(var(--color-primary-rgb, 13 148 136), 0.08) !important;
+        box-shadow: 0 2px 8px rgba(var(--color-primary-rgb, 13 148 136), 0.15);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6 pt-2">
+
+    <!-- CONTENEDOR PRINCIPAL (IDÉNTICO A CONSULTORIOS Y SALAS DE ATENCIÓN) -->
+    <div class="p-5 sm:p-6 md:p-7 rounded-3xl bg-card border border-card shadow-sm space-y-6">
+        
+        <!-- 1. Encabezado Principal -->
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-card pb-5">
+            <div class="flex items-start sm:items-center gap-4">
+                <div class="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center text-xl shrink-0 border border-primary/20">
+                    <i class="fa-solid fa-stethoscope"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2.5 flex-wrap">
+                        <h1 class="text-base sm:text-lg font-bold text-title-custom tracking-tight m-0">
+                            Especialidades Médicas y Asignación de Profesionales
+                        </h1>
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-primary/10 text-primary border border-primary/20 flex items-center gap-1.5">
+                            <i class="fa-solid fa-hospital text-[10px]"></i> {{ clinica_actual.nombre|default:"Centro Médico Escóbar" }}
+                        </span>
+                    </div>
+                    <p class="text-xs text-muted-custom mt-1 m-0">
+                        Administre las especialidades de atención clínica y asigne a los médicos autorizados para cada área.
+                    </p>
+                </div>
+            </div>
+            
+            {% if is_admin %}
+            <div class="flex items-center gap-2.5 flex-wrap">
+                <button type="button" id="btn-nueva-especialidad" onclick="abrirModalCrearEspecialidad()" class="btn btn-primary px-4 py-2.5 rounded-xl text-xs font-bold shadow-sm flex items-center justify-center gap-2 border-0 transition-all cursor-pointer">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>Nueva Especialidad</span>
+                </button>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Pestañas de Navegación (Operativas vs Papelera) -->
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 border-b border-card pb-4">
+            <a href="{% url 'medico_especialidades' %}" class="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center justify-between sm:justify-start gap-2 border {% if not estado_actual %}bg-primary text-white border-primary shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-card hover:bg-primary/10 hover:text-primary{% endif %}">
+                <span class="flex items-center gap-2"><i class="fa-solid fa-stethoscope text-xs"></i> Especialidades Operativas</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if not estado_actual %}bg-white/20 text-white{% else %}bg-primary/10 text-primary{% endif %}">{{ total_especialidades }}</span>
+            </a>
+
+            {% if is_admin %}
+            <a href="?estado=papelera" class="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center justify-between sm:justify-start gap-2 border {% if estado_actual == 'papelera' %}bg-rose-600 text-white border-rose-600 shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-card hover:bg-rose-500/10 hover:text-rose-600{% endif %}">
+                <span class="flex items-center gap-2"><i class="fa-solid fa-trash-can text-xs"></i> Papelera</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if estado_actual == 'papelera' %}bg-white/20 text-white{% else %}bg-rose-500/10 text-rose-600{% endif %}">{{ papelera_count }}</span>
+            </a>
+            {% endif %}
+        </div>
+
+        {% if estado_actual == 'papelera' %}
+        <!-- VISTA DE PAPELERA DE RECICLAJE (SOLO ADMIN) -->
+        <div class="space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm font-black text-rose-600 dark:text-rose-400 uppercase tracking-wider m-0 flex items-center gap-2">
+                    <i class="fa-solid fa-trash-can"></i> Especialidades en Papelera de Reciclaje
+                </h3>
+                <span class="text-xs text-muted-custom font-semibold">{{ especialidades|length }} en papelera</span>
+            </div>
+            {% if especialidades %}
+                <div class="overflow-x-auto w-full">
+                    <table class="table table-hover align-middle w-full min-w-[700px]">
+                        <thead>
+                            <tr class="border-b border-card">
+                                <th class="py-3 px-4 text-xs font-bold uppercase tracking-wider text-muted-custom text-start">ID</th>
+                                <th class="py-3 px-4 text-xs font-bold uppercase tracking-wider text-muted-custom text-start">Especialidad</th>
+                                <th class="py-3 px-4 text-xs font-bold uppercase tracking-wider text-muted-custom text-start">Código</th>
+                                <th class="py-3 px-4 text-xs font-bold uppercase tracking-wider text-muted-custom text-start">Fecha Eliminación</th>
+                                <th class="py-3 px-4 text-xs font-bold uppercase tracking-wider text-muted-custom text-end">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for esp in especialidades %}
+                            <tr class="border-b border-card hover:bg-slate-500/5">
+                                <td class="py-3 px-4 font-mono font-semibold text-muted-custom">#{{ esp.id }}</td>
+                                <td class="py-3 px-4 font-black text-title-custom">
+                                    <div class="flex items-center gap-2">
+                                        <span class="w-3 h-3 rounded-full shrink-0" style="background-color: {{ esp.color|default:'#059669' }};"></span>
+                                        <span>{{ esp.nombre }}</span>
+                                    </div>
+                                </td>
+                                <td class="py-3 px-4 text-xs font-mono font-semibold text-subtitle-custom">{{ esp.codigo|default:"-" }}</td>
+                                <td class="py-3 px-4 text-xs text-muted-custom font-semibold">{{ esp.fecha_eliminacion|date:"d/m/Y H:i"|default:"-" }}</td>
+                                <td class="py-3 px-4 text-end">
+                                    <button type="button" onclick="restaurarEspecialidad({{ esp.id }}, '{{ esp.nombre|escapejs }}')" class="btn btn-sm btn-outline-success rounded-xl text-xs font-black px-3 py-1.5 inline-flex items-center gap-1.5 shadow-xs">
+                                        <i class="fa-solid fa-trash-arrow-up"></i> Restaurar
+                                    </button>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="text-center p-8 text-slate-400">
+                    <i class="fa-solid fa-trash-can text-3xl mb-2 opacity-40"></i>
+                    <p class="text-xs font-bold uppercase tracking-wider">La papelera de especialidades está vacía</p>
+                </div>
+            {% endif %}
+        </div>
+        {% else %}
+        <!-- 2. Barra de Búsqueda, Filtros y Switcher de Vista (Tarjetas vs DataTable) -->
+        <div class="p-4 rounded-2xl bg-slate-500/5 border border-card space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                
+                <!-- Buscador Unificado en Vivo -->
+                <div class="flex items-center gap-2 flex-1 max-w-xl">
+                    <div class="relative flex-1">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-muted-custom">
+                            <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                        </div>
+                        <input type="text" id="buscador-especialidades" 
+                               placeholder="Buscar por especialidad, código, descripción o médico asignado..." 
+                               class="form-input w-full pl-9 pr-8 py-2 text-xs rounded-xl bg-card border-card focus:border-primary">
+                        <button type="button" id="btn-clear-search" class="hidden absolute inset-y-0 right-0 pr-3 flex items-center text-muted-custom hover:text-title-custom text-xs">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+
+                    <div class="w-full sm:w-52">
+                        <select id="filtro-estado" class="form-select w-full px-3 py-2 text-xs rounded-xl bg-card border-card">
+                            <option value="">Todos los estados ({{ especialidades|length }})</option>
+                            <option value="activo">Solo Activas ({{ activas_count }})</option>
+                            <option value="inactivo">Solo Pausadas ({{ total_especialidades|add:"-"|add:activas_count }})</option>
+                        </select>
+                    </div>
+
+                    <button type="button" id="btn-reset-filtros" class="hidden px-3 py-2 rounded-xl text-xs font-semibold border border-card bg-card text-muted-custom hover:text-primary transition-colors shrink-0 cursor-pointer">
+                        <i class="fa-solid fa-rotate-left"></i> Restablecer
+                    </button>
+                </div>
+
+                <!-- Switcher de Vista: Tarjeta vs Lista -->
+                <div class="flex items-center justify-between sm:justify-end gap-2">
+                    <span id="contador-resultados" class="text-[11px] font-semibold text-muted-custom mr-1">
+                        Mostrando {{ especialidades|length }} especialidad{{ especialidades|length|pluralize:"es" }}
+                    </span>
+                    <div class="flex items-center gap-1 bg-card p-1 rounded-xl border border-card shrink-0">
+                        <button type="button" id="btn-toggle-grid" class="px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer">
+                            <i class="fa-solid fa-grip"></i> <span>Tarjeta</span>
+                        </button>
+                        <button type="button" id="btn-toggle-list" class="px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer">
+                            <i class="fa-solid fa-list-ul"></i> <span>Lista</span>
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- 3A. VISTA EN CUADRÍCULA (TARJETAS CLÍNICAS INTELIGENTES)   -->
+        <!-- ========================================================= -->
+        <div id="grid-view-container">
+            {% if especialidades %}
+            <div id="grid-cards-wrapper" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                {% for esp in especialidades %}
+                {% with medicos=esp.medicos.all %}
+                <div class="especialidad-item bg-card border border-card rounded-2xl p-4 shadow-xs hover:shadow-md hover:border-primary/40 transition-all duration-200 flex flex-col justify-between group relative {% if not esp.activo %}opacity-75 bg-slate-500/5{% endif %}"
+                     data-search="{{ esp.nombre|lower }} {{ esp.codigo|default:''|lower }} {{ esp.descripcion|default:''|lower }} {% for m in medicos %}{{ m.persona.get_nombre_completo|lower }} {{ m.persona.numero_documento }} {% endfor %}"
+                     data-status="{% if esp.activo %}activo{% else %}inactivo{% endif %}">
+                    
+                    <div>
+                        <!-- Cabecera de tarjeta: Color distintivo + Código + Estado -->
+                        <div class="flex items-center justify-between gap-2 mb-3">
+                            <div class="flex items-center gap-1.5 min-w-0">
+                                <span class="w-3 h-3 rounded-full shrink-0 shadow-xs" style="background-color: {{ esp.color|default:'#059669' }};"></span>
+                                {% if esp.slug == 'consulta-general' or 'general' in esp.nombre|lower %}
+                                <span class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-primary-rgba text-primary border border-primary/20 truncate">
+                                    Servicio Base
+                                </span>
+                                {% elif esp.codigo %}
+                                <span class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-slate-500/10 text-subtitle-custom border border-card font-mono truncate">
+                                    {{ esp.codigo }}
+                                </span>
+                                {% else %}
+                                <span class="text-[10px] font-bold text-muted-custom uppercase">Especialidad</span>
+                                {% endif %}
+                            </div>
+
+                            {% if esp.activo %}
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center gap-1 shrink-0">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Activa
+                                </span>
+                            {% else %}
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center gap-1 shrink-0">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Pausada
+                                </span>
+                            {% endif %}
+                        </div>
+
+                        <!-- Nombre y Descripción -->
+                        <div class="my-2 space-y-1">
+                            <h3 class="text-sm font-black text-title-custom m-0 truncate group-hover:text-primary transition-colors" title="{{ esp.nombre }}">
+                                {{ esp.nombre }}
+                            </h3>
+                            <p class="text-[11px] text-muted-custom m-0 line-clamp-2 leading-relaxed">
+                                {{ esp.descripcion|default:"Sin descripción clínica registrada." }}
+                            </p>
+                        </div>
+
+                        <!-- Médicos Asignados en Tarjeta (Solo Cantidad + Ver médicos) -->
+                        <div class="pt-3 mt-3 border-t border-card flex items-center justify-between gap-2">
+                            <div>
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-muted-custom block">Médicos Asignados</span>
+                                {% if medicos %}
+                                    <span class="inline-flex items-center gap-1.5 text-xs font-black text-title-custom mt-0.5">
+                                        <i class="fa-solid fa-user-doctor text-primary text-[11px]"></i>
+                                        <span>{{ medicos|length }} profesional{{ medicos|length|pluralize:"es" }}</span>
+                                    </span>
+                                {% else %}
+                                    <span class="inline-flex items-center gap-1 text-xs font-bold text-amber-600 dark:text-amber-400 mt-0.5">
+                                        <i class="fa-solid fa-triangle-exclamation text-[10px]"></i> Sin asignar
+                                    </span>
+                                {% endif %}
+                            </div>
+
+                            <button type="button" onclick="abrirModalAsignarMedicos({{ esp.id }}, '{{ esp.nombre|escapejs }}', [{% for m in medicos %}{{ m.id }}{% if not forloop.last %},{% endif %}{% endfor %}])"
+                                    class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-500/5 hover:bg-primary hover:text-white border border-card text-subtitle-custom transition-all flex items-center gap-1.5 shrink-0 cursor-pointer"
+                                    title="Ver o asignar profesionales para esta especialidad">
+                                <i class="fa-solid fa-users-viewfinder text-[11px]"></i>
+                                <span>Ver médicos</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Barra de Acciones de Tarjeta -->
+                    {% if is_admin %}
+                    <div class="flex items-center gap-1.5 pt-3 mt-3 border-t border-card">
+                        <button type="button" class="flex-1 py-1.5 px-3 rounded-xl text-xs font-semibold bg-slate-500/5 hover:bg-primary hover:text-white text-subtitle-custom border border-card transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                                onclick="abrirModalEditarEspecialidad({{ esp.id }}, '{{ esp.nombre|escapejs }}', '{{ esp.codigo|default:''|escapejs }}', '{{ esp.descripcion|default:''|escapejs }}', '{{ esp.color|default:'#059669'|escapejs }}', {{ esp.activo|lower }}, [{% for m in medicos %}{{ m.id }}{% if not forloop.last %},{% endif %}{% endfor %}])">
+                            <i class="fa-solid fa-pen-to-square text-[11px]"></i> Editar
+                        </button>
+
+                        <button type="button" onclick="toggleEstadoEspecialidad({{ esp.id }}, '{{ esp.nombre|escapejs }}', {{ esp.activo|lower }})"
+                                class="btn-action-icon rounded-xl transition-all cursor-pointer {% if esp.activo %}bg-emerald-500/10 hover:bg-amber-500 hover:text-white text-emerald-600 border border-emerald-500/20{% else %}bg-slate-500/10 hover:bg-emerald-600 hover:text-white text-slate-500 border border-slate-500/20{% endif %}"
+                                title="{% if esp.activo %}Pausar especialidad{% else %}Reactivar especialidad{% endif %}">
+                            <i class="fa-solid {% if esp.activo %}fa-toggle-on{% else %}fa-toggle-off{% endif %}"></i>
+                        </button>
+
+                        {% if esp.slug == 'consulta-general' or 'general' in esp.nombre|lower %}
+                        <span class="btn-action-icon rounded-xl bg-slate-500/10 text-slate-400 border border-slate-500/20" title="Servicio base protegido (No eliminable)">
+                            <i class="fa-solid fa-shield-halved text-xs"></i>
+                        </span>
+                        {% elif not esp.activo %}
+                        <button type="button" onclick="eliminarEspecialidad({{ esp.id }}, '{{ esp.nombre|escapejs }}')"
+                                class="btn-action-icon rounded-xl bg-rose-500/10 hover:bg-rose-600 hover:text-white text-rose-600 dark:text-rose-400 border border-rose-500/20 transition-all cursor-pointer"
+                                title="Mover a Papelera">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+                {% endwith %}
+                {% endfor %}
+            </div>
+
+            <!-- Aviso cuando el filtro no encuentra coincidencias en tarjetas -->
+            <div id="grid-no-results" class="hidden py-10 px-4 text-center rounded-2xl bg-slate-500/5 border border-dashed border-card mt-2">
+                <i class="fa-solid fa-filter-circle-xmark text-2xl text-muted-custom mb-2"></i>
+                <h4 class="text-sm font-bold text-title-custom m-0">Sin coincidencias para este filtro</h4>
+                <p class="text-xs text-muted-custom mt-1 mb-3">No se encontraron especialidades con los criterios seleccionados.</p>
+                <button type="button" onclick="resetearFiltros()" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-primary text-white border-0 cursor-pointer">
+                    Mostrar todas las especialidades
+                </button>
+            </div>
+            {% else %}
+            <div class="py-12 px-4 text-center rounded-2xl bg-slate-500/5 border border-dashed border-card">
+                <div class="w-14 h-14 rounded-2xl bg-primary/10 text-primary mx-auto flex items-center justify-center text-xl mb-3">
+                    <i class="fa-solid fa-stethoscope"></i>
+                </div>
+                <h4 class="text-sm font-bold text-title-custom mb-1">Aún no hay especialidades médicas registradas</h4>
+                <p class="text-xs text-muted-custom max-w-md mx-auto mb-4">
+                    Registre las especialidades médicas de la institución y asigne a los profesionales de la salud correspondientes.
+                </p>
+                {% if is_admin %}
+                <button type="button" class="btn btn-sm btn-primary px-4 py-2 rounded-xl text-xs font-bold" onclick="abrirModalCrearEspecialidad()">
+                    <i class="fa-solid fa-plus mr-1"></i> Registrar Primera Especialidad
+                </button>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- 3B. VISTA EN LISTA (DATATABLES COMPLETO Y ORDENABLE)       -->
+        <!-- ========================================================= -->
+        <div id="list-view-container" class="hidden">
+            {% if especialidades %}
+            <div class="overflow-x-auto w-full">
+                <table id="tabla-especialidades" class="table table-hover align-middle w-full" style="width: 100% !important;">
+                    <thead>
+                        <tr class="border-b border-card text-[11px] font-semibold text-muted-custom uppercase tracking-wider">
+                            <th class="py-3 px-4 w-[6%]">ID</th>
+                            <th class="py-3 px-4 w-[32%]">Especialidad</th>
+                            <th class="py-3 px-4 w-[12%] text-center">Código</th>
+                            <th class="py-3 px-4 w-[28%]">Médicos Asignados</th>
+                            <th class="py-3 px-4 w-[10%] text-center">Estado</th>
+                            <th class="py-3 px-4 w-[12%] text-end">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-card text-xs">
+                        {% for esp in especialidades %}
+                        {% with medicos=esp.medicos.all %}
+                        <tr class="especialidad-row hover:bg-slate-500/5 transition-colors"
+                            data-search="{{ esp.nombre|lower }} {{ esp.codigo|default:''|lower }} {{ esp.descripcion|default:''|lower }} {% for m in medicos %}{{ m.persona.get_nombre_completo|lower }} {{ m.persona.numero_documento }} {% endfor %}"
+                            data-status="{% if esp.activo %}activo{% else %}inactivo{% endif %}">
+                            
+                            <td class="py-3 px-4 font-mono font-semibold text-muted-custom" data-order="{{ esp.id }}">
+                                #{{ esp.id }}
+                            </td>
+
+                            <td class="py-3 px-4">
+                                <div class="flex items-center gap-3">
+                                    <span class="w-3.5 h-3.5 rounded-full shrink-0 shadow-xs ring-1 ring-white/20" style="background-color: {{ esp.color|default:'#059669' }};"></span>
+                                    <div>
+                                        <span class="font-bold text-title-custom block">{{ esp.nombre }}</span>
+                                        <span class="text-[11px] text-muted-custom block line-clamp-1 max-w-sm">{{ esp.descripcion|default:"Sin descripción registrada." }}</span>
+                                    </div>
+                                </div>
+                            </td>
+
+                            <td class="py-3 px-4 text-center">
+                                {% if esp.codigo %}
+                                    <span class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-slate-500/10 text-subtitle-custom border border-card font-mono">
+                                        {{ esp.codigo }}
+                                    </span>
+                                {% else %}
+                                    <span class="text-xs text-muted-custom font-mono">-</span>
+                                {% endif %}
+                            </td>
+
+                            <td class="py-3 px-4">
+                                <div class="flex items-center justify-between gap-2">
+                                    <div>
+                                        {% if medicos %}
+                                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold bg-primary/10 text-primary border border-primary/20">
+                                                <i class="fa-solid fa-user-doctor text-[11px]"></i>
+                                                <span>{{ medicos|length }} médico{{ medicos|length|pluralize }}</span>
+                                            </span>
+                                        {% else %}
+                                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                                                <i class="fa-solid fa-triangle-exclamation text-[10px]"></i>
+                                                <span>0 médicos</span>
+                                            </span>
+                                        {% endif %}
+                                    </div>
+
+                                    <button type="button" onclick="abrirModalAsignarMedicos({{ esp.id }}, '{{ esp.nombre|escapejs }}', [{% for m in medicos %}{{ m.id }}{% if not forloop.last %},{% endif %}{% endfor %}])"
+                                            class="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-slate-500/5 hover:bg-primary hover:text-white border border-card text-subtitle-custom transition-all flex items-center gap-1 shrink-0 cursor-pointer"
+                                            title="Ver o asignar profesionales para esta especialidad">
+                                        <i class="fa-solid fa-users-viewfinder text-[11px]"></i>
+                                        <span>Ver médicos</span>
+                                    </button>
+                                </div>
+                            </td>
+
+                            <td class="py-3 px-4 text-center">
+                                {% if esp.activo %}
+                                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 inline-flex items-center gap-1">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Activa
+                                    </span>
+                                {% else %}
+                                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 inline-flex items-center gap-1">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Pausada
+                                    </span>
+                                {% endif %}
+                            </td>
+
+                            <td class="py-3 px-4 text-end">
+                                {% if is_admin %}
+                                <div class="flex items-center justify-end gap-1">
+                                    <button type="button" onclick="abrirModalEditarEspecialidad({{ esp.id }}, '{{ esp.nombre|escapejs }}', '{{ esp.codigo|default:''|escapejs }}', '{{ esp.descripcion|default:''|escapejs }}', '{{ esp.color|default:'#059669'|escapejs }}', {{ esp.activo|lower }}, [{% for m in medicos %}{{ m.id }}{% if not forloop.last %},{% endif %}{% endfor %}])"
+                                            class="p-1.5 rounded-lg text-subtitle-custom hover:text-primary hover:bg-primary/10 transition-colors" title="Editar">
+                                        <i class="fa-solid fa-pen-to-square"></i>
+                                    </button>
+                                    <button type="button" onclick="toggleEstadoEspecialidad({{ esp.id }}, '{{ esp.nombre|escapejs }}', {{ esp.activo|lower }})"
+                                            class="p-1.5 rounded-lg text-subtitle-custom hover:text-amber-600 hover:bg-amber-500/10 transition-colors" title="{% if esp.activo %}Pausar{% else %}Activar{% endif %}">
+                                        <i class="fa-solid fa-power-off"></i>
+                                    </button>
+                                    {% if esp.slug == 'consulta-general' or 'general' in esp.nombre|lower %}
+                                    <span class="p-1.5 rounded-lg text-slate-400" title="Servicio base protegido">
+                                        <i class="fa-solid fa-shield-halved"></i>
+                                    </span>
+                                    {% elif not esp.activo %}
+                                    <button type="button" onclick="eliminarEspecialidad({{ esp.id }}, '{{ esp.nombre|escapejs }}')"
+                                            class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 transition-colors" title="Mover a Papelera">
+                                        <i class="fa-solid fa-trash-can"></i>
+                                    </button>
+                                    {% endif %}
+                                </div>
+                                {% else %}
+                                <span class="text-[11px] text-muted-custom">Solo lectura</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endwith %}
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+
+    </div>
+
+</div>
+
+<!-- ============================================================================== -->
+<!-- MODAL: CREAR / EDITAR ESPECIALIDAD MÉDICA                                      -->
+<!-- ============================================================================== -->
+<div class="modal fade" id="modalEspecialidad" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content bg-card border border-card rounded-3xl shadow-2xl overflow-hidden">
+            
+            <!-- Modal Header -->
+            <div class="modal-header border-b border-card px-6 py-4 flex items-center justify-between bg-card">
+                <div>
+                    <h5 class="modal-title text-base font-bold text-title-custom m-0 tracking-tight" id="modal-esp-title">
+                        Nueva Especialidad Médica
+                    </h5>
+                    <p class="text-xs text-muted-custom m-0 mt-0.5">Defina el nombre, código y asigne los médicos autorizados de la clínica.</p>
+                </div>
+                <button type="button" class="text-muted-custom hover:text-title-custom border-0 bg-transparent text-lg p-1" data-bs-dismiss="modal">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="form-guardar-especialidad" onsubmit="guardarEspecialidad(event)">
+                {% csrf_token %}
+                <input type="hidden" name="especialidad_id" id="input-esp-id" value="">
+
+                <div class="modal-body p-6 space-y-5 bg-card max-h-[75vh] overflow-y-auto">
+                    
+                    <!-- Fila 1: Nombre de Especialidad y Código Corto -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div class="sm:col-span-2 space-y-1.5">
+                            <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom">
+                                Nombre de la Especialidad *
+                            </label>
+                            <input type="text" name="nombre" id="input-nombre-esp" required
+                                   class="form-input w-full px-4 py-2.5 text-xs rounded-xl bg-card border-card focus:border-primary"
+                                   placeholder="Ej: Pediatría, Cardiología, Odontología General...">
+                        </div>
+                        <div class="space-y-1.5">
+                            <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom">
+                                Código Corto
+                            </label>
+                            <input type="text" name="codigo" id="input-codigo-esp" maxlength="20"
+                                   class="form-input w-full px-4 py-2.5 text-xs rounded-xl bg-card border-card uppercase font-mono"
+                                   placeholder="Ej: PED, CARD">
+                        </div>
+                    </div>
+
+                    <!-- Fila 2: Descripción Clínica -->
+                    <div class="space-y-1.5">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom">
+                            Descripción / Alcance Clínico
+                        </label>
+                        <textarea name="descripcion" id="input-descripcion-esp" rows="2"
+                                  class="form-input w-full px-4 py-2.5 text-xs rounded-xl bg-card border-card focus:border-primary"
+                                  placeholder="Detalle los servicios, consultas y tratamientos que cubre esta especialidad médica..."></textarea>
+                    </div>
+
+                    <!-- Fila 3: Color Distintivo (Estilo Paleta Google / Sistema Limpio sin Íconos) -->
+                    <div class="space-y-2 p-4 rounded-2xl bg-slate-500/5 border border-card">
+                        <div class="flex items-center justify-between">
+                            <label class="text-xs font-bold text-title-custom flex items-center gap-1.5 m-0">
+                                <i class="fa-solid fa-palette text-primary"></i> Color Identificador de la Especialidad
+                            </label>
+                            <div class="flex items-center gap-2">
+                                <span id="color-name-label" class="text-[11px] font-bold text-muted-custom">Esmeralda Clínico</span>
+                                <span id="color-preview-pill" class="w-4 h-4 rounded-full shadow-xs inline-block" style="background-color: #059669;"></span>
+                            </div>
+                        </div>
+
+                        <!-- Paleta de Colores Clínicos Redondos con Checkmark Activo -->
+                        <div class="flex items-center gap-2.5 flex-wrap pt-1" id="swatch-container">
+                            <button type="button" class="color-swatch-btn active-swatch bg-[#059669]" data-color="#059669" data-name="Esmeralda Clínico" onclick="seleccionarSwatch(this)" title="Esmeralda Clínico">
+                                <i class="fa-solid fa-check text-white text-[10px]"></i>
+                            </button>
+                            <button type="button" class="color-swatch-btn bg-[#0284c7]" data-color="#0284c7" data-name="Azul Médico" onclick="seleccionarSwatch(this)" title="Azul Médico"></button>
+                            <button type="button" class="color-swatch-btn bg-[#2563eb]" data-color="#2563eb" data-name="Azul Cobalto" onclick="seleccionarSwatch(this)" title="Azul Cobalto"></button>
+                            <button type="button" class="color-swatch-btn bg-[#7c3aed]" data-color="#7c3aed" data-name="Púrpura Diagnóstico" onclick="seleccionarSwatch(this)" title="Púrpura Diagnóstico"></button>
+                            <button type="button" class="color-swatch-btn bg-[#db2777]" data-color="#db2777" data-name="Rosa Salud" onclick="seleccionarSwatch(this)" title="Rosa Salud"></button>
+                            <button type="button" class="color-swatch-btn bg-[#e11d48]" data-color="#e11d48" data-name="Rojo Quirúrgico" onclick="seleccionarSwatch(this)" title="Rojo Quirúrgico"></button>
+                            <button type="button" class="color-swatch-btn bg-[#ea580c]" data-color="#ea580c" data-name="Naranja Consulta" onclick="seleccionarSwatch(this)" title="Naranja Consulta"></button>
+                            <button type="button" class="color-swatch-btn bg-[#d97706]" data-color="#d97706" data-name="Ámbar Odontología" onclick="seleccionarSwatch(this)" title="Ámbar Odontología"></button>
+                            <button type="button" class="color-swatch-btn bg-[#0d9488]" data-color="#0d9488" data-name="Teal / Cuidados" onclick="seleccionarSwatch(this)" title="Teal / Cuidados"></button>
+                            <button type="button" class="color-swatch-btn bg-[#475569]" data-color="#475569" data-name="Pizarra Neutral" onclick="seleccionarSwatch(this)" title="Pizarra Neutral"></button>
+
+                            <!-- Selector Libre Hexagonal -->
+                            <div class="flex items-center gap-1.5 ml-1 pl-2 border-l border-card">
+                                <input type="color" id="input-color-picker" value="#059669" 
+                                       class="w-7 h-7 rounded-full border-0 cursor-pointer bg-transparent p-0" 
+                                       title="Color personalizado" onchange="seleccionarColorCustom(this.value)">
+                                <span class="text-[10px] text-muted-custom font-mono">Personalizado</span>
+                            </div>
+                        </div>
+                        <input type="hidden" name="color" id="input-color-final" value="#059669">
+                    </div>
+
+                    <!-- Fila 4: ASIGNACIÓN DE MÉDICOS (UX/UI PROFESIONAL MEJORADA) -->
+                    <div class="space-y-3 pt-1">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-card pb-2">
+                            <div>
+                                <label class="text-xs font-bold uppercase tracking-wider text-title-custom m-0 flex items-center gap-2">
+                                    <i class="fa-solid fa-user-doctor text-primary"></i> Asignar Médicos a esta Especialidad
+                                </label>
+                                <span class="text-[11px] text-muted-custom font-normal block mt-0.5">
+                                    Haga clic en los médicos para agregarlos o quitarlos de esta especialidad.
+                                </span>
+                            </div>
+
+                            <div class="flex items-center gap-2">
+                                <span id="badge-medicos-seleccionados-count" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary border border-primary/20">
+                                    0 seleccionados
+                                </span>
+                                <button type="button" class="text-primary hover:underline font-bold text-xs border-0 bg-transparent cursor-pointer" onclick="toggleTodosMedicosModal()">
+                                    Seleccionar Todos
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Grid de Tarjetas Interactivas de Médicos (Estilo M3) -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-56 overflow-y-auto pr-1" id="grid-medicos-modal">
+                            {% for med in medicos_disponibles %}
+                            <div class="doctor-select-card p-3 rounded-2xl border border-card bg-slate-500/5 flex items-center justify-between gap-3"
+                                 onclick="toggleDoctorCard(this)"
+                                 data-medico-id="{{ med.id }}">
+                                
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <!-- Avatar del Médico -->
+                                    {% if med.persona.foto_perfil %}
+                                        <img src="{{ med.persona.foto_perfil.url }}" class="w-10 h-10 rounded-full object-cover shrink-0 border border-card shadow-xs">
+                                    {% else %}
+                                        <div class="w-10 h-10 rounded-full bg-primary/15 text-primary font-black text-xs flex items-center justify-center shrink-0 border border-primary/20 shadow-xs">
+                                            {{ med.persona.nombres|slice:":1"|default:"D" }}{{ med.persona.apellido_paterno|slice:":1"|default:"R" }}
+                                        </div>
+                                    {% endif %}
+
+                                    <!-- Datos del Médico -->
+                                    <div class="min-w-0">
+                                        <span class="font-bold text-xs text-title-custom block truncate">
+                                            Dr. {{ med.persona.get_nombre_completo|default:med.email }}
+                                        </span>
+                                        <div class="flex items-center gap-2 mt-0.5">
+                                            <span class="text-[10px] text-muted-custom font-mono">
+                                                CI: {{ med.persona.numero_documento|default:"Sin doc" }}
+                                            </span>
+                                            <span class="text-[9px] uppercase font-bold text-primary bg-primary/10 px-1.5 py-0.2 rounded">
+                                                Médico
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Checkbox / Indicador Circular Activo -->
+                                <div class="doctor-check-circle w-6 h-6 rounded-full border-2 border-slate-300 dark:border-slate-600 bg-transparent flex items-center justify-center text-xs shrink-0 transition-all">
+                                    <i class="fa-solid fa-check text-white text-[10px] hidden"></i>
+                                </div>
+
+                                <!-- Input oculto para el envío del formulario -->
+                                <input type="checkbox" name="medicos_ids" value="{{ med.id }}" class="hidden input-doctor-checkbox">
+                            </div>
+                            {% empty %}
+                            <div class="col-span-2 py-6 text-center text-xs text-muted-custom">
+                                No hay profesionales médicos registrados en el sistema.
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <!-- Fila 5: Estado Activo -->
+                    <div class="flex items-center justify-between p-3.5 rounded-2xl bg-slate-500/5 border border-card">
+                        <div>
+                            <span class="text-xs font-bold text-title-custom block">Especialidad Habilitada</span>
+                            <span class="text-[10px] text-muted-custom block">Disponible para asignación de turnos y emisión de fichas médicas.</span>
+                        </div>
+                        <div class="form-check form-switch m-0">
+                            <input type="checkbox" name="activo" id="input-activo-esp" class="form-check-input text-lg cursor-pointer" checked>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Modal Footer -->
+                <div class="modal-footer border-t border-card px-6 py-4 bg-slate-500/5 flex items-center justify-end gap-2">
+                    <button type="button" class="px-4 py-2 rounded-xl text-xs font-semibold border border-card text-subtitle-custom hover:bg-slate-500/10" data-bs-dismiss="modal">
+                        Cancelar
+                    </button>
+                    <button type="submit" id="btn-guardar-esp" class="btn btn-primary px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider shadow-sm border-0 flex items-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-floppy-disk"></i>
+                        <span>Guardar Especialidad</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================================== -->
+<!-- MODAL: ASIGNACIÓN RÁPIDA DE MÉDICOS A ESPECIALIDAD                             -->
+<!-- ============================================================================== -->
+<div class="modal fade" id="modalAsignarMedicos" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered modal-md">
+        <div class="modal-content bg-card border border-card rounded-3xl shadow-2xl overflow-hidden">
+            
+            <div class="modal-header border-b border-card px-6 py-4 flex items-center justify-between bg-card">
+                <div>
+                    <h5 class="modal-title text-base font-bold text-title-custom m-0 tracking-tight flex items-center gap-2">
+                        <i class="fa-solid fa-user-doctor text-primary"></i>
+                        <span>Médicos de la Especialidad</span>
+                    </h5>
+                    <div class="flex items-center gap-2 mt-1">
+                        <p class="text-xs text-muted-custom m-0">
+                            Especialidad: <strong id="modal-asig-esp-nombre" class="text-primary uppercase font-black"></strong>
+                        </p>
+                        <span id="modal-asig-badge-count" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary border border-primary/20">
+                            0 asignados
+                        </span>
+                    </div>
+                </div>
+                <button type="button" class="text-muted-custom hover:text-title-custom border-0 bg-transparent text-lg p-1" data-bs-dismiss="modal">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="form-asignar-medicos" onsubmit="guardarAsignacionMedicos(event)">
+                {% csrf_token %}
+                <input type="hidden" id="asig-especialidad-id" value="">
+
+                <div class="modal-body p-6 space-y-4 bg-card">
+                    <!-- Buscador rápido dentro del modal -->
+                    <div class="relative">
+                        <input type="text" id="buscador-medicos-modal" placeholder="Filtrar médico por nombre o CI..."
+                               class="form-input w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-card border-card focus:border-primary"
+                               oninput="filtrarMedicosModal(this.value)">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-muted-custom text-xs"></i>
+                    </div>
+
+                    <!-- Píldoras de filtro: Todos vs Solo Asignados -->
+                    <div class="flex items-center justify-between gap-2 text-xs font-bold text-muted-custom px-1">
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" id="btn-asig-filtro-todos" onclick="filtrarPillModal('todos')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-primary text-white border-0 transition-all cursor-pointer">
+                                Todos ({{ medicos_disponibles|length }})
+                            </button>
+                            <button type="button" id="btn-asig-filtro-asignados" onclick="filtrarPillModal('asignados')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-500/10 text-subtitle-custom hover:bg-slate-500/20 border-0 transition-all cursor-pointer">
+                                Solo Asignados (<span id="txt-filtro-asig-count">0</span>)
+                            </button>
+                        </div>
+
+                        {% if is_admin %}
+                        <button type="button" class="text-primary hover:underline font-bold text-xs border-0 bg-transparent cursor-pointer" onclick="toggleTodosAsignacionRapida()">
+                            Alternar Todos
+                        </button>
+                        {% endif %}
+                    </div>
+
+                    <!-- Lista con Tarjetas Interactivas de Médicos -->
+                    <div class="space-y-2.5 max-h-64 overflow-y-auto pr-1" id="lista-asig-medicos">
+                        {% for med in medicos_disponibles %}
+                        <div class="doctor-select-card asig-med-item p-3 rounded-2xl border border-card bg-slate-500/5 flex items-center justify-between gap-3"
+                             onclick="toggleDoctorCard(this)"
+                             data-nombre="{{ med.persona.get_nombre_completo|lower }} {{ med.persona.numero_documento }}">
+                            
+                            <div class="flex items-center gap-3 min-w-0">
+                                {% if med.persona.foto_perfil %}
+                                    <img src="{{ med.persona.foto_perfil.url }}" class="w-9 h-9 rounded-full object-cover shrink-0 border border-card shadow-xs">
+                                {% else %}
+                                    <div class="w-9 h-9 rounded-full bg-primary/15 text-primary font-black text-xs flex items-center justify-center shrink-0 border border-primary/20 shadow-xs">
+                                        {{ med.persona.nombres|slice:":1"|default:"D" }}{{ med.persona.apellido_paterno|slice:":1"|default:"R" }}
+                                    </div>
+                                {% endif %}
+                                <div class="min-w-0">
+                                    <span class="font-bold text-xs text-title-custom block truncate">
+                                        Dr. {{ med.persona.get_nombre_completo|default:med.email }}
+                                    </span>
+                                    <span class="text-[10px] text-muted-custom block font-mono">
+                                        CI: {{ med.persona.numero_documento|default:"Sin documento" }}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div class="doctor-check-circle w-6 h-6 rounded-full border-2 border-slate-300 dark:border-slate-600 bg-transparent flex items-center justify-center text-xs shrink-0 transition-all">
+                                <i class="fa-solid fa-check text-white text-[10px] hidden"></i>
+                            </div>
+
+                            <input type="checkbox" name="asig_medico_ids" value="{{ med.id }}" class="hidden input-doctor-checkbox">
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="modal-footer border-t border-card px-6 py-4 bg-slate-500/5 flex items-center justify-end gap-2">
+                    <button type="button" class="px-4 py-2 rounded-xl text-xs font-semibold border border-card text-subtitle-custom hover:bg-slate-500/10" data-bs-dismiss="modal">
+                        Cancelar
+                    </button>
+                    <button type="submit" id="btn-submit-asig" class="btn btn-primary px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider shadow-sm border-0 flex items-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-check-double"></i>
+                        <span>Guardar Asignación</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'vendor/datatables/jquery.dataTables.min.js' %}"></script>
+<script src="{% static 'vendor/datatables/dataTables.buttons.min.js' %}"></script>
+<script src="{% static 'vendor/datatables/buttons.html5.min.js' %}"></script>
+<script src="{% static 'vendor/datatables/buttons.print.min.js' %}"></script>
+<script src="{% static 'vendor/datatables/jszip.min.js' %}"></script>
+<script src="{% static 'js/datatables-config.js' %}?v=5.0.0"></script>
+<script>
+    let dtEspecialidades = null;
+    let modalEspObj = null;
+    let modalAsigObj = null;
+
+    // Estado reactivo de filtros en vivo (Idéntico a Consultorios)
+    const estadoFiltro = {
+        busqueda: '',
+        status: ''
+    };
+
+    document.addEventListener('DOMContentLoaded', function() {
+        modalEspObj = new bootstrap.Modal(document.getElementById('modalEspecialidad'));
+        modalAsigObj = new bootstrap.Modal(document.getElementById('modalAsignarMedicos'));
+
+        // Inicializar DataTable en la tabla de especialidades (sin botones de exportación, con paginación limpia)
+        if ($('#tabla-especialidades').length) {
+            dtEspecialidades = $('#tabla-especialidades').DataTable({
+                autoWidth: false,
+                pageLength: 10,
+                dom: '<"dt-header p-4 border-b border-card flex items-center justify-between gap-3 bg-slate-500/5"lf><"table-responsive w-full overflow-x-auto my-0"t><"dt-footer p-4 border-t border-card flex flex-col md:flex-row items-center justify-between gap-3 bg-slate-500/5"ip>',
+                buttons: [],
+                order: [[1, 'asc']], // Ordenar por nombre de Especialidad (Columna 1)
+                columnDefs: [
+                    { orderable: false, targets: [3, 5] } // Médicos (3) y Acciones (5) no ordenables
+                ]
+            });
+        }
+
+        // --- Alternar Vista Tarjetas vs DataTable (Idéntico a Consultorios) ---
+        const btnToggleGrid = $('#btn-toggle-grid');
+        const btnToggleList = $('#btn-toggle-list');
+        const gridView = $('#grid-view-container');
+        const listView = $('#list-view-container');
+
+        function setViewMode(mode) {
+            if (mode === 'list') {
+                gridView.addClass('hidden');
+                listView.removeClass('hidden');
+                btnToggleList.addClass('bg-primary text-white shadow-xs').removeClass('text-muted-custom');
+                btnToggleGrid.removeClass('bg-primary text-white shadow-xs').addClass('text-muted-custom');
+                localStorage.setItem('especialidades_view_mode', 'list');
+                if (dtEspecialidades) {
+                    dtEspecialidades.columns.adjust();
+                    setTimeout(() => dtEspecialidades.columns.adjust(), 50);
+                }
+            } else {
+                listView.addClass('hidden');
+                gridView.removeClass('hidden');
+                btnToggleGrid.addClass('bg-primary text-white shadow-xs').removeClass('text-muted-custom');
+                btnToggleList.removeClass('bg-primary text-white shadow-xs').addClass('text-muted-custom');
+                localStorage.setItem('especialidades_view_mode', 'grid');
+            }
+        }
+
+        setViewMode(localStorage.getItem('especialidades_view_mode') || 'grid');
+        btnToggleGrid.on('click', () => setViewMode('grid'));
+        btnToggleList.on('click', () => setViewMode('list'));
+
+        // --- Filtros en Vivo ---
+        $('#buscador-especialidades').on('input', function() {
+            estadoFiltro.busqueda = this.value.toLowerCase().trim();
+            $('#btn-clear-search').toggleClass('hidden', this.value.length === 0);
+            aplicarFiltros();
+        });
+
+        $('#btn-clear-search').on('click', function() {
+            $('#buscador-especialidades').val('');
+            $(this).addClass('hidden');
+            estadoFiltro.busqueda = '';
+            aplicarFiltros();
+        });
+
+        $('#filtro-estado').on('change', function() {
+            estadoFiltro.status = this.value;
+            aplicarFiltros();
+        });
+
+        $('#btn-reset-filtros').on('click', resetearFiltros);
+    });
+
+    // Aplicar filtros a ambas vistas (Tarjeta y Lista)
+    function aplicarFiltros() {
+        const query = estadoFiltro.busqueda;
+        const status = estadoFiltro.status;
+
+        const hayFiltros = query.length > 0 || status.length > 0;
+        $('#btn-reset-filtros').toggleClass('hidden', !hayFiltros);
+
+        // 1. Filtrar Tarjetas
+        let visiblesCount = 0;
+        $('.especialidad-item').each(function() {
+            const itemSearch = $(this).data('search') || '';
+            const itemStatus = $(this).data('status') || '';
+
+            const matchQuery = !query || itemSearch.includes(query);
+            const matchStatus = !status || itemStatus === status;
+
+            if (matchQuery && matchStatus) {
+                $(this).removeClass('hidden');
+                visiblesCount++;
+            } else {
+                $(this).addClass('hidden');
+            }
+        });
+
+        $('#grid-no-results').toggleClass('hidden', visiblesCount > 0);
+        $('#contador-resultados').text(`Mostrando ${visiblesCount} especialidad${visiblesCount !== 1 ? 'es' : ''}`);
+
+        // 2. Filtrar Lista (DataTable)
+        if (dtEspecialidades) {
+            dtEspecialidades.search(query);
+            if (status === 'activo') {
+                dtEspecialidades.column(4).search('Activa');
+            } else if (status === 'inactivo') {
+                dtEspecialidades.column(4).search('Pausada');
+            } else {
+                dtEspecialidades.column(4).search('');
+            }
+            dtEspecialidades.draw();
+        }
+    }
+
+    function resetearFiltros() {
+        $('#buscador-especialidades').val('');
+        $('#btn-clear-search').addClass('hidden');
+        $('#filtro-estado').val('');
+        estadoFiltro.busqueda = '';
+        estadoFiltro.status = '';
+        aplicarFiltros();
+    }
+
+    // =========================================================================
+    // UX INTERACTIVA: SELECCIÓN DE MÉDICOS EN TARJETAS
+    // =========================================================================
+    function toggleDoctorCard(cardEl) {
+        const checkbox = cardEl.querySelector('.input-doctor-checkbox');
+        const circle = cardEl.querySelector('.doctor-check-circle');
+        const checkIcon = circle.querySelector('i');
+
+        checkbox.checked = !checkbox.checked;
+        const isSelected = checkbox.checked;
+
+        cardEl.classList.toggle('selected', isSelected);
+        circle.classList.toggle('bg-primary', isSelected);
+        circle.classList.toggle('border-primary', isSelected);
+        circle.classList.toggle('shadow-xs', isSelected);
+        checkIcon.classList.toggle('hidden', !isSelected);
+
+        if (cardEl.closest('#grid-medicos-modal')) {
+            actualizarConteoMedicosModal();
+        } else if (cardEl.closest('#lista-asig-medicos')) {
+            actualizarConteoAsignacionRapida();
+            if (filtroModalActual === 'asignados' && !isSelected) {
+                cardEl.style.display = 'none';
+            }
+        }
+    }
+
+    function setDoctorCardState(cardEl, isSelected) {
+        const checkbox = cardEl.querySelector('.input-doctor-checkbox');
+        const circle = cardEl.querySelector('.doctor-check-circle');
+        const checkIcon = circle.querySelector('i');
+
+        checkbox.checked = isSelected;
+        cardEl.classList.toggle('selected', isSelected);
+        circle.classList.toggle('bg-primary', isSelected);
+        circle.classList.toggle('border-primary', isSelected);
+        circle.classList.toggle('shadow-xs', isSelected);
+        checkIcon.classList.toggle('hidden', !isSelected);
+    }
+
+    function actualizarConteoMedicosModal() {
+        const count = document.querySelectorAll('#grid-medicos-modal .input-doctor-checkbox:checked').length;
+        const badge = document.getElementById('badge-medicos-seleccionados-count');
+        if (badge) {
+            badge.textContent = `${count} seleccionado${count !== 1 ? 's' : ''}`;
+        }
+    }
+
+    function toggleTodosMedicosModal() {
+        const cards = document.querySelectorAll('#grid-medicos-modal .doctor-select-card');
+        const checkboxes = document.querySelectorAll('#grid-medicos-modal .input-doctor-checkbox');
+        const allSelected = Array.from(checkboxes).every(chk => chk.checked);
+
+        cards.forEach(card => setDoctorCardState(card, !allSelected));
+        actualizarConteoMedicosModal();
+    }
+
+    // =========================================================================
+    // COLOR SWATCH SELECTION (ESTILO GOOGLE / M3 LIMPIO)
+    // =========================================================================
+    function seleccionarSwatch(btnEl) {
+        const color = btnEl.dataset.color;
+        const name = btnEl.dataset.name;
+
+        $('.color-swatch-btn').removeClass('active-swatch').empty();
+        $(btnEl).addClass('active-swatch').html('<i class="fa-solid fa-check text-white text-[10px]"></i>');
+
+        document.getElementById('input-color-final').value = color;
+        document.getElementById('input-color-picker').value = color;
+        document.getElementById('color-name-label').textContent = name;
+        document.getElementById('color-preview-pill').style.backgroundColor = color;
+    }
+
+    function seleccionarColorCustom(hex) {
+        $('.color-swatch-btn').removeClass('active-swatch').empty();
+        document.getElementById('input-color-final').value = hex;
+        document.getElementById('color-name-label').textContent = `Color ${hex.toUpperCase()}`;
+        document.getElementById('color-preview-pill').style.backgroundColor = hex;
+    }
+
+    function setColorInModal(hex) {
+        let match = false;
+        $('.color-swatch-btn').each(function() {
+            if ($(this).data('color').toLowerCase() === (hex || '').toLowerCase()) {
+                seleccionarSwatch(this);
+                match = true;
+                return false;
+            }
+        });
+        if (!match) {
+            seleccionarColorCustom(hex || '#059669');
+        }
+    }
+
+    // =========================================================================
+    // MODAL CREAR / EDITAR
+    // =========================================================================
+    function abrirModalCrearEspecialidad() {
+        document.getElementById('form-guardar-especialidad').reset();
+        document.getElementById('input-esp-id').value = '';
+        document.getElementById('modal-esp-title').textContent = 'Nueva Especialidad Médica';
+        document.getElementById('input-activo-esp').checked = true;
+
+        setColorInModal('#059669');
+
+        // Desmarcar todos los médicos del grid
+        document.querySelectorAll('#grid-medicos-modal .doctor-select-card').forEach(card => {
+            setDoctorCardState(card, false);
+        });
+        actualizarConteoMedicosModal();
+
+        modalEspObj.show();
+    }
+
+    function abrirModalEditarEspecialidad(id, nombre, codigo, descripcion, color, activo, medicosIds) {
+        document.getElementById('input-esp-id').value = id;
+        document.getElementById('input-nombre-esp').value = nombre;
+        document.getElementById('input-codigo-esp').value = codigo;
+        document.getElementById('input-descripcion-esp').value = descripcion;
+        document.getElementById('input-activo-esp').checked = activo;
+        document.getElementById('modal-esp-title').textContent = `Editar Especialidad: ${nombre}`;
+
+        setColorInModal(color || '#059669');
+
+        const medSet = new Set(medicosIds.map(Number));
+        document.querySelectorAll('#grid-medicos-modal .doctor-select-card').forEach(card => {
+            const medId = parseInt(card.dataset.medicoId, 10);
+            setDoctorCardState(card, medSet.has(medId));
+        });
+        actualizarConteoMedicosModal();
+
+        modalEspObj.show();
+    }
+
+    function guardarEspecialidad(e) {
+        e.preventDefault();
+        const form = document.getElementById('form-guardar-especialidad');
+        const formData = new FormData(form);
+        const btn = document.getElementById('btn-guardar-esp');
+
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin mr-1"></i> Guardando...`;
+
+        fetch('{% url "especialidad_guardar" %}', {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(res => res.json())
+        .then(data => {
+            btn.disabled = false;
+            btn.innerHTML = `<i class="fa-solid fa-floppy-disk mr-1"></i> Guardar Especialidad`;
+
+            if (data.ok) {
+                modalEspObj.hide();
+                Swal.fire({
+                    icon: 'success',
+                    title: '¡Especialidad Guardada!',
+                    text: data.mensaje,
+                    timer: 1500,
+                    showConfirmButton: false
+                }).then(() => {
+                    window.location.reload();
+                });
+            } else {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'No se pudo guardar',
+                    text: data.mensaje || 'Verifique los campos ingresados.'
+                });
+            }
+        })
+        .catch(err => {
+            btn.disabled = false;
+            btn.innerHTML = `<i class="fa-solid fa-floppy-disk mr-1"></i> Guardar Especialidad`;
+            Swal.fire({
+                icon: 'error',
+                title: 'Error de Red',
+                text: 'Hubo un error de comunicación con el servidor.'
+            });
+        });
+    }
+
+    // =========================================================================
+    // MODAL ASIGNACIÓN RÁPIDA DE MÉDICOS
+    // =========================================================================
+    let filtroModalActual = 'todos';
+
+    function abrirModalAsignarMedicos(id, nombre, medicosIds) {
+        document.getElementById('asig-especialidad-id').value = id;
+        document.getElementById('modal-asig-esp-nombre').textContent = nombre;
+        document.getElementById('buscador-medicos-modal').value = '';
+
+        const medSet = new Set(medicosIds.map(Number));
+        document.querySelectorAll('#lista-asig-medicos .doctor-select-card').forEach(card => {
+            const chk = card.querySelector('.input-doctor-checkbox');
+            const medId = parseInt(chk.value, 10);
+            setDoctorCardState(card, medSet.has(medId));
+        });
+
+        actualizarConteoAsignacionRapida();
+        filtrarPillModal('todos');
+        modalAsigObj.show();
+    }
+
+    function actualizarConteoAsignacionRapida() {
+        const count = document.querySelectorAll('#lista-asig-medicos .input-doctor-checkbox:checked').length;
+        const badgeTop = document.getElementById('modal-asig-badge-count');
+        const countTxt = document.getElementById('txt-filtro-asig-count');
+        if (badgeTop) badgeTop.textContent = `${count} asignado${count !== 1 ? 's' : ''}`;
+        if (countTxt) countTxt.textContent = count;
+    }
+
+    function filtrarPillModal(filtro) {
+        filtroModalActual = filtro;
+        const btnTodos = document.getElementById('btn-asig-filtro-todos');
+        const btnAsig = document.getElementById('btn-asig-filtro-asignados');
+        if (btnTodos && btnAsig) {
+            if (filtro === 'todos') {
+                btnTodos.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-primary text-white border-0 transition-all cursor-pointer';
+                btnAsig.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-500/10 text-subtitle-custom hover:bg-slate-500/20 border-0 transition-all cursor-pointer';
+            } else {
+                btnAsig.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-primary text-white border-0 transition-all cursor-pointer';
+                btnTodos.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-500/10 text-subtitle-custom hover:bg-slate-500/20 border-0 transition-all cursor-pointer';
+            }
+        }
+        aplicarFiltrosInternosModal();
+    }
+
+    function aplicarFiltrosInternosModal() {
+        const q = (document.getElementById('buscador-medicos-modal').value || '').toLowerCase().trim();
+        document.querySelectorAll('#lista-asig-medicos .asig-med-item').forEach(item => {
+            const nom = item.dataset.nombre || '';
+            const chk = item.querySelector('.input-doctor-checkbox');
+            const isChecked = chk && chk.checked;
+            const matchQuery = !q || nom.includes(q);
+            const matchFiltro = (filtroModalActual === 'todos') || (filtroModalActual === 'asignados' && isChecked);
+
+            item.style.display = (matchQuery && matchFiltro) ? 'flex' : 'none';
+        });
+    }
+
+    function filtrarMedicosModal(query) {
+        aplicarFiltrosInternosModal();
+    }
+
+    function toggleTodosAsignacionRapida() {
+        const cards = document.querySelectorAll('#lista-asig-medicos .doctor-select-card');
+        const checkboxes = document.querySelectorAll('#lista-asig-medicos .input-doctor-checkbox');
+        const allSelected = Array.from(checkboxes).every(chk => chk.checked);
+
+        cards.forEach(card => setDoctorCardState(card, !allSelected));
+        actualizarConteoAsignacionRapida();
+    }
+
+    function guardarAsignacionMedicos(e) {
+        e.preventDefault();
+        const espId = document.getElementById('asig-especialidad-id').value;
+        const btn = document.getElementById('btn-submit-asig');
+
+        const checkboxes = document.querySelectorAll('#lista-asig-medicos .input-doctor-checkbox:checked');
+        const medicosIds = Array.from(checkboxes).map(chk => chk.value);
+
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin mr-1"></i> Guardando...`;
+
+        const formData = new FormData();
+        formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+        medicosIds.forEach(id => formData.append('medicos_ids', id));
+
+        fetch(`/medicos/especialidades/${espId}/asignar-medicos/`, {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(res => res.json())
+        .then(data => {
+            btn.disabled = false;
+            btn.innerHTML = `<i class="fa-solid fa-check-double mr-1"></i> Guardar Asignación`;
+
+            if (data.ok) {
+                modalAsigObj.hide();
+                Swal.fire({
+                    icon: 'success',
+                    title: '¡Asignación Exitosa!',
+                    text: data.mensaje,
+                    timer: 1400,
+                    showConfirmButton: false
+                }).then(() => {
+                    window.location.reload();
+                });
+            } else {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error de Asignación',
+                    text: data.mensaje || 'No se pudo actualizar la asignación.'
+                });
+            }
+        })
+        .catch(err => {
+            btn.disabled = false;
+            btn.innerHTML = `<i class="fa-solid fa-check-double mr-1"></i> Guardar Asignación`;
+            Swal.fire({
+                icon: 'error',
+                title: 'Error de Red',
+                text: 'No se pudo comunicar con el servidor.'
+            });
+        });
+    }
+
+    // =========================================================================
+    // ACCIONES: TOGGLE ESTADO Y ELIMINAR
+    // =========================================================================
+    function toggleEstadoEspecialidad(id, nombre, estadoActual) {
+        const accion = estadoActual ? 'pausar' : 'reactivar';
+        Swal.fire({
+            title: `¿Desea ${accion} la especialidad?`,
+            text: `"${nombre}" ${estadoActual ? 'ya no estará disponible para nuevas citas.' : 'volverá a estar activa en el sistema.'}`,
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: `Sí, ${accion}`,
+            cancelButtonText: 'Cancelar',
+            confirmButtonColor: estadoActual ? '#f59e0b' : '#10b981'
+        }).then(result => {
+            if (result.isConfirmed) {
+                fetch(`/medicos/especialidades/${id}/toggle-estado/`, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': '{{ csrf_token }}',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.ok) {
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Estado Actualizado',
+                            text: data.mensaje,
+                            timer: 1300,
+                            showConfirmButton: false
+                        }).then(() => {
+                            window.location.reload();
+                        });
+                    } else {
+                        Swal.fire('Error', data.mensaje || 'No se pudo cambiar el estado.', 'error');
+                    }
+                });
+            }
+        });
+    }
+
+    function eliminarEspecialidad(id, nombre) {
+        Swal.fire({
+            title: '¿Mover a papelera de reciclaje?',
+            text: `Se moverá la especialidad "${nombre}" a la papelera. Podrá ser restaurada posteriormente por un administrador.`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Sí, mover a papelera',
+            cancelButtonText: 'Cancelar',
+            confirmButtonColor: '#ef4444'
+        }).then(result => {
+            if (result.isConfirmed) {
+                fetch(`/medicos/especialidades/${id}/eliminar/`, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': '{{ csrf_token }}',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.ok) {
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Especialidad en Papelera',
+                            text: data.mensaje,
+                            timer: 1300,
+                            showConfirmButton: false
+                        }).then(() => {
+                            window.location.reload();
+                        });
+                    } else {
+                        Swal.fire('No se pudo mover a papelera', data.mensaje, 'warning');
+                    }
+                });
+            }
+        });
+    }
+
+    function restaurarEspecialidad(id, nombre) {
+        Swal.fire({
+            title: '¿Restaurar especialidad médica?',
+            text: `Se restaurará "${nombre}" desde la papelera de reciclaje en estado pausado para verificación.`,
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'Sí, restaurar',
+            cancelButtonText: 'Cancelar',
+            confirmButtonColor: '#10b981'
+        }).then(result => {
+            if (result.isConfirmed) {
+                fetch(`/medicos/especialidades/${id}/restaurar/`, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': '{{ csrf_token }}',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.ok) {
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Especialidad Restaurada',
+                            text: data.mensaje,
+                            timer: 1300,
+                            showConfirmButton: false
+                        }).then(() => {
+                            window.location.reload();
+                        });
+                    } else {
+                        Swal.fire('Error al restaurar', data.mensaje || 'No se pudo restaurar la especialidad.', 'error');
+                    }
+                });
+            }
+        });
+    }
+</script>
+{% endblock %}

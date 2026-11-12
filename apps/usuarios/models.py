@@ -1,3 +1,4 @@
+import re
 import uuid
 from django.db import models
 from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin, BaseUserManager
@@ -5,10 +6,14 @@ from django.utils import timezone
 
 # Administrador de usuarios personalizados (CustomUserManager)
 class CustomUserManager(BaseUserManager):
-    def create_user(self, email, password=None, **extra_fields):
+    def create_user(self, email=None, password=None, **extra_fields):
+        role = extra_fields.get('role', CustomUser.Roles.PACIENTE)
         if not email:
-            raise ValueError('El correo electrónico es obligatorio')
-        email = self.normalize_email(email)
+            if role == CustomUser.Roles.PACIENTE:
+                email = f"paciente_{uuid.uuid4().hex[:10]}@centroescobar.com"
+            else:
+                raise ValueError('El correo electrónico es obligatorio para personal y administradores')
+        email = self.normalize_email(email).lower()
         user = self.model(email=email, **extra_fields)
         user.set_password(password)
         user.save(using=self._db)
@@ -44,7 +49,11 @@ class CustomUser(AbstractBaseUser, PermissionsMixin):
     
     is_active = models.BooleanField('Activo', default=True, db_column='esActivo')
     is_staff = models.BooleanField('Staff', default=False, db_column='esStaff')
+    email_verificado = models.BooleanField('¿Correo Verificado?', default=False, db_column='emailVerificado')
+    fecha_verificacion_email = models.DateTimeField('Fecha de Verificación de Correo', blank=True, null=True, db_column='fechaVerificacionEmail')
     date_joined = models.DateTimeField('Fecha de registro', default=timezone.now, db_column='fechaRegistro')
+    eliminado = models.BooleanField('¿Eliminado lógicamente?', default=False, db_index=True, db_column='eliminado')
+    fecha_eliminacion = models.DateTimeField('Fecha y hora de eliminación', blank=True, null=True, db_column='fechaEliminacion')
 
     USERNAME_FIELD = 'email'
     REQUIRED_FIELDS = []
@@ -58,10 +67,16 @@ class CustomUser(AbstractBaseUser, PermissionsMixin):
 
     def save(self, *args, **kwargs):
         if not self.email and self.role == self.Roles.PACIENTE:
-            self.email = f"paciente_{uuid.uuid4().hex[:10]}@centroescobar.com"
+            ci = None
+            if hasattr(self, 'persona') and self.persona and self.persona.numero_documento:
+                ci = re.sub(r'[^0-9a-zA-Z]', '', str(self.persona.numero_documento)).lower()
+            if ci:
+                self.email = f"paciente{ci}@centroescobar.com"
+            else:
+                self.email = f"paciente_{uuid.uuid4().hex[:10]}@centroescobar.com"
         
         if self.email:
-            self.email = self.email.lower()
+            self.email = self.email.lower().strip()
             
         super().save(*args, **kwargs)
 
@@ -119,25 +134,68 @@ class Persona(models.Model):
 
     def save(self, *args, **kwargs):
         if self.foto_perfil and hasattr(self.foto_perfil, 'file'):
-            try:
-                from PIL import Image
-                import io
-                from django.core.files.base import ContentFile
+            from django.core.files.uploadedfile import UploadedFile
+            # Procesar únicamente si es un archivo recién subido en la petición (UploadedFile)
+            # para evitar re-comprimir y degradar la imagen existente en cada guardado de texto
+            if isinstance(self.foto_perfil.file, UploadedFile):
+                try:
+                    from PIL import Image
+                    import io
+                    from django.core.files.base import ContentFile
 
-                img = Image.open(self.foto_perfil)
-                if img.mode in ('RGBA', 'P'):
-                    img = img.convert('RGB')
-                
-                img.thumbnail((800, 800), Image.Resampling.LANCZOS)
-                
-                output = io.BytesIO()
-                img.save(output, format='JPEG', quality=85, optimize=True)
-                output.seek(0)
-                
-                new_filename = f"{self.user.id if self.user_id else 'persona'}_perfil.jpg"
-                self.foto_perfil = ContentFile(output.read(), name=new_filename)
-            except Exception as e:
-                print(f"Error optimizando imagen de perfil: {e}")
+                    img = Image.open(self.foto_perfil)
+                    if img.mode in ('RGBA', 'P'):
+                        img = img.convert('RGB')
+                    
+                    img.thumbnail((500, 500), Image.Resampling.LANCZOS)
+                    
+                    output = io.BytesIO()
+                    img.save(output, format='WEBP', quality=85)
+                    output.seek(0)
+                    
+                    new_filename = f"{self.user.id if self.user_id else 'persona'}_perfil.webp"
+                    self.foto_perfil = ContentFile(output.read(), name=new_filename)
+                except Exception as e:
+                    print(f"Error optimizando imagen de perfil: {e}")
+
+        if self.firma_digital:
+            if self.firma_digital.startswith('data:image'):
+                try:
+                    import base64
+                    import os
+                    import glob
+                    import time
+                    from django.conf import settings
+
+                    header, data = self.firma_digital.split(';base64,')
+                    ext = header.split('/')[-1].split('+')[0]
+                    if ext == 'jpeg': ext = 'jpg'
+                    
+                    firmas_dir = os.path.join(settings.MEDIA_ROOT, 'personal', 'firmas')
+                    os.makedirs(firmas_dir, exist_ok=True)
+                    
+                    uid = self.user_id or self.pk or 'persona'
+                    
+                    # Eliminar firmas previas del usuario para evitar acumular archivos y forzar refresco
+                    for old_file in glob.glob(os.path.join(firmas_dir, f"{uid}_firma_*.*")):
+                        try:
+                            os.remove(old_file)
+                        except Exception:
+                            pass
+
+                    timestamp = int(time.time())
+                    filename = f"{uid}_firma_{timestamp}.{ext}"
+                    filepath = os.path.join(firmas_dir, filename)
+                    
+                    with open(filepath, 'wb') as f:
+                        f.write(base64.b64decode(data))
+                        
+                    self.firma_digital = f"{settings.MEDIA_URL}personal/firmas/{filename}"
+                except Exception as e:
+                    print(f"Error procesando archivo físico de firma: {e}")
+
+            if not self.fecha_aceptacion_confidencialidad:
+                self.fecha_aceptacion_confidencialidad = timezone.now()
 
         super().save(*args, **kwargs)
 

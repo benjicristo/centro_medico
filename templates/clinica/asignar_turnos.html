@@ -1,0 +1,803 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Asignar Turno - Centro Médico{% endblock %}
+{% block breadcrumb %}Médicos / Asignar Turno{% endblock %}
+
+{% block extra_css %}
+<!-- FullCalendar CSS CDN y Estilos de Tema -->
+<link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.css" rel="stylesheet" />
+<link href="{% static 'css/libs/fullcalendar.css' %}?v=2.3.0" rel="stylesheet" />
+
+<style>
+    .fc {
+        max-width: 100%;
+        font-family: inherit;
+        background-color: transparent !important;
+        color: var(--text-subtitle) !important;
+    }
+    .fc .fc-toolbar-title {
+        color: var(--text-title) !important;
+        font-weight: 800 !important;
+        font-size: 1.25rem !important;
+    }
+    .fc .fc-toolbar {
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+    .fc-event {
+        cursor: pointer;
+        border-radius: 10px !important;
+        font-size: 11px !important;
+        font-weight: 700 !important;
+        border: none !important;
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .fc-event:hover {
+        transform: translateY(-1px);
+        box-shadow: var(--shadow-md) !important;
+    }
+    .fc-timegrid-event {
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        padding: 1px !important;
+    }
+    .fc-timegrid-event .fc-event-main {
+        padding: 0 !important;
+        height: 100% !important;
+    }
+
+    /* Tarjetas de Agenda estilo Google Calendar Adaptables a Tema Claro y Oscuro */
+    .fc-agenda-card {
+        height: 100%;
+        width: 100%;
+        border-radius: 10px;
+        padding: 5px 7px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        overflow: hidden;
+        border: 1px solid var(--card-border, #e2e8f0) !important;
+        background-color: var(--card-bg, #ffffff) !important;
+        border-left: 4px solid var(--agenda-color, #0b8043) !important;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+        position: relative;
+        cursor: pointer;
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .fc-agenda-card:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+    }
+    .fc-agenda-card::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background-color: var(--agenda-color, #0b8043);
+        opacity: 0.12;
+        pointer-events: none;
+        border-radius: 9px;
+    }
+    :root[data-mode="dark"] .fc-agenda-card::before,
+    .dark .fc-agenda-card::before {
+        opacity: 0.24;
+    }
+
+    .fc-agenda-card.fc-agenda-card-blocked {
+        border-left: 4px solid #ef4444 !important;
+    }
+    .fc-agenda-card.fc-agenda-card-blocked::before {
+        background-color: #ef4444 !important;
+        opacity: 0.10;
+    }
+    :root[data-mode="dark"] .fc-agenda-card.fc-agenda-card-blocked::before,
+    .dark .fc-agenda-card.fc-agenda-card-blocked::before {
+        opacity: 0.22;
+    }
+
+    .fc-agenda-title {
+        font-size: 11px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.02em;
+        line-height: 1.25;
+        color: var(--agenda-color, #0b8043);
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    :root[data-mode="dark"] .fc-agenda-title,
+    .dark .fc-agenda-title {
+        filter: brightness(1.25);
+    }
+
+    .fc-agenda-time {
+        font-size: 10px;
+        font-weight: 700;
+        color: var(--text-title, #0f172a);
+        margin-top: 2px;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        white-space: nowrap;
+        opacity: 0.9;
+    }
+
+    .fc-agenda-badge {
+        font-size: 9px;
+        font-weight: 800;
+        padding: 1px 5px;
+        border-radius: 6px;
+        background-color: var(--card-bg, #ffffff);
+        color: var(--text-subtitle, #334155);
+        border: 1px solid var(--card-border, #e2e8f0);
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        width: fit-content;
+        margin-top: 3px;
+    }
+
+    .fc-agenda-consultorio {
+        font-size: 9px;
+        font-weight: 600;
+        color: var(--text-muted, #64748b);
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin-top: 2px;
+    }
+    .fc-list-day-cushion {
+        background-color: var(--bg-main) !important;
+    }
+    /* Contenedor y scrollbar interno estilo DataTables */
+    .fc-scroller,
+    .custom-scroll-medicos {
+        scrollbar-width: thin;
+        scrollbar-color: var(--card-border, #cbd5e1) transparent;
+    }
+    .fc-scroller::-webkit-scrollbar,
+    .custom-scroll-medicos::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+    }
+    .fc-scroller::-webkit-scrollbar-track,
+    .custom-scroll-medicos::-webkit-scrollbar-track {
+        background: transparent;
+    }
+    .fc-scroller::-webkit-scrollbar-thumb,
+    .custom-scroll-medicos::-webkit-scrollbar-thumb {
+        background-color: var(--card-border, #cbd5e1);
+        border-radius: 9999px;
+    }
+    .fc-scroller::-webkit-scrollbar-thumb:hover,
+    .custom-scroll-medicos::-webkit-scrollbar-thumb:hover {
+        background-color: var(--text-muted, #94a3b8);
+    }
+    .fc-timegrid-slot {
+        height: 2.2rem !important;
+    }
+
+    /* Estilos de Tarjetas Seleccionables para Asignar Médicos a Especialidad */
+    .medico-card-label {
+        transition: all 0.18s ease;
+    }
+    .medico-checkbox:checked + .medico-card-label {
+        border-color: var(--primary, #3b82f6) !important;
+        background-color: rgba(59, 130, 246, 0.08) !important;
+        box-shadow: 0 2px 8px rgba(59, 130, 246, 0.12);
+    }
+    .medico-checkbox:checked + .medico-card-label .check-indicator {
+        background-color: var(--primary, #3b82f6);
+        border-color: var(--primary, #3b82f6);
+        color: #ffffff;
+        transform: scale(1.05);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Tarjeta Superior: Encabezado, Selector y Acciones -->
+    <div class="p-4 sm:p-6 rounded-2xl bg-card border border-card shadow-sm flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 sm:gap-6 transition-all duration-300">
+        <div class="space-y-1">
+            <h2 class="text-lg sm:text-xl font-black text-title-custom m-0 flex items-center gap-2.5">
+                <i class="fa-solid fa-calendar-check text-primary"></i>
+                Gestión de Turnos y Agenda Médica
+            </h2>
+            <p class="text-xs text-muted-custom font-medium m-0">
+                Visualización y configuración de turnos de atención semanal y registro de excepciones o ausencias de médicos.
+            </p>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 w-full lg:w-auto justify-start lg:justify-end">
+            <!-- Selector para Administrador -->
+            {% if is_admin %}
+                <div class="flex items-center gap-2 bg-main px-3 py-2 sm:py-1.5 rounded-xl border border-card">
+                    <label for="select-medico" class="text-xs font-bold uppercase tracking-wider text-muted-custom flex items-center gap-1.5 whitespace-nowrap">
+                        <i class="fa-solid fa-user-doctor text-primary"></i> Médico:
+                    </label>
+                    <select id="select-medico" class="form-select px-3 py-1.5 rounded-lg text-xs font-bold border-0 bg-transparent text-title-custom focus:ring-0 cursor-pointer flex-1">
+                        {% for m in medicos %}
+                            <option value="{{ m.id }}" {% if selected_medico and m.id == selected_medico.id %}selected{% endif %}>
+                                Dr. {{ m.persona.get_nombre_completo|default:m.email }}
+                            </option>
+                        {% empty %}
+                            <option value="">No hay médicos registrados</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            {% else %}
+                <!-- Indicador estático para el Médico logueado -->
+                <input type="hidden" id="current-medico-id" value="{{ selected_medico.id|default:'' }}">
+                <div class="flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-primary/10 border border-primary/20">
+                    <div class="w-8 h-8 rounded-full bg-primary/20 text-primary flex items-center justify-center font-bold text-xs">
+                        <i class="fa-solid fa-user-doctor"></i>
+                    </div>
+                    <div>
+                        <span class="text-[9px] font-black uppercase tracking-wider text-primary block leading-none">Mi Agenda Activa</span>
+                        <span id="current-medico-name" class="text-xs font-black text-title-custom">
+                            {% if selected_medico %}Dr. {{ selected_medico.persona.get_nombre_completo|default:selected_medico.email }}{% else %}Sin médico asignado{% endif %}
+                        </span>
+                    </div>
+                </div>
+            {% endif %}
+
+            <!-- Botón Crear estilo Google Calendar (+ Crear) -->
+            <div class="dropdown w-full sm:w-auto">
+                <button class="w-full sm:w-auto btn btn-primary px-5 py-2.5 rounded-2xl text-xs font-black uppercase tracking-wider shadow-sm hover:shadow-md transition-all duration-200 flex items-center justify-center gap-2 dropdown-toggle min-h-[42px] {% if not selected_medico %}opacity-50 pointer-events-none{% endif %}" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="fa-solid fa-plus text-sm"></i> Crear
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow-xl border border-card rounded-2xl p-2 bg-card text-xs font-bold space-y-1 min-w-[260px]">
+                    <li>
+                        <a class="dropdown-item px-3 py-2.5 rounded-xl flex items-center gap-3 hover:bg-main text-title-custom transition-colors" href="{% url 'medico_configurar_horarios' %}{% if selected_medico %}?medico_id={{ selected_medico.id }}&nueva=1{% endif %}" id="btn-crear-agenda-dropdown">
+                            <i class="fa-solid fa-calendar-plus text-primary text-base"></i>
+                            <div>
+                                <div class="font-black text-title-custom">+ Nueva Agenda de Citas</div>
+                                <div class="text-[10px] text-muted-custom font-normal">Crear nuevo tipo (ej. Emergencias)</div>
+                            </div>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item px-3 py-2.5 rounded-xl flex items-center gap-3 hover:bg-main text-title-custom transition-colors" href="{% url 'medico_configurar_horarios' %}{% if selected_medico %}?medico_id={{ selected_medico.id }}{% endif %}" id="btn-gestionar-agendas-dropdown">
+                            <i class="fa-solid fa-sliders text-primary text-base"></i>
+                            <div>
+                                <div class="font-black text-title-custom">Gestionar Agendas Activas</div>
+                                <div class="text-[10px] text-muted-custom font-normal">Editar horarios ya existentes</div>
+                            </div>
+                        </a>
+                    </li>
+                    <li>
+                        <button type="button" class="dropdown-item px-3 py-2.5 rounded-xl flex items-center gap-3 hover:bg-main text-title-custom w-full text-left transition-colors" data-bs-toggle="modal" data-bs-target="#modalAsignarMedicos">
+                            <i class="fa-solid fa-stethoscope text-emerald-500 text-base"></i>
+                            <div>
+                                <div class="font-black text-title-custom">Asignar a Especialidad</div>
+                                <div class="text-[10px] text-muted-custom font-normal">Vincular médicos por especialidad</div>
+                            </div>
+                        </button>
+                    </li>
+                    <li>
+                        <button type="button" class="dropdown-item px-3 py-2.5 rounded-xl flex items-center gap-3 hover:bg-main text-title-custom w-full text-left transition-colors" data-bs-toggle="modal" data-bs-target="#modalNoDisponible">
+                            <i class="fa-solid fa-calendar-minus text-rose-500 text-base"></i>
+                            <div>
+                                <div class="font-black text-title-custom">Horario No Disponible</div>
+                                <div class="text-[10px] text-muted-custom font-normal">Registrar ausencia o permiso</div>
+                            </div>
+                        </button>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    {% if not medicos %}
+    <!-- Estado Vacío cuando la sede no tiene médicos asignados -->
+    <div class="p-8 sm:p-12 text-center bg-card rounded-2xl border border-card shadow-sm space-y-4 my-2">
+        <div class="w-16 h-16 rounded-3xl bg-primary/10 text-primary flex items-center justify-center text-3xl mx-auto border border-primary/20">
+            <i class="fa-solid fa-user-doctor"></i>
+        </div>
+        <div class="max-w-md mx-auto space-y-1.5">
+            <h3 class="text-base font-black text-title-custom m-0">No hay médicos asignados a {{ clinica_actual.nombre }}</h3>
+            <p class="text-xs text-muted-custom font-medium m-0 leading-relaxed">
+                Este establecimiento no cuenta con personal médico asignado todavía. Los médicos de otras sedes no se muestran aquí para asegurar que las agendas no se mezclen entre sedes.
+            </p>
+        </div>
+        {% if is_admin %}
+        <div class="pt-2">
+            <a href="{% url 'gestion_usuarios' %}" class="btn btn-primary px-5 py-2.5 rounded-xl text-xs font-bold shadow-sm inline-flex items-center gap-2">
+                <i class="fa-solid fa-users-gear"></i> Asignar o Registrar Personal Médico
+            </a>
+        </div>
+        {% endif %}
+    </div>
+    {% else %}
+    <!-- Tarjeta del Calendario -->
+    <div class="p-3.5 sm:p-6 rounded-2xl bg-card border border-card shadow-sm transition-all duration-300 space-y-4">
+        
+        <!-- Leyenda visual dinámica de códigos de color por Agenda del Médico -->
+        <div class="flex flex-wrap items-center gap-2 sm:gap-3 pt-1 pb-2 border-b border-card text-[11px] font-bold text-subtitle-custom">
+            <span class="text-[10px] uppercase font-black text-muted-custom tracking-wider flex items-center gap-1">
+                <i class="fa-solid fa-palette text-primary"></i> Agendas:
+            </span>
+            {% for ag in agendas_medico %}
+                <div class="flex items-center gap-1.5 bg-main px-2.5 py-1 rounded-xl border border-card shadow-xs transition-all hover:border-primary/40">
+                    <span class="w-2.5 h-2.5 rounded-full inline-block shadow-2xs" style="background-color: {{ ag.color }};"></span>
+                    <span class="text-title-custom font-black">{{ ag.tipo_atencion }}</span>
+                    {% if ag.consultorio %}
+                        <span class="text-[9px] text-muted-custom">({{ ag.consultorio }})</span>
+                    {% endif %}
+                </div>
+            {% empty %}
+                <div class="flex items-center gap-1.5 text-muted-custom">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
+                    <span>Turno Disponible</span>
+                </div>
+            {% endfor %}
+            <div class="flex items-center gap-3 ml-auto text-muted-custom">
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>
+                    <span>Ausencia / No Disponible</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-slate-400 inline-block"></span>
+                    <span>Por Asignar</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Contenedor FullCalendar con desplazamiento suave en móvil -->
+        <div class="overflow-x-auto w-full -mx-1 sm:mx-0">
+            <div id="calendar-turnos" class="min-w-[620px] sm:min-w-0 min-h-[550px] sm:min-h-[650px]"></div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- ========================================================= -->
+<!-- MODAL: ASIGNAR MÉDICOS A LA ESPECIALIDAD                  -->
+<!-- ========================================================= -->
+<div class="modal fade" id="modalAsignarMedicos" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="modalAsignarMedicosLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content bg-card border border-card rounded-[28px] shadow-2xl overflow-hidden transition-all duration-300">
+            
+            <!-- Encabezado del Modal -->
+            <div class="modal-header border-b border-card px-4 sm:px-6 py-4 flex items-center justify-between bg-card">
+                <div class="flex items-center gap-3.5">
+                    <div class="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center text-base font-black border border-primary/20 shrink-0">
+                        <i class="fa-solid fa-user-doctor"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h5 class="modal-title text-sm font-black text-title-custom uppercase tracking-wider m-0" id="modalAsignarMedicosLabel">
+                                Asignar Médicos a la Especialidad
+                            </h5>
+                            <span id="badge-nombre-especialidad" class="px-2.5 py-0.5 rounded-lg bg-primary/10 text-primary border border-primary/20 text-[10px] font-black uppercase tracking-wider">
+                                General
+                            </span>
+                        </div>
+                        <p class="text-[11px] text-muted-custom font-medium m-0 mt-0.5">
+                            Seleccione los profesionales que atenderán en esta especialidad dentro del establecimiento.
+                        </p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close text-muted-custom hover:text-title-custom border-0 bg-transparent text-lg focus:outline-none cursor-pointer" data-bs-dismiss="modal" aria-label="Close">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Formulario -->
+            <form id="form-asignar-medicos" method="POST" action="">
+                {% csrf_token %}
+                <input type="hidden" name="especialidad_id" id="input-especialidad-id" value="">
+
+                <div class="modal-body p-6 space-y-4 bg-card">
+                    
+                    {% if especialidades %}
+                    <!-- Selector de Especialidad (Si se pasa en el contexto) -->
+                    <div class="space-y-1">
+                        <label for="select-especialidad-modal" class="text-[11px] font-bold uppercase tracking-wider text-muted-custom block">
+                            Especialidad Médica *
+                        </label>
+                        <select id="select-especialidad-modal" class="form-select w-full px-3.5 py-2 rounded-xl bg-main border border-card text-xs font-bold text-title-custom focus:outline-none focus:border-primary cursor-pointer">
+                            {% for esp in especialidades %}
+                                <option value="{{ esp.id }}">{{ esp.nombre }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    {% endif %}
+
+                    <!-- Barra Superior: Buscador y Controles Rápidos -->
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-main p-3 rounded-xl border border-card">
+                        
+                        <!-- Buscador en vivo -->
+                        <div class="relative flex-1">
+                            <i class="fa-solid fa-magnifying-glass text-muted-custom text-xs absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                            <input type="text" id="buscador-medicos-modal" 
+                                   class="w-full pl-9 pr-8 py-2 rounded-lg bg-card border border-card text-xs font-semibold text-title-custom placeholder:text-muted-custom focus:outline-none focus:border-primary transition-colors" 
+                                   placeholder="Buscar médico por nombre o correo...">
+                            <button type="button" id="btn-limpiar-busqueda" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-custom hover:text-title-custom text-xs border-0 bg-transparent cursor-pointer">
+                                <i class="fa-solid fa-circle-xmark"></i>
+                            </button>
+                        </div>
+
+                        <!-- Contador y Acciones Rápidas -->
+                        <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+                            <span class="px-2.5 py-1.5 rounded-lg bg-card border border-card text-[11px] font-black text-subtitle-custom flex items-center gap-1.5">
+                                <i class="fa-solid fa-circle-check text-primary"></i>
+                                <span id="contador-medicos-seleccionados">0</span> seleccionados
+                            </span>
+
+                            <div class="flex items-center gap-1">
+                                <button type="button" id="btn-seleccionar-todos" class="px-2.5 py-1.5 rounded-lg bg-card hover:bg-primary/10 text-title-custom hover:text-primary border border-card text-[10px] font-extrabold uppercase tracking-wider transition-colors cursor-pointer" title="Seleccionar visibles">
+                                    Todos
+                                </button>
+                                <button type="button" id="btn-desmarcar-todos" class="px-2.5 py-1.5 rounded-lg bg-card hover:bg-rose-500/10 text-muted-custom hover:text-rose-500 border border-card text-[10px] font-extrabold uppercase tracking-wider transition-colors cursor-pointer" title="Desmarcar todos">
+                                    Ninguno
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Grid de Tarjetas de Médicos -->
+                    <div id="lista-medicos-container" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[340px] overflow-y-auto custom-scroll-medicos pr-1">
+                        {% for m in medicos %}
+                        <div class="medico-item-wrapper" data-search="{{ m.persona.get_nombre_completo|default:m.email|lower }} {{ m.email|lower }}">
+                            <input type="checkbox" name="medicos[]" value="{{ m.id }}" id="medico-chk-{{ m.id }}" class="medico-checkbox hidden">
+                            
+                            <label for="medico-chk-{{ m.id }}" class="medico-card-label p-3 rounded-xl bg-main border border-card flex items-center justify-between gap-3 cursor-pointer hover:border-primary/40 select-none m-0">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <div class="w-9 h-9 rounded-full bg-primary/10 text-primary border border-primary/20 flex items-center justify-center font-black text-xs shrink-0">
+                                        <i class="fa-solid fa-user-doctor"></i>
+                                    </div>
+                                    <div class="min-w-0">
+                                        <span class="text-xs font-black text-title-custom truncate block leading-tight">
+                                            Dr. {{ m.persona.get_nombre_completo|default:m.email }}
+                                        </span>
+                                        <span class="text-[10px] text-muted-custom font-medium truncate block mt-0.5">
+                                            <i class="fa-regular fa-envelope mr-1"></i>{{ m.email }}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <!-- Indicador Check -->
+                                <div class="check-indicator w-5 h-5 rounded-md border border-card bg-card text-transparent flex items-center justify-center text-[10px] shrink-0 transition-all">
+                                    <i class="fa-solid fa-check"></i>
+                                </div>
+                            </label>
+                        </div>
+                        {% empty %}
+                        <div class="col-span-full p-8 text-center bg-main rounded-xl border border-card space-y-2">
+                            <i class="fa-solid fa-user-slash text-2xl text-muted-custom"></i>
+                            <p class="text-xs font-bold text-title-custom m-0">No hay médicos registrados en esta sede</p>
+                            <p class="text-[10px] text-muted-custom m-0">Registre personal médico antes de asignarlos a una especialidad.</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    <!-- Estado vacío al buscar -->
+                    <div id="sin-resultados-medicos" class="hidden p-6 text-center bg-main rounded-xl border border-card space-y-1.5">
+                        <i class="fa-solid fa-magnifying-glass text-xl text-muted-custom"></i>
+                        <p class="text-xs font-bold text-title-custom m-0">No se encontraron médicos</p>
+                        <p class="text-[10px] text-muted-custom m-0">Intente con otro nombre o correo electrónico.</p>
+                    </div>
+
+                </div>
+
+                <!-- Pie del Modal -->
+                <div class="modal-footer border-t border-card px-6 py-3.5 bg-main flex items-center justify-between">
+                    <span class="text-[10px] text-muted-custom font-medium hidden sm:inline-flex items-center gap-1.5">
+                        <i class="fa-solid fa-circle-info text-primary"></i> Haga clic sobre cada tarjeta para asignar o quitar.
+                    </span>
+                    <div class="flex items-center gap-2.5 ml-auto">
+                        <button type="button" class="btn btn-outline-secondary px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider border-card text-subtitle-custom" data-bs-dismiss="modal">
+                            Cancelar
+                        </button>
+                        <button type="submit" id="btn-guardar-asignacion-medicos" class="btn btn-primary px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-md border-0 flex items-center gap-2">
+                            <i class="fa-solid fa-floppy-disk"></i> Guardar Asignación
+                        </button>
+                    </div>
+                </div>
+            </form>
+
+        </div>
+    </div>
+</div>
+
+<!-- ========================================================= -->
+<!-- MODAL: REGISTRAR HORARIO NO DISPONIBLE                    -->
+<!-- ========================================================= -->
+<div class="modal fade" id="modalNoDisponible" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="modalNoDisponibleLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-md">
+        <div class="modal-content bg-card border border-card rounded-[28px] shadow-2xl overflow-hidden transition-all duration-300">
+            
+            <div class="modal-header border-b border-card px-4 sm:px-6 py-4 flex items-center justify-between bg-card">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center text-sm font-black border border-rose-500/20">
+                        <i class="fa-solid fa-calendar-minus"></i>
+                    </div>
+                    <div>
+                        <h5 class="modal-title text-sm font-black text-title-custom uppercase tracking-wider m-0" id="modalNoDisponibleLabel">
+                            Registrar Horario No Disponible
+                        </h5>
+                        <p class="text-[10px] text-muted-custom font-medium m-0">
+                            Bloquee fechas u horas específicas por vacaciones, permisos o motivos de fuerza mayor.
+                        </p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close text-muted-custom hover:text-title-custom border-0 bg-transparent text-lg focus:outline-none cursor-pointer" data-bs-dismiss="modal" aria-label="Close">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="form-horario-no-disponible">
+                {% csrf_token %}
+                <input type="hidden" name="medico" class="input-medico-id" value="{{ selected_medico.id|default:'' }}">
+
+                <div class="modal-body p-6 space-y-4 bg-card">
+                    
+                    <!-- Médico Seleccionado -->
+                    <div class="p-3 rounded-xl bg-main border border-card flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-full bg-rose-500/10 text-rose-500 flex items-center justify-center font-bold text-xs shrink-0">
+                            <i class="fa-solid fa-user-doctor"></i>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <span class="text-[9px] uppercase font-black text-muted-custom block leading-none">Médico asignado</span>
+                            <span class="text-xs font-bold text-title-custom truncate block mt-0.5 display-medico-nombre">
+                                {% if selected_medico %}Dr. {{ selected_medico.persona.get_nombre_completo|default:selected_medico.email }}{% else %}Sin médico asignado{% endif %}
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Fecha -->
+                    <div class="space-y-1">
+                        <label class="text-[11px] font-bold uppercase tracking-wider text-muted-custom block">
+                            Fecha de Ausencia o Bloqueo *
+                        </label>
+                        {{ no_disponible_form.fecha }}
+                    </div>
+
+                    <!-- Horas Opcionales -->
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="space-y-1">
+                            <label class="text-[11px] font-bold uppercase tracking-wider text-muted-custom block">
+                                Hora Inicio (Opcional)
+                            </label>
+                            {{ no_disponible_form.hora_inicio }}
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-[11px] font-bold uppercase tracking-wider text-muted-custom block">
+                                Hora Fin (Opcional)
+                            </label>
+                            {{ no_disponible_form.hora_fin }}
+                        </div>
+                    </div>
+                    <span class="text-[10px] text-muted-custom block italic">
+                        * Deje las horas en blanco para bloquear el día completo.
+                    </span>
+
+                    <!-- Motivo -->
+                    <div class="space-y-1">
+                        <label class="text-[11px] font-bold uppercase tracking-wider text-muted-custom block">
+                            Motivo del Bloqueo *
+                        </label>
+                        {{ no_disponible_form.motivo }}
+                    </div>
+
+                </div>
+
+                <div class="modal-footer border-t border-card px-6 py-3.5 bg-main flex items-center justify-end gap-2.5">
+                    <button type="button" class="btn btn-outline-secondary px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider border-card text-subtitle-custom" data-bs-dismiss="modal">
+                        Cancelar
+                    </button>
+                    <button type="submit" id="btn-submit-nodisponible" class="btn btn-primary px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-md border-0 flex items-center gap-2">
+                        <i class="fa-solid fa-check"></i> Registrar Ausencia
+                    </button>
+                </div>
+            </form>
+
+        </div>
+    </div>
+</div>
+
+<!-- ========================================================= -->
+<!-- MODAL: DETALLE Y CANCELACIÓN DE HORARIO NO DISPONIBLE     -->
+<!-- ========================================================= -->
+<div class="modal fade" id="modalDetalleNoDisponible" tabindex="-1" aria-labelledby="modalDetalleNoDisponibleLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-md">
+        <div class="modal-content bg-card border border-card rounded-[28px] shadow-2xl overflow-hidden transition-all duration-300">
+            
+            <div class="modal-header border-b border-card px-6 py-4 flex items-center justify-between bg-card">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-slate-500/10 text-slate-500 flex items-center justify-center text-sm font-black border border-slate-500/20">
+                        <i class="fa-solid fa-circle-exclamation"></i>
+                    </div>
+                    <div>
+                        <h5 class="modal-title text-sm font-black text-title-custom uppercase tracking-wider m-0" id="modalDetalleNoDisponibleLabel">
+                            Detalles de Ausencia / Bloqueo
+                        </h5>
+                        <p class="text-[10px] text-muted-custom font-medium m-0">Información del bloqueo registrado en la agenda médica.</p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close text-muted-custom hover:text-title-custom border-0 bg-transparent text-lg focus:outline-none cursor-pointer" data-bs-dismiss="modal" aria-label="Close">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="modal-body p-6 space-y-4 bg-card">
+                <div class="p-4 rounded-xl bg-main border border-card space-y-3 text-xs">
+                    <div class="flex justify-between items-center border-b border-card pb-2">
+                        <span class="font-bold text-muted-custom text-[11px] uppercase tracking-wider">
+                            <i class="fa-solid fa-calendar-day mr-1.5 text-primary"></i> Fecha:
+                        </span>
+                        <span id="nd-det-fecha" class="font-black text-title-custom">-</span>
+                    </div>
+                    <div class="flex justify-between items-center border-b border-card pb-2">
+                        <span class="font-bold text-muted-custom text-[11px] uppercase tracking-wider">
+                            <i class="fa-solid fa-clock mr-1.5 text-primary"></i> Rango Horario:
+                        </span>
+                        <span id="nd-det-rango" class="font-black text-title-custom">-</span>
+                    </div>
+                    <div class="pt-1">
+                        <span class="font-bold text-muted-custom text-[11px] uppercase tracking-wider block mb-1.5">
+                            <i class="fa-solid fa-comment-dots mr-1.5 text-primary"></i> Motivo de Bloqueo:
+                        </span>
+                        <p id="nd-det-motivo" class="m-0 p-3 rounded-lg bg-card border border-card text-subtitle-custom text-xs font-semibold leading-relaxed shadow-xs">
+                            -
+                        </p>
+                    </div>
+                </div>
+
+                <div class="pt-2">
+                    <button type="button" id="btn-eliminar-nodisponible" class="w-full btn btn-sm bg-rose-600 hover:bg-rose-700 text-white py-2.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 border-0 cursor-pointer">
+                        <i class="fa-solid fa-trash-can"></i> Rehabilitar Horario (Eliminar Bloqueo)
+                    </button>
+                </div>
+            </div>
+
+            <div class="modal-footer border-t border-card px-6 py-3 bg-main flex items-center justify-end">
+                <button type="button" class="btn btn-outline-secondary px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider border-card text-subtitle-custom" data-bs-dismiss="modal">
+                    Cerrar
+                </button>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<!-- FullCalendar 6 JS y Lenguaje en Español -->
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/locales/es.global.min.js"></script>
+
+<!-- Script Modular de Turnos de Médicos -->
+<script src="{% static 'js/medicos/turnos.js' %}?v=2.3.0"></script>
+
+<!-- Lógica del Modal: Asignar Médicos a la Especialidad -->
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const buscadorInput = document.getElementById('buscador-medicos-modal');
+    const btnLimpiarBusqueda = document.getElementById('btn-limpiar-busqueda');
+    const itemsMedicos = document.querySelectorAll('.medico-item-wrapper');
+    const checkboxesMedicos = document.querySelectorAll('.medico-checkbox');
+    const contadorSpan = document.getElementById('contador-medicos-seleccionados');
+    const sinResultadosDiv = document.getElementById('sin-resultados-medicos');
+    const btnSeleccionarTodos = document.getElementById('btn-seleccionar-todos');
+    const btnDesmarcarTodos = document.getElementById('btn-desmarcar-todos');
+    const selectEspecialidadModal = document.getElementById('select-especialidad-modal');
+    const inputEspecialidadId = document.getElementById('input-especialidad-id');
+    const badgeEspecialidad = document.getElementById('badge-nombre-especialidad');
+
+    // Actualizar contador de médicos seleccionados
+    function actualizarContador() {
+        if (!contadorSpan) return;
+        const totalSeleccionados = document.querySelectorAll('.medico-checkbox:checked').length;
+        contadorSpan.textContent = totalSeleccionados;
+    }
+
+    checkboxesMedicos.forEach(chk => {
+        chk.addEventListener('change', actualizarContador);
+    });
+
+    // Sincronizar selector de especialidad con el badge y el input hidden
+    if (selectEspecialidadModal) {
+        selectEspecialidadModal.addEventListener('change', function () {
+            const optionText = this.options[this.selectedIndex]?.text || 'General';
+            if (inputEspecialidadId) inputEspecialidadId.value = this.value;
+            if (badgeEspecialidad) badgeEspecialidad.textContent = optionText;
+        });
+        selectEspecialidadModal.dispatchEvent(new Event('change'));
+    }
+
+    // Filtro de búsqueda en tiempo real
+    if (buscadorInput) {
+        buscadorInput.addEventListener('input', function () {
+            const termino = this.value.trim().toLowerCase();
+            let visibles = 0;
+
+            if (btnLimpiarBusqueda) {
+                btnLimpiarBusqueda.classList.toggle('hidden', termino.length === 0);
+            }
+
+            itemsMedicos.forEach(item => {
+                const textoBusqueda = item.getAttribute('data-search') || '';
+                if (textoBusqueda.includes(termino)) {
+                    item.classList.remove('hidden');
+                    visibles++;
+                } else {
+                    item.classList.add('hidden');
+                }
+            });
+
+            if (sinResultadosDiv) {
+                sinResultadosDiv.classList.toggle('hidden', visibles > 0 || itemsMedicos.length === 0);
+            }
+        });
+    }
+
+    // Botón limpiar búsqueda
+    if (btnLimpiarBusqueda) {
+        btnLimpiarBusqueda.addEventListener('click', function () {
+            buscadorInput.value = '';
+            buscadorInput.dispatchEvent(new Event('input'));
+            buscadorInput.focus();
+        });
+    }
+
+    // Seleccionar todos los médicos visibles en el filtro
+    if (btnSeleccionarTodos) {
+        btnSeleccionarTodos.addEventListener('click', function () {
+            itemsMedicos.forEach(item => {
+                if (!item.classList.contains('hidden')) {
+                    const chk = item.querySelector('.medico-checkbox');
+                    if (chk) chk.checked = true;
+                }
+            });
+            actualizarContador();
+        });
+    }
+
+    // Desmarcar todos
+    if (btnDesmarcarTodos) {
+        btnDesmarcarTodos.addEventListener('click', function () {
+            checkboxesMedicos.forEach(chk => chk.checked = false);
+            actualizarContador();
+        });
+    }
+
+    // Función global para abrir el modal cargando una especialidad e IDs pre-asignados
+    window.abrirModalAsignarMedicos = function (especialidadId, especialidadNombre, idsMedicosAsignados = []) {
+        if (inputEspecialidadId) inputEspecialidadId.value = especialidadId;
+        if (badgeEspecialidad && especialidadNombre) badgeEspecialidad.textContent = especialidadNombre;
+        if (selectEspecialidadModal && especialidadId) selectEspecialidadModal.value = especialidadId;
+
+        if (buscadorInput) {
+            buscadorInput.value = '';
+            buscadorInput.dispatchEvent(new Event('input'));
+        }
+
+        const idsSet = new Set(idsMedicosAsignados.map(id => String(id)));
+        checkboxesMedicos.forEach(chk => {
+            chk.checked = idsSet.has(String(chk.value));
+        });
+
+        actualizarContador();
+
+        const modalEl = document.getElementById('modalAsignarMedicos');
+        if (modalEl && typeof bootstrap !== 'undefined') {
+            const modalInstance = bootstrap.Modal.getOrCreateInstance(modalEl);
+            modalInstance.show();
+        }
+    };
+});
+</script>
+{% endblock %}

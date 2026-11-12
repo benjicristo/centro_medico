@@ -7,7 +7,7 @@ def clinica_info(request):
     para cambiar entre ellas.
     """
     try:
-        todas_las_sedes = list(CentroMedico.objects.filter(activo=True))
+        todas_las_sedes = list(CentroMedico.objects.filter(activo=True, eliminado=False))
         
         # Intentar obtener la sede seleccionada en la sesión
         active_sede_id = request.session.get('active_sede_id')
