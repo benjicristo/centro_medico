@@ -52,8 +52,15 @@ def registrar_log_auditoria(request, accion, modulo, descripcion, metadatos=None
     usuario_ejecutor = user
     ip_addr = '127.0.0.1'
     ua_str = 'Sistema Interno / Script'
+    sede_obj = None
 
     if request:
+        try:
+            from apps.clinica.citas_views import obtener_sede_activa
+            sede_obj = obtener_sede_activa(request)
+        except Exception:
+            sede_obj = None
+
         if not usuario_ejecutor and hasattr(request, 'user') and request.user.is_authenticated:
             usuario_ejecutor = request.user
         ip_addr = get_client_ip(request)
@@ -62,6 +69,7 @@ def registrar_log_auditoria(request, accion, modulo, descripcion, metadatos=None
     try:
         log = LogAuditoria.objects.create(
             usuario=usuario_ejecutor,
+            centro_medico=sede_obj,
             accion=accion,
             modulo=modulo,
             descripcion=descripcion,

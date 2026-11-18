@@ -25,6 +25,15 @@ class LogAuditoria(models.Model):
         verbose_name='Usuario Ejecutor',
         db_column='idUsuario'
     )
+    centro_medico = models.ForeignKey(
+        'clinica.CentroMedico',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='logs_auditoria',
+        verbose_name='Centro Médico / Sede',
+        db_column='idCentroMedico'
+    )
     accion = models.CharField('Tipo de Acción', max_length=30, choices=Acciones.choices, default=Acciones.CREACION, db_column='accion')
     modulo = models.CharField('Módulo Afectado', max_length=100, db_column='modulo')
     descripcion = models.TextField('Descripción de la Acción', db_column='descripcion')

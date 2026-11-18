@@ -11,7 +11,7 @@ def obtener_sede_activa(request):
 
     sede = None
     try:
-        active_sede_id = request.session.get('active_sede_id') if request and hasattr(request, 'session') else None
+        active_sede_id = (request.session.get('active_sede_id') or request.session.get('sede_activa_id')) if request and hasattr(request, 'session') else None
         if active_sede_id:
             sede = CentroMedico.objects.filter(id=int(active_sede_id), activo=True, eliminado=False).first()
 

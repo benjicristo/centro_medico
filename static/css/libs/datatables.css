@@ -15,9 +15,9 @@
 
 :root[data-mode="dark"] .dataTables_wrapper,
 .dark .dataTables_wrapper {
-    background-color: #18181b !important;
-    border-color: #27272a !important;
-    color: #fafafa !important;
+    background-color: var(--card-bg, #18181b) !important;
+    border-color: var(--card-border, #27272a) !important;
+    color: var(--text-main, #fafafa) !important;
 }
 
 /* Paneles Fijos de Control Superior e Inferior (No sufren scroll horizontal) */
@@ -45,9 +45,9 @@
 :root[data-mode="dark"] .dataTables_wrapper .dataTables_filter input,
 .dark .dataTables_wrapper .dataTables_length select,
 .dark .dataTables_wrapper .dataTables_filter input {
-    background-color: #27272a !important;
-    border-color: #3f3f46 !important;
-    color: #fafafa !important;
+    background-color: var(--card-bg, #27272a) !important;
+    border-color: var(--card-border, #3f3f46) !important;
+    color: var(--text-title, #fafafa) !important;
 }
 
 .dataTables_wrapper .dataTables_filter input {
@@ -110,7 +110,7 @@ table.dataTable,
     table-layout: auto !important;
     border-collapse: collapse !important;
     border-spacing: 0 !important;
-    width: max-content !important;
+    width: 100% !important;
     min-width: 850px !important;
     margin: 0 !important;
     background-color: var(--card-bg, #ffffff) !important;
@@ -120,20 +120,20 @@ table.dataTable,
 :root[data-mode="dark"] .table.dataTable,
 .dark table.dataTable,
 .dark .table.dataTable {
-    background-color: #18181b !important;
+    background-color: var(--card-bg, #18181b) !important;
 }
 
 /* Cabeceras */
 table.dataTable thead th,
 .table > :not(caption) > * > th {
-    background-color: #f1f5f9 !important;
-    color: #0f172a !important;
+    background-color: var(--card-bg, #ffffff) !important;
+    color: var(--text-title, #0f172a) !important;
     font-weight: 800 !important;
     font-size: 0.75rem !important;
     text-transform: uppercase !important;
     letter-spacing: 0.05em !important;
     padding: 12px 16px !important;
-    border-bottom: 2px solid #cbd5e1 !important;
+    border-bottom: 2px solid var(--card-border, #cbd5e1) !important;
     white-space: nowrap !important;
 }
 
@@ -141,9 +141,9 @@ table.dataTable thead th,
 :root[data-mode="dark"] .table > :not(caption) > * > th,
 .dark table.dataTable thead th,
 .dark .table > :not(caption) > * > th {
-    background-color: #27272a !important;
-    color: #fafafa !important;
-    border-bottom: 2px solid #3f3f46 !important;
+    background-color: var(--card-bg, #18181b) !important;
+    color: var(--text-title, #fafafa) !important;
+    border-bottom: 2px solid var(--card-border, #3f3f46) !important;
 }
 
 /* Celdas del Cuerpo */
@@ -160,8 +160,8 @@ table.dataTable tbody td,
 :root[data-mode="dark"] .table > :not(caption) > * > td,
 .dark table.dataTable tbody td,
 .dark .table > :not(caption) > * > td {
-    border-bottom-color: #27272a !important;
-    color: #fafafa !important;
+    border-bottom-color: var(--card-border, #27272a) !important;
+    color: var(--text-main, #fafafa) !important;
 }
 
 table.dataTable tbody tr:hover {

@@ -19,7 +19,8 @@ class PersonalClinicaForm(forms.ModelForm):
         widget=forms.PasswordInput(attrs={
             'class': 'form-control m3-input w-full',
             'placeholder': '••••••••',
-            'id': 'password-input'
+            'id': 'password-input',
+            'autocomplete': 'new-password'
         })
     )
     confirm_password = forms.CharField(
@@ -28,7 +29,8 @@ class PersonalClinicaForm(forms.ModelForm):
         widget=forms.PasswordInput(attrs={
             'class': 'form-control m3-input w-full',
             'placeholder': '••••••••',
-            'id': 'confirm-password-input'
+            'id': 'confirm-password-input',
+            'autocomplete': 'new-password'
         })
     )
     role = forms.ChoiceField(
@@ -121,25 +123,33 @@ class PersonalClinicaForm(forms.ModelForm):
         if self.instance and getattr(self.instance, 'pk', None):
             if self.instance.fecha_nacimiento:
                 self.initial['fecha_nacimiento'] = self.instance.fecha_nacimiento.strftime('%Y-%m-%d')
+            user = getattr(self.instance, 'user', None)
+            if user:
+                self.initial.setdefault('email', user.email)
+                self.initial.setdefault('role', user.role)
+                # Si el rol asignado al usuario no está en las opciones iniciales, incluirlo dinámicamente
+                opciones_roles = [opt[0] for opt in self.fields['role'].choices]
+                if user.role not in opciones_roles:
+                    self.fields['role'].choices = list(self.fields['role'].choices) + [(user.role, user.get_role_display())]
 
     def clean_nombres(self):
         nombres = (self.cleaned_data.get('nombres') or '').strip()
         if not nombres:
             raise ValidationError('Los nombres son obligatorios.')
-        if not re.match(r'^[A-Za-zÁÉÍÓÚáéíóúÑñ\s]+$', nombres):
-            raise ValidationError('Los nombres solo pueden contener letras y espacios, sin números o caracteres especiales.')
+        if not re.match(r'^[A-Za-zÁÉÍÓÚáéíóúÑñÜü\s\.\'\-]+$', nombres):
+            raise ValidationError('Los nombres solo pueden contener letras, espacios y caracteres de puntuación válidos (sin números).')
         return re.sub(r'\s+', ' ', nombres)
 
     def clean_apellido_paterno(self):
         pat = (self.cleaned_data.get('apellido_paterno') or '').strip()
-        if pat and not re.match(r'^[A-Za-zÁÉÍÓÚáéíóúÑñ\s]+$', pat):
-            raise ValidationError('El apellido paterno solo puede contener letras y espacios, sin números o símbolos.')
+        if pat and not re.match(r'^[A-Za-zÁÉÍÓÚáéíóúÑñÜü\s\.\'\-]+$', pat):
+            raise ValidationError('El apellido paterno solo puede contener letras y espacios (sin números).')
         return re.sub(r'\s+', ' ', pat) if pat else None
 
     def clean_apellido_materno(self):
         mat = (self.cleaned_data.get('apellido_materno') or '').strip()
-        if mat and not re.match(r'^[A-Za-zÁÉÍÓÚáéíóúÑñ\s]+$', mat):
-            raise ValidationError('El apellido materno solo puede contener letras y espacios, sin números o símbolos.')
+        if mat and not re.match(r'^[A-Za-zÁÉÍÓÚáéíóúÑñÜü\s\.\'\-]+$', mat):
+            raise ValidationError('El apellido materno solo puede contener letras y espacios (sin números).')
         return re.sub(r'\s+', ' ', mat) if mat else None
 
     def clean_numero_documento(self):
@@ -149,33 +159,39 @@ class PersonalClinicaForm(forms.ModelForm):
         if not re.match(r'^[0-9A-Za-z\-]+$', doc):
             raise ValidationError('El número de documento contiene caracteres no válidos.')
         instance = getattr(self, 'instance', None)
-        instance_id = instance.id if instance and getattr(instance, 'pk', None) else None
+        instance_id = instance.pk if instance and getattr(instance, 'pk', None) else None
         duplicado = Persona.objects.filter(numero_documento=doc)
         if instance_id:
-            duplicado = duplicado.exclude(id=instance_id)
+            duplicado = duplicado.exclude(pk=instance_id)
         if duplicado.exists():
             p = duplicado.select_related('user').first()
             if p.user and p.user.eliminado:
-                raise ValidationError("Ya existe un registro con este dato en la Papelera. Puede restaurarlo desde el módulo correspondiente.")
+                raise ValidationError("Ya existe un registro con este documento en la Papelera. Puede restaurarlo desde el módulo correspondiente.")
             raise ValidationError(f'Ya existe un miembro del personal registrado con este documento: {p.get_nombre_completo()}.')
         return doc
 
     def clean_telefono_principal(self):
         tel = (self.cleaned_data.get('telefono_principal') or '').strip()
-        if tel and not re.match(r'^\+?[0-9\s]{7,15}$', tel):
-            raise ValidationError('El teléfono principal debe contener entre 7 y 15 dígitos numéricos (prefijo + opcional).')
+        if tel:
+            digitos = re.sub(r'\D', '', tel)
+            if not re.match(r'^\+?[0-9\s\-\(\)]{7,20}$', tel) or len(digitos) < 7 or len(digitos) > 15:
+                raise ValidationError('El teléfono principal debe contener entre 7 y 15 dígitos numéricos.')
         return tel or None
 
     def clean_telefono_secundario(self):
         tel = (self.cleaned_data.get('telefono_secundario') or '').strip()
-        if tel and not re.match(r'^\+?[0-9\s]{7,15}$', tel):
-            raise ValidationError('El teléfono secundario debe contener entre 7 y 15 dígitos numéricos (prefijo + opcional).')
+        if tel:
+            digitos = re.sub(r'\D', '', tel)
+            if not re.match(r'^\+?[0-9\s\-\(\)]{7,20}$', tel) or len(digitos) < 7 or len(digitos) > 15:
+                raise ValidationError('El teléfono secundario debe contener entre 7 y 15 dígitos numéricos.')
         return tel or None
 
     def clean_emergencia_telefono(self):
         tel = (self.cleaned_data.get('emergencia_telefono') or '').strip()
-        if tel and not re.match(r'^\+?[0-9\s]{7,15}$', tel):
-            raise ValidationError('El teléfono de contacto de emergencia debe contener entre 7 y 15 dígitos numéricos.')
+        if tel:
+            digitos = re.sub(r'\D', '', tel)
+            if not re.match(r'^\+?[0-9\s\-\(\)]{7,20}$', tel) or len(digitos) < 7 or len(digitos) > 15:
+                raise ValidationError('El teléfono de contacto de emergencia debe contener entre 7 y 15 dígitos numéricos.')
         return tel or None
 
     def clean_fecha_nacimiento(self):
@@ -188,15 +204,22 @@ class PersonalClinicaForm(forms.ModelForm):
             
             edad = today.year - fecha_nac.year - ((today.month, today.day) < (fecha_nac.month, fecha_nac.day))
             if edad < 14:
-                raise ValidationError(f'El personal de la clínica debe tener al menos 14 años de edad (Edad calculada: {edad} años). No se permiten menores o recién nacidos.')
+                raise ValidationError(f'El personal de la clínica debe tener al menos 14 años de edad (Edad calculada: {edad} años).')
             if edad > 110:
                 raise ValidationError('Por favor ingrese una fecha de nacimiento válida.')
         return fecha_nac
 
     def clean_email(self):
         email = self.cleaned_data.get('email', '').strip().lower()
+        if not email:
+            raise ValidationError('El correo electrónico es obligatorio.')
         instance = getattr(self, 'instance', None)
-        user_id = instance.user.id if instance and hasattr(instance, 'user') and instance.user else None
+        user_id = getattr(instance, 'user_id', None)
+        if not user_id and instance and hasattr(instance, 'user'):
+            try:
+                user_id = instance.user.id if instance.user else None
+            except Exception:
+                user_id = None
         
         duplicado = CustomUser.objects.filter(email=email)
         if user_id:
@@ -204,7 +227,7 @@ class PersonalClinicaForm(forms.ModelForm):
         if duplicado.exists():
             u = duplicado.first()
             if u.eliminado:
-                raise ValidationError("Ya existe un registro con este dato en la Papelera. Puede restaurarlo desde el módulo correspondiente.")
+                raise ValidationError("Ya existe un usuario con este correo en la Papelera. Puede restaurarlo desde el módulo correspondiente.")
             raise ValidationError('Este correo electrónico ya está registrado por otro usuario.')
         return email
 
@@ -213,16 +236,28 @@ class PersonalClinicaForm(forms.ModelForm):
         password = cleaned_data.get('password')
         confirm_password = cleaned_data.get('confirm_password')
         instance = getattr(self, 'instance', None)
+        is_edit = bool(instance and getattr(instance, 'pk', None))
 
-        # Si es un nuevo usuario, password es obligatorio
-        if not instance or not getattr(instance, 'pk', None):
+        if not is_edit:
+            # Nuevo registro: la contraseña es obligatoria
             if not password:
                 self.add_error('password', 'La contraseña es obligatoria para nuevos registros.')
             elif len(password) < 6:
                 self.add_error('password', 'La contraseña debe tener al menos 6 caracteres.')
+            if password and password != confirm_password:
+                self.add_error('confirm_password', 'Las contraseñas no coinciden.')
+        else:
+            # Modo edición: si se llena alguno de los campos de clave, se valida el cambio
+            if password or confirm_password:
+                if not password:
+                    self.add_error('password', 'Ingrese la nueva contraseña de acceso.')
+                elif len(password) < 6:
+                    self.add_error('password', 'La nueva contraseña debe tener al menos 6 caracteres.')
 
-        if password and password != confirm_password:
-            self.add_error('confirm_password', 'Las contraseñas no coinciden.')
+                if not confirm_password:
+                    self.add_error('confirm_password', 'Por favor confirme la nueva contraseña.')
+                elif password != confirm_password:
+                    self.add_error('confirm_password', 'Las contraseñas no coinciden.')
 
         return cleaned_data
 

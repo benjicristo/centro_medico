@@ -225,7 +225,7 @@ Inputs estilizados compatibles con Material Design 3 y adaptables a tema oscuro:
                 Nombre Completo <span class="text-rose-500">*</span>
             </label>
             <div class="relative">
-                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-muted-custom text-xs">
+                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-muted-custom text-xs flex items-center justify-center">
                     <i class="fa-solid fa-user"></i>
                 </span>
                 <input type="text" name="nombres" required

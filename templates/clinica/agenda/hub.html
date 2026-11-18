@@ -2,7 +2,29 @@
 {% load static %}
 
 {% block title %}Agenda Médica & Emisión de Fichas{% endblock %}
-{% block breadcrumb %}Clínica / Agenda Médica{% endblock %}
+{% block breadcrumb %}Plantel Médico / Agenda Médica{% endblock %}
+
+{% block hero_icon %}<i class="fa-solid fa-calendar-check"></i>{% endblock %}
+{% block hero_title %}Agenda Médica & Emisión de Fichas{% endblock %}
+{% block hero_subtitle %}Módulo central de atención al paciente, programación de consultas y emisión de turnos.{% endblock %}
+
+{% block hero_actions %}
+{% if is_admin_recep %}
+<a href="{% url 'citas_programadas' %}?modo=hoy" class="btn bg-white hover:bg-white/95 text-primary font-black py-2 px-3.5 rounded-2xl text-xs uppercase tracking-wider flex items-center gap-2 shadow-sm border-0 transition-all hover:scale-105 min-h-[38px]">
+    <i class="fa-solid fa-users-viewfinder"></i>
+    <span>Sala de Espera de Hoy</span>
+    {% if total_hoy_sala > 0 %}
+    <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-primary text-white">
+        {{ total_hoy_sala }}
+    </span>
+    {% endif %}
+</a>
+{% endif %}
+<span class="bg-white/20 backdrop-blur-md border border-white/30 text-white font-black text-xs px-3.5 py-2 rounded-2xl flex items-center gap-1.5 shadow-xs uppercase tracking-wider">
+    <i class="fa-solid fa-hospital text-xs"></i>
+    <span>{{ sede_actual.nombre|default:"Centro Médico Escobar" }}</span>
+</span>
+{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -43,21 +65,20 @@
     <!-- Tarjeta Contenedora Principal Hope UI -->
     <div class="p-4 sm:p-6 md:p-8 rounded-2xl sm:rounded-[28px] bg-card border border-card shadow-lg transition-all duration-300 space-y-6">
 
-        <!-- Cabecera Unificada: Contexto del Paciente en Atención o General -->
-        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-card pb-5">
-            {% if paciente_seleccionado %}
-            <!-- Cabecera Unificada con Paciente Activo -->
-            <div class="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
+        {% if paciente_seleccionado %}
+        <!-- Cabecera Contextual del Paciente en Atención -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-card pb-5">
+            <div class="flex items-center gap-3.5 min-w-0 flex-1">
                 <div class="w-12 h-12 rounded-2xl bg-primary-rgba text-primary font-black flex items-center justify-center text-lg border border-primary/20 shrink-0 shadow-xs">
                     {{ paciente_seleccionado.nombre_completo|first|default:"P"|upper }}
                 </div>
                 <div class="min-w-0 flex-1 space-y-1">
                     <div class="flex items-center gap-2 flex-wrap">
                         <span class="text-[11px] font-black text-muted-custom uppercase tracking-wider flex items-center gap-1.5">
-                            <i class="fa-solid fa-hospital-user text-primary"></i> Agenda Médica · Ventanilla
+                            <i class="fa-solid fa-hospital-user text-primary"></i> Ventanilla de Atención
                         </span>
                         <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-primary text-white flex items-center gap-1 shadow-xs">
-                            <i class="fa-solid fa-circle-check text-[9px]"></i> Paciente en Atención
+                            <i class="fa-solid fa-circle-check text-[9px]"></i> Paciente Activo
                         </span>
                     </div>
                     <h1 class="text-base sm:text-lg md:text-xl font-black text-title-custom m-0 uppercase tracking-tight truncate">
@@ -70,54 +91,19 @@
                     </div>
                 </div>
             </div>
-            {% else %}
-            <!-- Cabecera de Módulo Estandarizada General -->
-            <div class="space-y-1">
-                <div class="flex items-center gap-2.5">
-                    <span class="p-2 sm:p-2.5 rounded-xl sm:rounded-2xl bg-primary-rgba text-primary text-lg sm:text-xl flex items-center justify-center shrink-0">
-                        <i class="fa-solid fa-calendar-check"></i>
-                    </span>
-                    <h1 class="text-lg sm:text-xl md:text-2xl font-black text-title-custom m-0 tracking-tight">
-                        Agenda Médica & Emisión de Fichas
-                    </h1>
-                </div>
-                <p class="text-xs text-muted-custom font-medium m-0 sm:pl-11">
-                    {% if is_admin_recep %}
-                        Puesto de Admisión de Pacientes · Búsqueda, emisión de fichas, control de citas y reprogramación.
-                    {% else %}
-                        Portal centralizado de agendamiento, selección de servicios clínicos, consulta de turnos y reprogramación.
-                    {% endif %}
-                </p>
-            </div>
-            {% endif %}
 
-            <!-- Botones Superiores Unificados -->
-            <div class="flex flex-wrap items-center gap-2 self-start lg:self-auto shrink-0">
-                {% if is_admin_recep and paciente_seleccionado %}
-                <a href="?cambiar_paciente=1" class="btn btn-sm btn-outline-danger px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs" title="Finalizar atención y seleccionar otro paciente">
-                    <i class="fa-solid fa-user-pen"></i>
+            {% if is_admin_recep %}
+            <div class="flex items-center gap-2 self-start sm:self-center shrink-0">
+                <a href="?cambiar_paciente=1" 
+                   class="btn bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white font-black px-4 py-2.5 rounded-2xl text-xs uppercase tracking-wider flex items-center gap-2 shadow-sm hover:shadow-md transition-all hover:scale-[1.02]" 
+                   title="Finalizar atención de este paciente y seleccionar otro">
+                    <i class="fa-solid fa-user-pen text-sm"></i>
                     <span>Cambiar Paciente</span>
                 </a>
-                {% endif %}
-
-                {% if is_admin_recep %}
-                <a href="{% url 'citas_programadas' %}?modo=hoy" class="btn btn-sm btn-outline-primary py-2.5 px-3.5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-xs">
-                    <i class="fa-solid fa-users-viewfinder"></i>
-                    <span>Sala de Espera de Hoy</span>
-                    {% if total_hoy_sala > 0 %}
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-primary text-white">
-                        {{ total_hoy_sala }}
-                    </span>
-                    {% endif %}
-                </a>
-                {% endif %}
-
-                <span class="badge bg-primary-rgba text-primary text-xs font-black py-2.5 px-3.5 rounded-xl border border-primary/20 uppercase tracking-wide flex items-center gap-1.5 shadow-xs">
-                    <i class="fa-solid fa-hospital"></i>
-                    <span>{{ sede_actual.nombre|default:"Centro Médico Escobar" }}</span>
-                </span>
             </div>
+            {% endif %}
         </div>
+        {% endif %}
 
         {% if is_admin_recep and not paciente_seleccionado %}
         <!-- ===================================================================== -->
@@ -130,7 +116,7 @@
             <div class="space-y-2 relative">
                 <div class="flex flex-col sm:flex-row gap-3 items-stretch">
                     <div class="relative flex-1">
-                        <span id="icono-busqueda-hub" class="absolute left-4 top-1/2 -translate-y-1/2 text-muted-custom text-sm pointer-events-none transition-all">
+                        <span id="icono-busqueda-hub" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-custom text-sm pointer-events-none transition-all flex items-center justify-center">
                             <i class="fa-solid fa-magnifying-glass"></i>
                         </span>
                         <input type="text" id="input-buscar-paciente-hub"
@@ -168,9 +154,11 @@
                 <div class="space-y-3">
                     <div class="flex items-center justify-between border-b border-card pb-2">
                         <span class="text-xs font-black uppercase tracking-wider text-muted-custom flex items-center gap-2">
-                            <i class="fa-solid fa-clock-rotate-left text-primary"></i> Pacientes Registrados Recientemente
+                            <i class="fa-solid fa-clock-rotate-left text-primary"></i> Pacientes con Actividad Reciente en esta Sede
                         </span>
-                        <span class="text-[11px] text-muted-custom font-semibold">3 últimos pacientes activos</span>
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-slate-500/10 text-subtitle-custom border border-card">
+                            Sede: {{ sede_actual.nombre }}
+                        </span>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -196,12 +184,12 @@
                                     {% if p.total_citas > 0 %}
                                     <span class="badge bg-primary-rgba text-primary text-[10px] font-bold py-1 px-2.5 rounded-full border border-primary/20 flex items-center gap-1.5 w-fit">
                                         <i class="fa-solid fa-clipboard-check text-[9px]"></i>
-                                        <span>{{ p.total_citas }} cita{{ p.total_citas|pluralize }} registrada{{ p.total_citas|pluralize }}</span>
+                                        <span>{{ p.total_citas }} cita{{ p.total_citas|pluralize }} en esta sede</span>
                                     </span>
                                     {% else %}
                                     <span class="badge bg-slate-500/10 text-muted-custom text-[10px] font-bold py-1 px-2.5 rounded-full border border-card flex items-center gap-1.5 w-fit">
                                         <i class="fa-solid fa-user-plus text-[9px]"></i>
-                                        <span>Registrado recientemente</span>
+                                        <span>Adscrito a esta sede</span>
                                     </span>
                                     {% endif %}
                                 </div>
@@ -215,6 +203,12 @@
                         {% endfor %}
                     </div>
                 </div>
+                {% else %}
+                <div class="p-6 rounded-2xl bg-slate-500/5 border border-dashed border-card text-center space-y-1.5">
+                    <i class="fa-solid fa-hospital-user text-2xl text-muted-custom"></i>
+                    <p class="text-xs font-bold text-title-custom m-0">No hay atenciones recientes registradas en {{ sede_actual.nombre }}.</p>
+                    <p class="text-[11px] text-muted-custom m-0">Escriba el número de C.I. o apellido en el buscador superior para admitir un paciente en esta sede.</p>
+                </div>
                 {% endif %}
 
                 <!-- WIDGET 2: PANEL DE OPERACIONES Y MÉTRICAS DE VENTANILLA -->
@@ -223,7 +217,9 @@
                         <span class="text-xs font-black uppercase tracking-wider text-muted-custom flex items-center gap-2">
                             <i class="fa-solid fa-hospital-user text-primary"></i> Métricas Operativas de Ventanilla · Hoy
                         </span>
-                        <span class="text-[11px] text-muted-custom font-semibold">Estado del servicio</span>
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-primary-rgba text-primary border border-primary/20">
+                            Sede: {{ sede_actual.nombre }}
+                        </span>
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">

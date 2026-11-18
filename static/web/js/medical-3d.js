@@ -1,13 +1,12 @@
 /* ==========================================================================
-   CENTRO MÉDICO ESCOBAR — MOTOR 3D HÍBRIDO ADAPTATIVO
-   Combina:
-   1. Burbujas Cromáticas Gemini de Fondo (Teal Institucional & Rosa Quirúrgico
-      con dinámica orbital y repulsión elástica por física de resortes).
-   2. Geometrías Médicas 3D Flotantes (Cruces, Píldoras/Cápsulas, Toroides y
-      Moléculas instanciadas en Three.js con iluminación especular, dispersión
-      por puntero y paralaje por desplazamiento).
-   3. Clasificación por niveles de hardware (Tier 0, 1, 2) y degradación fluida.
-   4. Motor de respaldo nativo HTML5 Canvas 2D en caso de falla de red/WebGL.
+   CENTRO MÉDICO ESCOBAR — MOTOR CROMÁTICO GEMINI (REPULSIÓN ORGÁNICA)
+   Diseño editorial limpio, elegante y sobrio para entorno quirúrgico/médico:
+   1. Fondo blanco puro innegociable con micro-luces y burbujas de resplandor
+      cromático (Teal Quirúrgico, Rosa Neón Clínico, Cyan y Azul Marino).
+   2. Física de resortes orbitales y repulsión elástica ultra-suave al puntero.
+   3. Desplazamiento por paralaje sutil al hacer scroll en la página.
+   4. Rendimiento ligero (60 FPS sin saturación visual ni elementos 3D invasivos).
+   5. Motor de respaldo Canvas 2D nativo en caso de dispositivos sin WebGL.
    ========================================================================== */
 
 (function () {
@@ -37,9 +36,9 @@
   var tier = (mem <= 2 || cores <= 2 || saveData) ? 0 : ((coarse || mem <= 4 || cores <= 4) ? 1 : 2);
 
   var CFG = [
-    { count: 12, blobCount: 5, dpr: 1.0,  fps: 30, aa: false, detail: 0 },
-    { count: 22, blobCount: 7, dpr: 1.25, fps: 45, aa: false, detail: 1 },
-    { count: 38, blobCount: 7, dpr: 1.75, fps: 60, aa: true,  detail: 1 }
+    { blobCount: 5, dpr: 1.0,  fps: 30 },
+    { blobCount: 6, dpr: 1.25, fps: 45 },
+    { blobCount: 7, dpr: 1.5,  fps: 60 }
   ][tier];
 
   // Configuración de estilo del lienzo: fondo blanco absoluto detrás de todo el contenido
@@ -50,6 +49,7 @@
   canvas.style.zIndex = '0';
   canvas.style.pointerEvents = 'none';
   canvas.style.background = '#ffffff';
+  canvas.style.backgroundColor = '#ffffff';
 
   /* ---------- 2. Carga Diferida y Espejos de Three.js (con Fallback 2D) ---------- */
   var CDN_PRIMARY = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
@@ -65,24 +65,22 @@
   }
 
   function boot() {
-    // Si el usuario prefiere movimiento reducido, WebGL no existe o falla la red:
     if (!hasWebGL()) {
       initFallback2D(canvas);
       return;
     }
 
     if (window.THREE) {
-      initThreeEngine(window.THREE);
+      initChromaticEngine(window.THREE);
       return;
     }
 
-    // Intentar CDN principal, luego CDN secundario, o caer elegantemente a Canvas 2D
     loadScript(CDN_PRIMARY, function () {
-      if (window.THREE) initThreeEngine(window.THREE);
+      if (window.THREE) initChromaticEngine(window.THREE);
       else initFallback2D(canvas);
     }, function () {
       loadScript(CDN_SECONDARY, function () {
-        if (window.THREE) initThreeEngine(window.THREE);
+        if (window.THREE) initChromaticEngine(window.THREE);
         else initFallback2D(canvas);
       }, function () {
         initFallback2D(canvas);
@@ -91,48 +89,34 @@
   }
 
   var start = function () {
-    (window.requestIdleCallback || function (cb) { setTimeout(cb, 120); })(boot);
+    (window.requestIdleCallback || function (cb) { setTimeout(cb, 100); })(boot);
   };
 
   if (document.readyState === 'complete') start();
   else window.addEventListener('load', start);
 
   /* ==========================================================================
-     3. MOTOR PRINCIPAL 3D HÍBRIDO (THREE.JS + BURBUJAS CROMÁTICAS GEMINI)
+     3. MOTOR CROMÁTICO CON FÍSICA DE REPULSIÓN (THREE.JS SPRITES)
      ========================================================================== */
-  function initThreeEngine(THREE) {
+  function initChromaticEngine(THREE) {
     var renderer = new THREE.WebGLRenderer({
       canvas: canvas,
       alpha: true,
-      antialias: CFG.aa,
+      antialias: false,
       powerPreference: 'low-power'
     });
 
     var dpr = Math.min(window.devicePixelRatio || 1, CFG.dpr);
     renderer.setPixelRatio(dpr);
-    renderer.setClearColor(0x000000, 0); // Limpieza 100% transparente: evita destellos negros del buffer
+    renderer.setClearColor(0x000000, 0); // Búfer transparente para mostrar el blanco puro del CSS
 
     var scene = new THREE.Scene();
-    scene.background = null; // Fondo transparente nativo para que el fondo CSS blanco (#ffffff) siempre sea visible
+    scene.background = null;
 
     var camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
-    camera.position.z = 30;
+    camera.position.z = 25;
 
-    // Iluminación de estudio clínico: ambiental equilibrada + 2 luces direccionales
-    scene.add(new THREE.AmbientLight(0xffffff, 0.82));
-
-    var dirLight1 = new THREE.DirectionalLight(0xffffff, 0.65);
-    dirLight1.position.set(8, 12, 14);
-    scene.add(dirLight1);
-
-    var dirLight2 = new THREE.DirectionalLight(0xa5f3fc, 0.35); // Luz de relleno suave cyan
-    dirLight2.position.set(-10, -8, 6);
-    scene.add(dirLight2);
-
-    /* ----------------------------------------------------------------------
-       A. CAPA DE FONDO: BURBUJAS CROMÁTICAS GEMINI (Teal & Rosa Quirúrgico)
-       ---------------------------------------------------------------------- */
-    // Generar textura de gradiente radial suave en lienzo fuera de pantalla (256x256)
+    /* Textura de Resplandor Radial Suave Generada Dinámicamente */
     function createGlowTexture() {
       var sz = 256;
       var c = document.createElement('canvas');
@@ -142,8 +126,8 @@
       var half = sz / 2;
       var g = ctx.createRadialGradient(half, half, 0, half, half, half);
       g.addColorStop(0,    'rgba(255, 255, 255, 1.0)');
-      g.addColorStop(0.42, 'rgba(255, 255, 255, 0.62)');
-      g.addColorStop(0.78, 'rgba(255, 255, 255, 0.20)');
+      g.addColorStop(0.38, 'rgba(255, 255, 255, 0.65)');
+      g.addColorStop(0.72, 'rgba(255, 255, 255, 0.18)');
       g.addColorStop(1.0,  'rgba(255, 255, 255, 0.0)');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, sz, sz);
@@ -157,20 +141,18 @@
 
     var glowTexture = createGlowTexture();
 
-    // Paleta de colores orgánicos de la clínica
+    // Paleta cromática médica exclusiva: Teal, Rosa Quirúrgico, Cyan y Marino
     var BLOB_DEFS = [
-      { r: 15,  g: 118, b: 110, alpha: 0.22, baseRadius: 10.5, px: 0.18, py: 0.22 }, // Verde Teal Intenso
-      { r: 13,  g: 148, b: 136, alpha: 0.18, baseRadius: 9.0,  px: 0.82, py: 0.20 }, // Teal Claro Luminoso
-      { r: 255, g: 20,  b: 147, alpha: 0.16, baseRadius: 8.2,  px: 0.70, py: 0.50 }, // Rosa Quirúrgico Neón
-      { r: 15,  g: 118, b: 110, alpha: 0.18, baseRadius: 9.8,  px: 0.30, py: 0.75 }, // Verde Teal Base
-      { r: 219, g: 39,  b: 119, alpha: 0.14, baseRadius: 7.5,  px: 0.12, py: 0.58 }, // Rosa Magenta
-      { r: 14,  g: 165, b: 233, alpha: 0.14, baseRadius: 8.5,  px: 0.88, py: 0.80 }, // Cyan Clínico
-      { r: 10,  g: 25,  b: 47,  alpha: 0.08, baseRadius: 8.0,  px: 0.50, py: 0.90 }  // Azul Marino Estructural
+      { r: 15,  g: 118, b: 110, alpha: 0.20, baseRadius: 10.0, px: 0.18, py: 0.22 }, // Verde Teal Quirúrgico Intenso
+      { r: 13,  g: 148, b: 136, alpha: 0.18, baseRadius: 8.8,  px: 0.82, py: 0.20 }, // Teal Claro Luminoso
+      { r: 255, g: 20,  b: 147, alpha: 0.15, baseRadius: 8.0,  px: 0.70, py: 0.50 }, // Rosa Quirúrgico Neón
+      { r: 15,  g: 118, b: 110, alpha: 0.17, baseRadius: 9.2,  px: 0.28, py: 0.76 }, // Verde Teal Base
+      { r: 219, g: 39,  b: 119, alpha: 0.13, baseRadius: 7.2,  px: 0.12, py: 0.58 }, // Rosa Magenta Clínico
+      { r: 14,  g: 165, b: 233, alpha: 0.14, baseRadius: 8.2,  px: 0.88, py: 0.78 }, // Cyan Respiratorio
+      { r: 10,  g: 25,  b: 47,  alpha: 0.07, baseRadius: 7.5,  px: 0.50, py: 0.90 }  // Azul Marino Estructural
     ].slice(0, CFG.blobCount);
 
     var groupBlobs = new THREE.Group();
-    groupBlobs.position.z = -12; // En el fondo, detrás de los objetos 3D
-    groupBlobs.renderOrder = 0;
     scene.add(groupBlobs);
 
     var blobs = BLOB_DEFS.map(function (def, i) {
@@ -195,144 +177,35 @@
         originX: 0, originY: 0,
         orbitX: 0, orbitY: 0,
         angle: i * 1.15,
-        speed: 0.0035 + (i * 0.0008),
-        baseOrbit: 1.8 + (i * 0.35)
+        speed: 0.0032 + (i * 0.0007),
+        baseOrbit: 1.6 + (i * 0.32)
       };
     });
 
-    /* ----------------------------------------------------------------------
-       B. CAPA DE PRIMER PLANO: ELEMENTOS MÉDICOS 3D FLOTANTES (INSTANCIADOS)
-       ---------------------------------------------------------------------- */
-    var d = CFG.detail;
-
-    // 1. Cruz Médica 3D (ExtrudeGeometry)
-    var cs = new THREE.Shape(), a = 0.48, b = 1.45;
-    cs.moveTo(-a, -b); cs.lineTo(a, -b); cs.lineTo(a, -a); cs.lineTo(b, -a);
-    cs.lineTo(b, a);   cs.lineTo(a, a);   cs.lineTo(a, b);   cs.lineTo(-a, b);
-    cs.lineTo(-a, a);  cs.lineTo(-b, a);  cs.lineTo(-b, -a); cs.lineTo(-a, -a);
-    cs.closePath();
-    var crossGeo = new THREE.ExtrudeGeometry(cs, { depth: 0.55, bevelEnabled: false });
-    crossGeo.center();
-
-    // 2. Cápsula / Píldora Médica (LatheGeometry)
-    var pts = [], pr = 0.55, ph = 1.1, seg = d ? 6 : 4, i, t;
-    for (i = seg; i >= 0; i--) {
-      t = (i / seg) * Math.PI / 2;
-      pts.push(new THREE.Vector2(Math.cos(t) * pr, -ph / 2 - Math.sin(t) * pr));
-    }
-    for (i = 0; i <= seg; i++) {
-      t = (i / seg) * Math.PI / 2;
-      pts.push(new THREE.Vector2(Math.cos(t) * pr,  ph / 2 + Math.sin(t) * pr));
-    }
-    var pillGeo = new THREE.LatheGeometry(pts, d ? 12 : 8);
-
-    // 3. Toroide / Anillo Celular
-    var ringGeo = new THREE.TorusGeometry(0.9, 0.26, d ? 8 : 6, d ? 16 : 10);
-
-    // 4. Molécula / Nodo Icosaédrico
-    var moleGeo = new THREE.IcosahedronGeometry(0.75, d);
-
-    // Paleta de los elementos 3D: Teal, Cyan, Rosa Quirúrgico Neón, Navy y Blanco Glaseado
-    var palette = [
-      new THREE.Color(0x0f766e), // Teal Intenso
-      new THREE.Color(0x0d9488), // Teal Claro
-      new THREE.Color(0xff1493), // Rosa Neón Quirúrgico
-      new THREE.Color(0x06b6d4), // Cyan Clínico
-      new THREE.Color(0x0a192f), // Midnight Navy
-      new THREE.Color(0xec4899), // Rosa Magenta
-      new THREE.Color(0xf1f5f9)  // Blanco Glaseado
-    ];
-
-    var group3D = new THREE.Group();
-    group3D.renderOrder = 1;
-    scene.add(group3D);
-
-    var vw = window.innerWidth, vh = window.innerHeight;
-    var area = Math.min(Math.max((vw * vh) / (1440 * 900), 0.5), 1.1);
-    var total3D = Math.round(CFG.count * area);
-    var perGeo = Math.max(2, Math.ceil(total3D / 4));
-
-    var dummy = new THREE.Object3D();
-    var mat3D = new THREE.MeshPhongMaterial({
-      color: 0xffffff,
-      shininess: 45,
-      specular: 0x444444,
-      transparent: true,
-      opacity: 0.86
-    });
-
-    var sets = [crossGeo, pillGeo, ringGeo, moleGeo].map(function (geo) {
-      var mesh = new THREE.InstancedMesh(geo, mat3D, perGeo);
-      var items = [];
-      for (var k = 0; k < perGeo; k++) {
-        mesh.setColorAt(k, palette[(Math.random() * palette.length) | 0]);
-        items.push({
-          x: 0, y: 0, z: 0,
-          vx: 0, vy: 0,
-          bx: (Math.random() - 0.5) * 0.5,
-          by: (Math.random() - 0.5) * 0.45,
-          rx: Math.random() * Math.PI * 2,
-          ry: Math.random() * Math.PI * 2,
-          rz: Math.random() * Math.PI * 2,
-          sx: (Math.random() - 0.5) * 0.5,
-          sy: (Math.random() - 0.5) * 0.5,
-          sz: (Math.random() - 0.5) * 0.35,
-          s: 0.65 + Math.random() * 0.75
-        });
-      }
-      mesh.instanceColor.needsUpdate = true;
-      mesh.frustumCulled = false;
-      group3D.add(mesh);
-      return { mesh: mesh, items: items, active: perGeo };
-    });
-
-    /* ----------------------------------------------------------------------
-       C. CÁLCULO DE DIMENSIONES Y DISTRIBUCIÓN ESPACIAL
-       ---------------------------------------------------------------------- */
-    var halfH, halfW, bx, by;
+    /* Medición y dimensiones del mundo */
     var blobHalfH, blobHalfW;
 
     function measure() {
-      var w = window.innerWidth, hgt = window.innerHeight;
+      var w = Math.max(window.innerWidth || 1, 1);
+      var hgt = Math.max(window.innerHeight || 1, 1);
       camera.aspect = w / hgt;
       camera.updateProjectionMatrix();
 
-      // Dimensiones visibles a profundidad z = 0 (capa 3D)
-      halfH = Math.tan((45 / 2) * Math.PI / 180) * camera.position.z;
-      halfW = halfH * camera.aspect;
-      bx = halfW * 1.15;
-      by = halfH * 1.30;
-
-      // Dimensiones visibles a profundidad z = -12 (capa de burbujas de fondo)
-      var blobDist = camera.position.z - groupBlobs.position.z;
-      blobHalfH = Math.tan((45 / 2) * Math.PI / 180) * blobDist;
+      blobHalfH = Math.tan((45 / 2) * Math.PI / 180) * camera.position.z;
       blobHalfW = blobHalfH * camera.aspect;
 
-      // Reubicar orígenes y tamaños de las burbujas cromáticas al nuevo tamaño de ventana
       blobs.forEach(function (b) {
         b.originX = (b.def.px * 2 - 1) * blobHalfW;
         b.originY = -(b.def.py * 2 - 1) * blobHalfH;
-        b.orbitX = b.baseOrbit * (blobHalfH / 18);
-        b.orbitY = b.orbitX * 0.85;
+        b.orbitX = b.baseOrbit * (blobHalfH / 14);
+        b.orbitY = b.orbitX * 0.82;
 
-        var curRadius = b.def.baseRadius * (blobHalfH / 18);
+        var curRadius = b.def.baseRadius * (blobHalfH / 14);
         b.sprite.scale.set(curRadius * 2, curRadius * 2, 1);
       });
     }
 
     function scatter() {
-      var narrow = camera.aspect < 1 ? 0.75 : 1.0;
-      sets.forEach(function (st) {
-        st.items.forEach(function (o) {
-          o.x = (Math.random() * 2 - 1) * bx;
-          o.y = (Math.random() * 2 - 1) * by;
-          o.z = -5 + Math.random() * 10;
-          o.vx = o.bx;
-          o.vy = o.by;
-          o.s0 = o.s * narrow;
-        });
-      });
-
       blobs.forEach(function (b) {
         b.x = b.originX;
         b.y = b.originY;
@@ -341,6 +214,7 @@
       });
     }
 
+    var lastW = 0, lastH = 0, rt;
     function resize(force) {
       var w = Math.max(window.innerWidth || 1, 1);
       var hgt = Math.max(window.innerHeight || 1, 1);
@@ -354,56 +228,32 @@
       } catch (e) {}
     }
 
-    var lastW = 0, lastH = 0, rt;
     window.addEventListener('resize', function () {
       clearTimeout(rt);
       rt = setTimeout(function () {
         var first = !lastW;
         resize(first);
-        if (first) {
-          scatter();
-        } else {
-          // Mantener partículas dentro de los nuevos límites tras el resize
-          sets.forEach(function (st) {
-            st.items.forEach(function (o) {
-              if (o.x > bx) o.x = bx * 0.9;
-              if (o.x < -bx) o.x = -bx * 0.9;
-              if (o.y > by) o.y = by * 0.9;
-              if (o.y < -by) o.y = -by * 0.9;
-            });
-          });
-        }
+        if (first) scatter();
       }, 50);
     }, { passive: true });
 
     resize(true);
     scatter();
 
-    /* ----------------------------------------------------------------------
-       D. INTERACCIÓN SINCRONIZADA: REPULSIÓN DE BURBUJAS Y DISPERSIÓN 3D
-       ---------------------------------------------------------------------- */
-    var ptr3D = { x: 9999, y: 9999 };
+    /* Interacción con el puntero (Física de repulsión elástica) */
     var ptrBlob = { x: 9999, y: 9999 };
-    var RADIUS_3D = coarse ? 5.8 : 4.6;
-    var RADIUS_BLOB = coarse ? 11.5 : 9.5;
+    var RADIUS_BLOB = coarse ? 10.5 : 8.5;
 
     function setPtr(e) {
       var w = window.innerWidth, h = window.innerHeight;
       var ndcX = (e.clientX / w) * 2 - 1;
       var ndcY = -(e.clientY / h) * 2 + 1;
 
-      // Coordenadas del puntero proyectadas en capa 3D (z = 0)
-      ptr3D.x = ndcX * halfW;
-      ptr3D.y = ndcY * halfH;
-
-      // Coordenadas del puntero proyectadas en capa de burbujas (z = -12)
       ptrBlob.x = ndcX * blobHalfW;
       ptrBlob.y = ndcY * blobHalfH;
     }
 
     function clearPtr() {
-      ptr3D.x = 9999;
-      ptr3D.y = 9999;
       ptrBlob.x = 9999;
       ptrBlob.y = 9999;
     }
@@ -423,69 +273,28 @@
       }, { passive: true });
     }
 
-    /* ----------------------------------------------------------------------
-       E. BUCLE DE ANIMACIÓN CON FÍSICA INTEGRADA Y DEGRADACIÓN ADAPTATIVA
-       ---------------------------------------------------------------------- */
+    /* Bucle de Animación Continuo */
     var minDt = 1000 / CFG.fps - 2;
     var last = 0, raf = 0, running = false;
-    var acc = 0, frames = 0, warm = 0, level = 0;
-
-    function degrade() {
-      level++;
-      if (level === 1) {
-        sets.forEach(function (st) {
-          st.active = Math.max(2, Math.floor(st.active * 0.55));
-          st.mesh.count = st.active;
-        });
-      } else if (level === 2) {
-        dpr = 1.0;
-        renderer.setPixelRatio(1.0);
-        resize(true);
-      } else {
-        // En nivel 3 mantenemos WebGL con el mínimo absoluto de instancias (nunca intentar getContext('2d'))
-        sets.forEach(function (st) {
-          st.active = 2;
-          st.mesh.count = 2;
-        });
-        CFG.fps = 30;
-        minDt = 1000 / 30 - 2;
-      }
-    }
+    var acc = 0, frames = 0, warm = 0;
 
     function frame(now) {
       raf = requestAnimationFrame(frame);
       var elapsed = now - last;
       if (elapsed > 500) {
-        // Si hubo suspensión, minimización o salto grande de tiempo, descartar acumulación
         last = now;
         return;
       }
       if (elapsed < minDt) return;
       last = now;
 
-      // Monitor de salud de rendimiento (tras 1.5 s de inicio)
-      warm += elapsed;
-      if (warm > 1500 && elapsed < 350) {
-        acc += elapsed;
-        frames++;
-        if (frames >= 60) {
-          if ((acc / frames) > (1000 / CFG.fps) * 1.55) degrade();
-          acc = 0;
-          frames = 0;
-        }
-      }
-
       var dt = Math.min(elapsed / 1000, 0.05);
 
-      // Desplazamiento por paralaje suave con profundidad diferenciada
-      var targetY3D = Math.min(scrollY * 0.0028, 5.0);
-      group3D.position.y += (targetY3D - group3D.position.y) * Math.min(1, dt * 3.5);
+      // Desplazamiento por paralaje suave con el scroll
+      var targetYBlobs = Math.min(scrollY * 0.002, 3.5);
+      groupBlobs.position.y += (targetYBlobs - groupBlobs.position.y) * Math.min(1, dt * 2.8);
 
-      var targetYBlobs = Math.min(scrollY * 0.0014, 2.5); // Las burbujas de fondo se mueven a velocidad menor
-      groupBlobs.position.y += (targetYBlobs - groupBlobs.position.y) * Math.min(1, dt * 2.5);
-
-      /* --- 1. Física de las Burbujas Cromáticas Gemini (Fondo) --- */
-      var blobDamp = Math.pow(0.12, dt);
+      var blobDamp = Math.pow(0.14, dt);
       var blobR2 = RADIUS_BLOB * RADIUS_BLOB;
 
       for (var bIdx = 0; bIdx < blobs.length; bIdx++) {
@@ -502,14 +311,14 @@
         // Repulsión elástica por puntero
         if (bd2 < blobR2 && bd2 > 0.0001) {
           var bdist = Math.sqrt(bd2);
-          var bforce = (1 - bdist / RADIUS_BLOB) * 35 * dt;
+          var bforce = (1 - bdist / RADIUS_BLOB) * 38 * dt;
           b.vx += (bdx / bdist) * bforce;
           b.vy += (bdy / bdist) * bforce;
         }
 
-        // Retorno elástico (Spring Physics)
-        b.vx += (tx - b.x) * (1.2 * dt);
-        b.vy += (ty - b.y) * (1.2 * dt);
+        // Retorno elástico suave a la órbita natural
+        b.vx += (tx - b.x) * (1.1 * dt);
+        b.vy += (ty - b.y) * (1.1 * dt);
 
         b.vx *= blobDamp;
         b.vy *= blobDamp;
@@ -518,52 +327,6 @@
         b.y += b.vy;
 
         b.sprite.position.set(b.x, b.y, 0);
-      }
-
-      /* --- 2. Física de los Elementos Médicos 3D (Primer Plano) --- */
-      var damp3D = Math.pow(0.15, dt);
-      var R2_3D = RADIUS_3D * RADIUS_3D;
-
-      for (var s = 0; s < sets.length; s++) {
-        var st = sets[s], mesh = st.mesh;
-        for (var k = 0; k < st.active; k++) {
-          var o = st.items[k];
-
-          var dx = o.x - ptr3D.x;
-          var dy = o.y - (ptr3D.y - group3D.position.y);
-          var d2 = dx * dx + dy * dy;
-
-          // Dispersión 3D al interactuar con el puntero
-          if (d2 < R2_3D && d2 > 0.0001) {
-            var dist = Math.sqrt(d2);
-            var f = (1 - dist / RADIUS_3D) * 55 * dt;
-            o.vx += (dx / dist) * f;
-            o.vy += (dy / dist) * f;
-          }
-
-          // Retorno elástico a la deriva basal suave
-          o.vx = o.bx + (o.vx - o.bx) * damp3D;
-          o.vy = o.by + (o.vy - o.by) * damp3D;
-
-          o.x += o.vx * dt;
-          o.y += o.vy * dt;
-
-          // Envoltura cíclica suave de bordes
-          if (o.x > bx) o.x = -bx; else if (o.x < -bx) o.x = bx;
-          if (o.y > by) o.y = -by; else if (o.y < -by) o.y = by;
-
-          // Rotación continua multi-eje
-          o.rx += o.sx * dt;
-          o.ry += o.sy * dt;
-          o.rz += o.sz * dt;
-
-          dummy.position.set(o.x, o.y, o.z);
-          dummy.rotation.set(o.rx, o.ry, o.rz);
-          dummy.scale.setScalar(o.s0 || o.s);
-          dummy.updateMatrix();
-          mesh.setMatrixAt(k, dummy.matrix);
-        }
-        mesh.instanceMatrix.needsUpdate = true;
       }
 
       renderer.render(scene, camera);
@@ -584,7 +347,6 @@
       cancelAnimationFrame(raf);
     }
 
-    // Si el usuario prefiere movimiento reducido, renderiza un solo cuadro quieto y pausa
     if (reduceMotion) {
       renderer.render(scene, camera);
     } else {
@@ -611,7 +373,7 @@
           try {
             renderer.dispose();
           } catch (err) {}
-          initThreeEngine(window.THREE);
+          initChromaticEngine(window.THREE);
         }
       });
 
@@ -619,7 +381,7 @@
     }
 
     window.medical3DInstance = {
-      type: 'ThreeHybrid',
+      type: 'ChromaticGeminiEngine',
       tier: tier,
       pause: stop,
       resume: run,
@@ -632,7 +394,6 @@
 
   /* ==========================================================================
      4. MOTOR DE RESPALDO NATIVO 2D (HTML5 CANVAS)
-     Se activa automáticamente si no hay WebGL disponible o si Three.js no carga.
      ========================================================================== */
   function initFallback2D(targetCanvas) {
     var ctx = targetCanvas.getContext('2d', { alpha: false });
@@ -641,7 +402,7 @@
     var width = window.innerWidth;
     var height = window.innerHeight;
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
-    var mouse = { x: -1000, y: -1000, radius: 320 };
+    var mouse = { x: -1000, y: -1000, radius: 280 };
     var blobs = [];
 
     function resize() {
@@ -656,13 +417,13 @@
 
     function createBlobs() {
       var config = [
-        { r: 15,  g: 118, b: 110, alpha: 0.22, radius: 420, x: width * 0.18, y: height * 0.22 },
-        { r: 13,  g: 148, b: 136, alpha: 0.18, radius: 360, x: width * 0.82, y: height * 0.20 },
-        { r: 255, g: 20,  b: 147, alpha: 0.15, radius: 300, x: width * 0.70, y: height * 0.50 },
-        { r: 15,  g: 118, b: 110, alpha: 0.18, radius: 390, x: width * 0.30, y: height * 0.75 },
-        { r: 219, g: 39,  b: 119, alpha: 0.14, radius: 280, x: width * 0.12, y: height * 0.58 },
-        { r: 14,  g: 165, b: 233, alpha: 0.12, radius: 320, x: width * 0.88, y: height * 0.80 },
-        { r: 10,  g: 25,  b: 47,  alpha: 0.08, radius: 310, x: width * 0.50, y: height * 0.90 }
+        { r: 15,  g: 118, b: 110, alpha: 0.20, radius: 400, x: width * 0.18, y: height * 0.22 },
+        { r: 13,  g: 148, b: 136, alpha: 0.18, radius: 350, x: width * 0.82, y: height * 0.20 },
+        { r: 255, g: 20,  b: 147, alpha: 0.15, radius: 290, x: width * 0.70, y: height * 0.50 },
+        { r: 15,  g: 118, b: 110, alpha: 0.17, radius: 370, x: width * 0.28, y: height * 0.76 },
+        { r: 219, g: 39,  b: 119, alpha: 0.13, radius: 270, x: width * 0.12, y: height * 0.58 },
+        { r: 14,  g: 165, b: 233, alpha: 0.14, radius: 310, x: width * 0.88, y: height * 0.78 },
+        { r: 10,  g: 25,  b: 47,  alpha: 0.07, radius: 290, x: width * 0.50, y: height * 0.90 }
       ];
 
       blobs = config.map(function (c, i) {
@@ -672,8 +433,8 @@
           originX: c.x, originY: c.y,
           vx: 0, vy: 0,
           angle: i * 1.15,
-          speed: 0.0035 + (i * 0.0008),
-          orbit: 40 + (i * 8)
+          speed: 0.0032 + (i * 0.0007),
+          orbit: 35 + (i * 7)
         };
       });
     }
@@ -691,8 +452,8 @@
 
         if (dist < mouse.radius) {
           var force = (mouse.radius - dist) / mouse.radius;
-          b.vx += (dx / dist) * force * 5.0;
-          b.vy += (dy / dist) * force * 5.0;
+          b.vx += (dx / dist) * force * 4.5;
+          b.vy += (dy / dist) * force * 4.5;
         }
 
         b.vx += (tx - b.x) * 0.022;
@@ -712,8 +473,8 @@
         var b = blobs[i];
         var grad = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.radius);
         grad.addColorStop(0,    'rgba(' + b.r + ',' + b.g + ',' + b.b + ',' + b.alpha + ')');
-        grad.addColorStop(0.45, 'rgba(' + b.r + ',' + b.g + ',' + b.b + ',' + (b.alpha * 0.6) + ')');
-        grad.addColorStop(0.80, 'rgba(' + b.r + ',' + b.g + ',' + b.b + ',' + (b.alpha * 0.2) + ')');
+        grad.addColorStop(0.42, 'rgba(' + b.r + ',' + b.g + ',' + b.b + ',' + (b.alpha * 0.6) + ')');
+        grad.addColorStop(0.75, 'rgba(' + b.r + ',' + b.g + ',' + b.b + ',' + (b.alpha * 0.2) + ')');
         grad.addColorStop(1,    'rgba(' + b.r + ',' + b.g + ',' + b.b + ',0)');
         ctx.fillStyle = grad;
         ctx.beginPath();

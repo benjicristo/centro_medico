@@ -592,6 +592,25 @@ class EspecialidadForm(forms.ModelForm):
     """
     Formulario para la creación y edición de Especialidades Médicas.
     """
+    icono = forms.CharField(
+        required=False,
+        initial='fa-solid fa-stethoscope',
+        widget=forms.TextInput(attrs={
+            'class': 'form-control m3-input text-xs w-full',
+            'id': 'input-icono-especialidad',
+            'placeholder': 'fa-solid fa-stethoscope'
+        })
+    )
+    color = forms.CharField(
+        required=False,
+        initial='#059669',
+        widget=forms.TextInput(attrs={
+            'class': 'form-control m3-input text-xs w-full p-1 h-9',
+            'id': 'input-color-especialidad',
+            'type': 'color'
+        })
+    )
+
     class Meta:
         model = Especialidad
         fields = ['nombre', 'codigo', 'descripcion', 'icono', 'color', 'activo']
@@ -609,16 +628,6 @@ class EspecialidadForm(forms.ModelForm):
                 'class': 'form-control m3-input text-xs w-full',
                 'rows': 3,
                 'placeholder': 'Describa el alcance de la atención médica de esta especialidad...'
-            }),
-            'icono': forms.TextInput(attrs={
-                'class': 'form-control m3-input text-xs w-full',
-                'id': 'input-icono-especialidad',
-                'placeholder': 'fa-solid fa-stethoscope'
-            }),
-            'color': forms.TextInput(attrs={
-                'class': 'form-control m3-input text-xs w-full p-1 h-9',
-                'id': 'input-color-especialidad',
-                'type': 'color'
             }),
             'activo': forms.CheckboxInput(attrs={
                 'class': 'form-check-input'
@@ -653,6 +662,40 @@ class EspecialidadForm(forms.ModelForm):
                     raise ValidationError("Ya existe un registro con este dato en la Papelera. Puede restaurarlo desde el módulo correspondiente.")
                 raise ValidationError(f"Ya existe una especialidad registrada con el código '{codigo}'.")
         return codigo or None
+
+    def clean_icono(self):
+        icono = (self.cleaned_data.get('icono') or '').strip()
+        if not icono:
+            if self.instance and self.instance.pk and self.instance.icono:
+                return self.instance.icono
+            # Sugerir icono clínico según el nombre de la especialidad
+            nombre = (self.cleaned_data.get('nombre') or '').lower()
+            if any(k in nombre for k in ['pediatr', 'niñ', 'infant']):
+                return 'fa-solid fa-baby'
+            elif any(k in nombre for k in ['cardio', 'coraz']):
+                return 'fa-solid fa-heart-pulse'
+            elif any(k in nombre for k in ['gineco', 'obstet', 'mujer']):
+                return 'fa-solid fa-person-pregnant'
+            elif any(k in nombre for k in ['trauma', 'hueso', 'ortop']):
+                return 'fa-solid fa-bone'
+            elif any(k in nombre for k in ['oftal', 'ojo', 'vista']):
+                return 'fa-solid fa-eye'
+            elif any(k in nombre for k in ['odont', 'dent']):
+                return 'fa-solid fa-tooth'
+            elif any(k in nombre for k in ['neuro', 'cerebr']):
+                return 'fa-solid fa-brain'
+            elif any(k in nombre for k in ['pulm', 'neumo']):
+                return 'fa-solid fa-lungs'
+            return 'fa-solid fa-stethoscope'
+        return icono
+
+    def clean_color(self):
+        color = (self.cleaned_data.get('color') or '').strip()
+        if not color:
+            if self.instance and self.instance.pk and self.instance.color:
+                return self.instance.color
+            return '#059669'
+        return color
 
 
 

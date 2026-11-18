@@ -145,9 +145,9 @@
     <script src="{% static 'vendor/tailwind/tailwind.min.js' %}"></script>
     
     <!-- CSS del Sistema Modular y Material Design 3 -->
-    <link href="{% static 'css/base.css' %}?v=3.7.0" rel="stylesheet">
+    <link href="{% static 'css/base.css' %}?v=3.9.0" rel="stylesheet">
     <link href="{% static 'css/themes.css' %}?v=3.2.0" rel="stylesheet">
-    <link href="{% static 'css/material-m3.css' %}?v=1.1.0" rel="stylesheet">
+    <link href="{% static 'css/material-m3.css' %}?v=1.2.0" rel="stylesheet">
     <link href="{% static 'vendor/sweetalert2/sweetalert2.min.css' %}" rel="stylesheet">
     <link href="{% static 'css/libs/sweetalert.css' %}?v=1.2.0" rel="stylesheet">
     
@@ -262,30 +262,36 @@
                 <!-- Área de Contenido Escroleable de forma independiente -->
                 <div class="flex-1 overflow-y-auto" id="main-content-scrollable">
                     
-                    <!-- Hope UI Banner Superior de Bienvenida (Estilo Hope UI Dashboard) -->
+                    <!-- Hope UI Banner Superior Contextual Estilo Hero -->
                     {% block welcome_banner %}
                     <div class="hope-welcome-banner relative overflow-hidden rounded-b-[24px] sm:rounded-b-[32px] pt-6 sm:pt-8 pb-14 sm:pb-20 px-4 sm:px-6 md:px-10 text-white shadow-md transition-all duration-300">
                         <div class="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4">
-                            <div>
-                                <h2 class="text-xl sm:text-2xl md:text-3xl font-black tracking-tight text-white mb-1 break-words">
-                                    Bienvenido, {{ user.persona.get_nombre_completo|default:user.email }}
-                                </h2>
-                                <p class="text-xs sm:text-sm font-medium text-white/80 m-0">
-                                    {{ user.email }} • <span class="font-bold uppercase tracking-wider text-white/90">{{ clinica_actual.nombre|default:"Centro Médico Escóbar" }}</span>
-                                </p>
+                            {% block banner_content %}
+                            <div class="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                                {% block hero_icon_wrapper %}
+                                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-white/20 backdrop-blur-md border border-white/30 text-white flex items-center justify-center text-lg sm:text-xl shrink-0 shadow-xs">
+                                    {% block hero_icon %}<i class="fa-solid fa-hospital"></i>{% endblock hero_icon %}
+                                </div>
+                                {% endblock hero_icon_wrapper %}
+                                <div class="min-w-0">
+                                    <h1 class="text-xl sm:text-2xl md:text-3xl font-black tracking-tight text-white mb-0.5 sm:mb-1 truncate leading-tight">
+                                        {% block hero_title %}{{ page_title|default:"Centro Médico Escóbar" }}{% endblock hero_title %}
+                                    </h1>
+                                    <p class="text-xs sm:text-sm font-medium text-white/80 m-0 truncate">
+                                        {% block hero_subtitle %}{{ page_subtitle|default:"Gestión de Salud Integral de Excelencia" }}{% endblock hero_subtitle %}
+                                    </p>
+                                </div>
                             </div>
-                            <div class="flex items-center gap-3">
-                                <span class="bg-white/20 backdrop-blur-md border border-white/30 text-white font-black text-xs px-3.5 py-1.5 rounded-full flex items-center gap-1.5 shadow-xs uppercase tracking-wider">
-                                    <i class="fa-solid fa-shield-halved text-xs"></i>
-                                    {{ user.get_role_display|default:"Usuario" }}
-                                </span>
+                            <div class="flex items-center gap-2 sm:gap-3 shrink-0 w-full sm:w-auto justify-start sm:justify-end">
+                                {% block hero_actions %}{% endblock hero_actions %}
                             </div>
+                            {% endblock banner_content %}
                         </div>
                     </div>
                     {% endblock welcome_banner %}
 
-                    <!-- Contenedor Principal Solapado sobre el Banner (-mt-8 sm:-mt-14) -->
-                    <div class="relative z-10 -mt-8 sm:-mt-14 px-3 sm:px-4 md:px-8 pb-8">
+                    <!-- Contenedor Principal de la Vista -->
+                    <div class="relative z-10 {% block content_container_class %}-mt-8 sm:-mt-14 px-3 sm:px-4 md:px-8 pb-8{% endblock %}">
                         {% block content %}{% endblock %}
                     </div>
                 </div>
@@ -318,7 +324,7 @@
                 Swal.fire({
                     icon: '{% if message.tags == "error" %}error{% elif message.tags == "success" %}success{% else %}info{% endif %}',
                     title: '{% if message.tags == "error" %}Error{% elif message.tags == "success" %}Operación Exitosa{% else %}Notificación{% endif %}',
-                    text: '{{ message|escapejs }}',
+                    html: `{{ message|escapejs }}`.replace(/\n/g, '<br>'),
                     confirmButtonText: 'Aceptar',
                     customClass: {
                         confirmButton: 'swal2-confirm'
@@ -372,6 +378,13 @@
                 }
             });
 
+            // Si la ventana pierde y recupera el foco (al abrirse/cerrarse el diálogo de archivos de Windows)
+            window.addEventListener('focus', function() {
+                setTimeout(dismissPreloader, 350);
+            });
+
+            let transitionTimer = null;
+
             // Transición fluida al navegar en enlaces internos del sistema
             document.addEventListener('click', function(e) {
                 const link = e.target.closest('a');
@@ -386,6 +399,11 @@
                     link.hasAttribute('download') || 
                     link.getAttribute('data-bs-toggle') || 
                     link.hasAttribute('data-no-preloader') ||
+                    link.classList.contains('no-preloader') ||
+                    href.includes('/descargar/') ||
+                    href.includes('/download/') ||
+                    href.includes('/exportar/') ||
+                    href.includes('/export/') ||
                     e.ctrlKey || e.metaKey || e.shiftKey) {
                     return;
                 }
@@ -399,6 +417,13 @@
                     preloader.offsetHeight; // Forzar reflow
                     preloader.classList.remove('preloader-loaded');
                     isDismissed = false;
+
+                    // Salvaguarda: si la respuesta es una descarga de archivo o se cancela,
+                    // quitar el preloader tras 3.5 segundos para no dejar bloqueada la interfaz
+                    if (transitionTimer) clearTimeout(transitionTimer);
+                    transitionTimer = setTimeout(function() {
+                        dismissPreloader();
+                    }, 3500);
                 }
             });
         })();

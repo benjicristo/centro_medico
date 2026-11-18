@@ -1,8 +1,27 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}Centros Médicos - Centro Médico{% endblock %}
-{% block breadcrumb %}Estructura Médica / Centros Médicos{% endblock %}
+{% block title %}Sedes y Clínicas - Centro Médico{% endblock %}
+{% block breadcrumb %}Instalaciones / Sedes y Clínicas{% endblock %}
+
+{% block hero_icon %}<i class="fa-solid fa-sitemap"></i>{% endblock %}
+{% block hero_title %}
+Sedes y Clínicas
+{% if principal %}
+<span class="inline-flex items-center gap-1.5 ml-2 text-xs font-black px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-md border border-white/30 text-white uppercase tracking-wider align-middle">
+    <i class="fa-solid fa-building-circle-check text-[11px]"></i> 1 Matriz
+</span>
+<span class="inline-flex items-center gap-1.5 ml-1 text-xs font-black px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-md border border-white/30 text-white uppercase tracking-wider align-middle">
+    <i class="fa-solid fa-code-branch text-[11px]"></i> {{ sub_sedes|length }} Sub-Sede{% if sub_sedes|length != 1 %}s{% endif %}
+</span>
+{% endif %}
+{% endblock %}
+{% block hero_subtitle %}Mapa jerárquico oficial del establecimiento médico, sede matriz central y sub-sedes operativas.{% endblock %}
+{% block hero_actions %}
+<button type="button" class="w-full sm:w-auto btn bg-white hover:bg-white/95 text-primary font-black px-5 py-2.5 rounded-2xl text-xs uppercase tracking-wider shadow-md flex items-center justify-center gap-2 border-0 transition-all hover:scale-105 cursor-pointer min-h-[42px]" data-bs-toggle="modal" data-bs-target="#sedeFormModal">
+    <i class="fa-solid fa-hospital-user text-sm"></i> Registrar Nueva Sede
+</button>
+{% endblock %}
 
 {% block extra_css %}
 <!-- Leaflet CSS CDN -->
@@ -16,37 +35,6 @@
     <!-- Organigrama Jerárquico de Sedes Clínicas (Matriz y Sucursales) -->
     <div class="p-4 sm:p-6 rounded-2xl sm:rounded-[28px] bg-card border border-card shadow-lg space-y-6 transition-all duration-300 overflow-x-auto">
         
-        <!-- Encabezado Único e Integrado Estilo Hope UI -->
-        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-card pb-5">
-            <div class="flex items-center gap-3 sm:gap-3.5">
-                <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center text-lg sm:text-xl font-black shrink-0 border border-primary/20 shadow-xs">
-                    <i class="fa-solid fa-sitemap"></i>
-                </div>
-                <div>
-                    <div class="flex items-center gap-2 flex-wrap mb-1">
-                        <h2 class="text-base sm:text-xl font-black text-title-custom tracking-tight m-0 uppercase">Estructura Orgánica de Sedes</h2>
-                        {% if principal %}
-                        <span class="badge bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-black py-1 px-3 rounded-full border border-emerald-500/20 uppercase tracking-wider">
-                            <i class="fa-solid fa-building-circle-check mr-1"></i> 1 Sede Matriz
-                        </span>
-                        <span class="badge bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-[10px] font-black py-1 px-3 rounded-full border border-indigo-500/20 uppercase tracking-wider">
-                            <i class="fa-solid fa-code-branch mr-1"></i> {{ sub_sedes|length }} Sub-Sede{% if sub_sedes|length != 1 %}s{% endif %}
-                        </span>
-                        {% endif %}
-                    </div>
-                    <p class="text-xs text-muted-custom font-medium m-0">
-                        Mapa jerárquico oficial del establecimiento médico, sede matriz central y sub-sedes operativas.
-                    </p>
-                </div>
-            </div>
-            
-            <div class="w-full sm:w-auto flex items-center gap-2 shrink-0">
-                <button type="button" class="w-full sm:w-auto btn btn-primary px-5 py-2.5 rounded-2xl text-xs font-black uppercase tracking-wider shadow-md flex items-center justify-center gap-2 border-0 transition-all hover:scale-105 cursor-pointer min-h-[42px]" data-bs-toggle="modal" data-bs-target="#sedeFormModal">
-                    <i class="fa-solid fa-hospital-user text-sm"></i> Registrar Nueva Sede
-                </button>
-            </div>
-        </div>
-
         <!-- Pestañas de Navegación (Operativas vs Papelera) -->
         <div class="flex flex-col sm:flex-row sm:items-center gap-2 border-b border-card pb-4">
             <a href="{% url 'clinica_sedes' %}" class="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center justify-between sm:justify-start gap-2 border {% if not estado_actual %}bg-primary text-white border-primary shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-card hover:bg-primary/10 hover:text-primary{% endif %}">

@@ -1,8 +1,24 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}Especialidades Médicas - Centro Médico Escóbar{% endblock %}
-{% block breadcrumb %}Médicos / Especialidades Médicas{% endblock %}
+{% block title %}Especialidades - Centro Médico{% endblock %}
+{% block breadcrumb %}Plantel Médico / Especialidades{% endblock %}
+
+{% block hero_icon %}<i class="fa-solid fa-stethoscope"></i>{% endblock %}
+{% block hero_title %}
+Especialidades Médicas
+<span class="inline-flex items-center gap-1.5 ml-2 text-xs font-black px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-md border border-white/30 text-white uppercase tracking-wider align-middle">
+    <i class="fa-solid fa-hospital text-[10px]"></i> {{ clinica_actual.nombre|default:"Centro Médico Escóbar" }}
+</span>
+{% endblock %}
+{% block hero_subtitle %}Catálogo oficial de especialidades clínicas y asignación del plantel médico.{% endblock %}
+{% block hero_actions %}
+{% if is_admin %}
+<button type="button" onclick="abrirModalCrearEspecialidad()" class="btn bg-white hover:bg-white/95 text-primary font-black px-4 sm:px-5 py-2 rounded-2xl text-xs uppercase tracking-wider shadow-sm flex items-center gap-1.5 border-0 transition-all hover:scale-105 cursor-pointer min-h-[38px]">
+    <i class="fa-solid fa-plus text-sm"></i> Nueva Especialidad
+</button>
+{% endif %}
+{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'vendor/datatables/jquery.dataTables.min.css' %}">
@@ -79,37 +95,6 @@
     <!-- CONTENEDOR PRINCIPAL (IDÉNTICO A CONSULTORIOS Y SALAS DE ATENCIÓN) -->
     <div class="p-5 sm:p-6 md:p-7 rounded-3xl bg-card border border-card shadow-sm space-y-6">
         
-        <!-- 1. Encabezado Principal -->
-        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-card pb-5">
-            <div class="flex items-start sm:items-center gap-4">
-                <div class="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center text-xl shrink-0 border border-primary/20">
-                    <i class="fa-solid fa-stethoscope"></i>
-                </div>
-                <div>
-                    <div class="flex items-center gap-2.5 flex-wrap">
-                        <h1 class="text-base sm:text-lg font-bold text-title-custom tracking-tight m-0">
-                            Especialidades Médicas y Asignación de Profesionales
-                        </h1>
-                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-primary/10 text-primary border border-primary/20 flex items-center gap-1.5">
-                            <i class="fa-solid fa-hospital text-[10px]"></i> {{ clinica_actual.nombre|default:"Centro Médico Escóbar" }}
-                        </span>
-                    </div>
-                    <p class="text-xs text-muted-custom mt-1 m-0">
-                        Administre las especialidades de atención clínica y asigne a los médicos autorizados para cada área.
-                    </p>
-                </div>
-            </div>
-            
-            {% if is_admin %}
-            <div class="flex items-center gap-2.5 flex-wrap">
-                <button type="button" id="btn-nueva-especialidad" onclick="abrirModalCrearEspecialidad()" class="btn btn-primary px-4 py-2.5 rounded-xl text-xs font-bold shadow-sm flex items-center justify-center gap-2 border-0 transition-all cursor-pointer">
-                    <i class="fa-solid fa-plus"></i>
-                    <span>Nueva Especialidad</span>
-                </button>
-            </div>
-            {% endif %}
-        </div>
-
         <!-- Pestañas de Navegación (Operativas vs Papelera) -->
         <div class="flex flex-col sm:flex-row sm:items-center gap-2 border-b border-card pb-4">
             <a href="{% url 'medico_especialidades' %}" class="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center justify-between sm:justify-start gap-2 border {% if not estado_actual %}bg-primary text-white border-primary shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-card hover:bg-primary/10 hover:text-primary{% endif %}">
@@ -183,12 +168,12 @@
                 <!-- Buscador Unificado en Vivo -->
                 <div class="flex items-center gap-2 flex-1 max-w-xl">
                     <div class="relative flex-1">
-                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-muted-custom">
-                            <i class="fa-solid fa-magnifying-glass text-xs"></i>
-                        </div>
+                        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-muted-custom text-xs flex items-center justify-center">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                        </span>
                         <input type="text" id="buscador-especialidades" 
                                placeholder="Buscar por especialidad, código, descripción o médico asignado..." 
-                               class="form-input w-full pl-9 pr-8 py-2 text-xs rounded-xl bg-card border-card focus:border-primary">
+                               class="form-input w-full pl-10 pr-8 py-2 text-xs rounded-xl bg-card border-card focus:border-primary">
                         <button type="button" id="btn-clear-search" class="hidden absolute inset-y-0 right-0 pr-3 flex items-center text-muted-custom hover:text-title-custom text-xs">
                             <i class="fa-solid fa-xmark"></i>
                         </button>
@@ -232,7 +217,7 @@
             {% if especialidades %}
             <div id="grid-cards-wrapper" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                 {% for esp in especialidades %}
-                {% with medicos=esp.medicos.all %}
+                {% with medicos=esp.medicos_lista %}
                 <div class="especialidad-item bg-card border border-card rounded-2xl p-4 shadow-xs hover:shadow-md hover:border-primary/40 transition-all duration-200 flex flex-col justify-between group relative {% if not esp.activo %}opacity-75 bg-slate-500/5{% endif %}"
                      data-search="{{ esp.nombre|lower }} {{ esp.codigo|default:''|lower }} {{ esp.descripcion|default:''|lower }} {% for m in medicos %}{{ m.persona.get_nombre_completo|lower }} {{ m.persona.numero_documento }} {% endfor %}"
                      data-status="{% if esp.activo %}activo{% else %}inactivo{% endif %}">
@@ -305,7 +290,7 @@
                     {% if is_admin %}
                     <div class="flex items-center gap-1.5 pt-3 mt-3 border-t border-card">
                         <button type="button" class="flex-1 py-1.5 px-3 rounded-xl text-xs font-semibold bg-slate-500/5 hover:bg-primary hover:text-white text-subtitle-custom border border-card transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                                onclick="abrirModalEditarEspecialidad({{ esp.id }}, '{{ esp.nombre|escapejs }}', '{{ esp.codigo|default:''|escapejs }}', '{{ esp.descripcion|default:''|escapejs }}', '{{ esp.color|default:'#059669'|escapejs }}', {{ esp.activo|lower }}, [{% for m in medicos %}{{ m.id }}{% if not forloop.last %},{% endif %}{% endfor %}])">
+                                onclick="abrirModalEditarEspecialidad({{ esp.id }}, '{{ esp.nombre|escapejs }}', '{{ esp.codigo|default:''|escapejs }}', '{{ esp.descripcion|default:''|escapejs }}', '{{ esp.color|default:'#059669'|escapejs }}', {{ esp.activo|lower }}, [{% for m in medicos %}{{ m.id }}{% if not forloop.last %},{% endif %}{% endfor %}], '{{ esp.icono|default:'fa-solid fa-stethoscope'|escapejs }}')">
                             <i class="fa-solid fa-pen-to-square text-[11px]"></i> Editar
                         </button>
 
@@ -379,7 +364,7 @@
                     </thead>
                     <tbody class="divide-y divide-card text-xs">
                         {% for esp in especialidades %}
-                        {% with medicos=esp.medicos.all %}
+                        {% with medicos=esp.medicos_lista %}
                         <tr class="especialidad-row hover:bg-slate-500/5 transition-colors"
                             data-search="{{ esp.nombre|lower }} {{ esp.codigo|default:''|lower }} {{ esp.descripcion|default:''|lower }} {% for m in medicos %}{{ m.persona.get_nombre_completo|lower }} {{ m.persona.numero_documento }} {% endfor %}"
                             data-status="{% if esp.activo %}activo{% else %}inactivo{% endif %}">
@@ -448,7 +433,7 @@
                             <td class="py-3 px-4 text-end">
                                 {% if is_admin %}
                                 <div class="flex items-center justify-end gap-1">
-                                    <button type="button" onclick="abrirModalEditarEspecialidad({{ esp.id }}, '{{ esp.nombre|escapejs }}', '{{ esp.codigo|default:''|escapejs }}', '{{ esp.descripcion|default:''|escapejs }}', '{{ esp.color|default:'#059669'|escapejs }}', {{ esp.activo|lower }}, [{% for m in medicos %}{{ m.id }}{% if not forloop.last %},{% endif %}{% endfor %}])"
+                                    <button type="button" onclick="abrirModalEditarEspecialidad({{ esp.id }}, '{{ esp.nombre|escapejs }}', '{{ esp.codigo|default:''|escapejs }}', '{{ esp.descripcion|default:''|escapejs }}', '{{ esp.color|default:'#059669'|escapejs }}', {{ esp.activo|lower }}, [{% for m in medicos %}{{ m.id }}{% if not forloop.last %},{% endif %}{% endfor %}], '{{ esp.icono|default:'fa-solid fa-stethoscope'|escapejs }}')"
                                             class="p-1.5 rounded-lg text-subtitle-custom hover:text-primary hover:bg-primary/10 transition-colors" title="Editar">
                                         <i class="fa-solid fa-pen-to-square"></i>
                                     </button>
@@ -508,6 +493,7 @@
             <form id="form-guardar-especialidad" onsubmit="guardarEspecialidad(event)">
                 {% csrf_token %}
                 <input type="hidden" name="especialidad_id" id="input-esp-id" value="">
+                <input type="hidden" name="icono" id="input-icono-final" value="fa-solid fa-stethoscope">
 
                 <div class="modal-body p-6 space-y-5 bg-card max-h-[75vh] overflow-y-auto">
                     
@@ -712,10 +698,10 @@
                 <div class="modal-body p-6 space-y-4 bg-card">
                     <!-- Buscador rápido dentro del modal -->
                     <div class="relative">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-muted-custom text-xs"></i>
                         <input type="text" id="buscador-medicos-modal" placeholder="Filtrar médico por nombre o CI..."
-                               class="form-input w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-card border-card focus:border-primary"
+                               class="form-input w-full pl-10 pr-3 py-2 text-xs rounded-xl bg-card border-card focus:border-primary"
                                oninput="filtrarMedicosModal(this.value)">
-                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-muted-custom text-xs"></i>
                     </div>
 
                     <!-- Píldoras de filtro: Todos vs Solo Asignados -->
@@ -793,7 +779,7 @@
 <script src="{% static 'vendor/datatables/buttons.html5.min.js' %}"></script>
 <script src="{% static 'vendor/datatables/buttons.print.min.js' %}"></script>
 <script src="{% static 'vendor/datatables/jszip.min.js' %}"></script>
-<script src="{% static 'js/datatables-config.js' %}?v=5.0.0"></script>
+<script src="{% static 'js/datatables-config.js' %}?v=5.6.0"></script>
 <script>
     let dtEspecialidades = null;
     let modalEspObj = null;
@@ -1026,6 +1012,7 @@
     function abrirModalCrearEspecialidad() {
         document.getElementById('form-guardar-especialidad').reset();
         document.getElementById('input-esp-id').value = '';
+        document.getElementById('input-icono-final').value = 'fa-solid fa-stethoscope';
         document.getElementById('modal-esp-title').textContent = 'Nueva Especialidad Médica';
         document.getElementById('input-activo-esp').checked = true;
 
@@ -1040,8 +1027,9 @@
         modalEspObj.show();
     }
 
-    function abrirModalEditarEspecialidad(id, nombre, codigo, descripcion, color, activo, medicosIds) {
+    function abrirModalEditarEspecialidad(id, nombre, codigo, descripcion, color, activo, medicosIds, icono) {
         document.getElementById('input-esp-id').value = id;
+        document.getElementById('input-icono-final').value = icono || 'fa-solid fa-stethoscope';
         document.getElementById('input-nombre-esp').value = nombre;
         document.getElementById('input-codigo-esp').value = codigo;
         document.getElementById('input-descripcion-esp').value = descripcion;

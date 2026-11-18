@@ -513,9 +513,44 @@ def registrar_personal(request):
             except Exception as e:
                 messages.error(request, f"Error al procesar el registro del personal: {str(e)}")
         else:
-            messages.error(request, 'Por favor revise los errores del formulario.')
+            errores_detalle = []
+            first_error_step = 1
+            step1_fields = {'nombres', 'apellido_paterno', 'apellido_materno', 'tipo_documento', 'numero_documento', 'expedido_pais', 'complemento_doc', 'fecha_nacimiento', 'genero', 'foto_perfil'}
+            step2_fields = {'telefono_principal', 'telefono_secundario', 'departamento_residencia', 'direccion_residencia', 'latitud_residencia', 'longitud_residencia'}
+            step3_fields = {'centro_medico', 'role', 'email', 'password', 'confirm_password'}
+            step4_fields = {'emergencia_nombres', 'emergencia_apellido_paterno', 'emergencia_apellido_materno', 'emergencia_parentesco', 'emergencia_telefono', 'firma_digital'}
+
+            first_field = None
+            for campo, lista_err in form.errors.items():
+                if not first_field and campo != '__all__':
+                    first_field = campo
+                if campo == '__all__':
+                    etiqueta = "General"
+                elif campo in form.fields and form.fields[campo].label:
+                    etiqueta = form.fields[campo].label
+                else:
+                    etiqueta = campo.replace('_', ' ').capitalize()
+                for err in lista_err:
+                    errores_detalle.append(f"• <b>{etiqueta}:</b> {err}")
+
+            if first_field:
+                if first_field in step1_fields:
+                    first_error_step = 1
+                elif first_field in step2_fields:
+                    first_error_step = 2
+                elif first_field in step3_fields:
+                    first_error_step = 3
+                elif first_field in step4_fields:
+                    first_error_step = 4
+
+            if errores_detalle:
+                msg_error = "No se pudo guardar debido a los siguientes campos:<br><br>" + "<br>".join(errores_detalle)
+            else:
+                msg_error = "Por favor revise los errores del formulario."
+            messages.error(request, msg_error)
     else:
         initial_data = {}
+        first_error_step = 1
         if edit_mode and user_obj:
             initial_data = {
                 'email': user_obj.email,
@@ -541,7 +576,8 @@ def registrar_personal(request):
     return render(request, 'usuarios/registrar_personal.html', {
         'form': form,
         'edit_mode': edit_mode,
-        'persona_obj': persona_obj
+        'persona_obj': persona_obj,
+        'first_error_step': first_error_step if request.method == 'POST' and not form.is_valid() else 1
     })
 
 

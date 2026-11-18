@@ -1,14 +1,33 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}Consultorios y Salas - Centro Médico Escóbar{% endblock %}
-{% block breadcrumb %}Estructura Médica / Consultorios y Salas{% endblock %}
+{% block title %}Consultorios - Centro Médico{% endblock %}
+{% block breadcrumb %}Instalaciones / Consultorios{% endblock %}
+
+{% block hero_icon %}<i class="fa-solid fa-door-open"></i>{% endblock %}
+{% block hero_title %}
+Consultorios y Salas
+<span class="inline-flex items-center gap-1.5 ml-2 text-xs font-black px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-md border border-white/30 text-white uppercase tracking-wider align-middle">
+    <i class="fa-solid fa-location-dot text-[10px]"></i> {{ clinica_actual.nombre }}
+</span>
+{% endblock %}
+{% block hero_subtitle %}Distribución física por pisos, áreas de triaje y consultorios.{% endblock %}
+{% block hero_actions %}
+<div class="flex flex-wrap items-center gap-2">
+    <button type="button" class="btn bg-white/20 hover:bg-white/30 backdrop-blur-md border border-white/30 text-white font-black px-3.5 py-2 rounded-2xl text-xs uppercase tracking-wider shadow-sm flex items-center gap-1.5 transition-all cursor-pointer min-h-[38px]" data-bs-toggle="modal" data-bs-target="#tiposModal">
+        <i class="fa-solid fa-tags text-sm"></i> Tipos de Sala ({{ tipos_disponibles|length }})
+    </button>
+    <button type="button" id="btn-nuevo-consultorio" class="btn bg-white hover:bg-white/95 text-primary font-black px-4 sm:px-5 py-2 rounded-2xl text-xs uppercase tracking-wider shadow-sm flex items-center gap-1.5 border-0 transition-all hover:scale-105 cursor-pointer min-h-[38px]">
+        <i class="fa-solid fa-plus text-sm"></i> Nuevo Consultorio
+    </button>
+</div>
+{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'vendor/datatables/jquery.dataTables.min.css' %}">
 <link rel="stylesheet" href="{% static 'vendor/datatables/buttons.dataTables.min.css' %}">
 <link rel="stylesheet" href="{% static 'vendor/datatables/responsive.dataTables.min.css' %}">
-<link rel="stylesheet" href="{% static 'css/libs/datatables.css' %}?v=1.0.9">
+<link rel="stylesheet" href="{% static 'css/libs/datatables.css' %}?v=1.1.0">
 <style>
     /* Píldoras interactivas de piso y filtros */
     .floor-pill.active {
@@ -41,46 +60,6 @@
     <!-- Contenedor Principal -->
     <div class="p-4 sm:p-6 md:p-7 rounded-2xl sm:rounded-3xl bg-card border border-card shadow-sm space-y-6">
         
-        <!-- 1. Encabezado Principal -->
-        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-card pb-5">
-            <div class="flex items-start sm:items-center gap-3 sm:gap-4">
-                <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center text-lg sm:text-xl shrink-0 border border-primary/20">
-                    <i class="fa-solid fa-hospital-user"></i>
-                </div>
-                <div class="min-w-0 flex-1">
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <h1 class="text-base sm:text-lg font-bold text-title-custom tracking-tight m-0">
-                            Consultorios y Salas de Atención
-                        </h1>
-                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-primary/10 text-primary border border-primary/20 flex items-center gap-1.5">
-                            <i class="fa-solid fa-location-dot text-[10px]"></i> {{ clinica_actual.nombre }}
-                        </span>
-                    </div>
-                    <p class="text-xs text-muted-custom mt-1 m-0">
-                        Administra la distribución física por pisos, áreas de triaje, consultorios externos y salas operativas.
-                    </p>
-                </div>
-            </div>
-            
-            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
-                <!-- Indicador de Ocupación Física de la Sede -->
-                <div class="hidden sm:flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-500/5 border border-card text-xs font-bold text-subtitle-custom">
-                    <i class="fa-solid fa-chart-pie text-primary"></i>
-                    <span>Capacidad: <strong class="text-title-custom">{{ total_salas }} / {{ capacidad_total }}</strong></span>
-                </div>
-
-                <button type="button" class="w-full sm:w-auto px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 bg-slate-500/5 border border-card text-subtitle-custom hover:bg-primary/10 hover:text-primary hover:border-primary/30 transition-all cursor-pointer min-h-[42px]" data-bs-toggle="modal" data-bs-target="#tiposModal">
-                    <i class="fa-solid fa-tags text-primary"></i>
-                    <span>Tipos de Sala ({{ tipos_disponibles|length }})</span>
-                </button>
-
-                <button type="button" id="btn-nuevo-consultorio" class="w-full sm:w-auto btn btn-primary px-4 py-2.5 rounded-xl text-xs font-bold shadow-sm flex items-center justify-center gap-2 border-0 transition-all cursor-pointer min-h-[42px]">
-                    <i class="fa-solid fa-plus"></i>
-                    <span>Nuevo Consultorio / Sala</span>
-                </button>
-            </div>
-        </div>
-
         <!-- Pestañas de Navegación Principal (Salas Operativas vs Papelera) -->
         <div class="flex flex-col sm:flex-row sm:items-center gap-2 border-b border-card pb-4">
             <a href="{% url 'clinica_consultorios' %}" class="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center justify-between sm:justify-start gap-2 border {% if not estado_actual %}bg-primary text-white border-primary shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-card hover:bg-primary/10 hover:text-primary{% endif %}">
@@ -211,10 +190,10 @@
                 <!-- Buscador Instantáneo + Selector de Tipo -->
                 <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
                     <div class="relative flex-1">
-                        <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-muted-custom text-xs">
+                        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-muted-custom text-xs flex items-center justify-center">
                             <i class="fa-solid fa-magnifying-glass"></i>
                         </span>
-                        <input type="text" id="filtro-busqueda" value="{{ q }}" placeholder="Buscar por nombre de sala, especialidad, piso o ID..." class="form-input w-full pl-9 pr-8 py-2 text-xs rounded-xl bg-card border-card">
+                        <input type="text" id="filtro-busqueda" value="{{ q }}" placeholder="Buscar por nombre de sala, especialidad, piso o ID..." class="form-input w-full pl-10 pr-8 py-2 text-xs rounded-xl bg-card border-card">
                         <button type="button" id="btn-clear-search" class="hidden absolute inset-y-0 right-0 pr-3 flex items-center text-muted-custom hover:text-title-custom text-xs">
                             <i class="fa-solid fa-xmark"></i>
                         </button>
@@ -727,7 +706,7 @@
 <script src="{% static 'vendor/datatables/buttons.html5.min.js' %}"></script>
 <script src="{% static 'vendor/datatables/buttons.print.min.js' %}"></script>
 <script src="{% static 'vendor/datatables/jszip.min.js' %}"></script>
-<script src="{% static 'js/datatables-config.js' %}?v=5.0.0"></script>
+<script src="{% static 'js/datatables-config.js' %}?v=5.6.0"></script>
 <script>
     let tablaConsultoriosDT = null;
     let estadoFiltroActual = {

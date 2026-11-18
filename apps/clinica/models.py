@@ -122,7 +122,7 @@ class Especialidad(models.Model):
     codigo = models.CharField('Código Corto', max_length=20, blank=True, null=True, db_column='codigo')
     slug = models.SlugField('Slug Identificador', max_length=120, blank=True, db_column='slug')
     descripcion = models.TextField('Descripción / Alcance', blank=True, null=True, db_column='descripcion')
-    icono = models.CharField('Ícono FontAwesome', max_length=50, default='fa-solid fa-stethoscope', db_column='icono')
+    icono = models.CharField('Ícono FontAwesome', max_length=50, default='fa-solid fa-stethoscope', blank=True, db_column='icono')
     color = models.CharField('Color Distintivo', max_length=20, default='#059669', db_column='color')
     activo = models.BooleanField('Activo', default=True, db_column='activo')
     eliminado = models.BooleanField('¿Eliminado lógicamente?', default=False, db_index=True, db_column='eliminado')
@@ -418,6 +418,15 @@ class CitaMedica(models.Model):
         limit_choices_to={'role': 'MEDICO'},
         verbose_name='Médico Asignado',
         db_column='idUsuarioMedico'
+    )
+    centro_medico = models.ForeignKey(
+        CentroMedico,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='citas_medicas',
+        verbose_name='Centro Médico / Sede',
+        db_column='idCentroMedico'
     )
     consultorio = models.ForeignKey(
         Consultorio,

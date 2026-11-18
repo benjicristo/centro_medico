@@ -11,8 +11,17 @@ html, body, button, input, select, textarea, table, th, td {
 .fa, .fas, .far, .fab, .fa-solid, .fa-regular, .fa-brands, [class^="fa-"], [class*=" fa-"] {
     font-family: "Font Awesome 6 Free" !important;
 }
-.fa-brands, .fab {
+.fa-solid, .fas, [class*="fa-solid"] {
+    font-family: "Font Awesome 6 Free" !important;
+    font-weight: 900 !important;
+}
+.fa-regular, .far, [class*="fa-regular"] {
+    font-family: "Font Awesome 6 Free" !important;
+    font-weight: 400 !important;
+}
+.fa-brands, .fab, [class*="fa-brands"] {
     font-family: "Font Awesome 6 Brands" !important;
+    font-weight: 400 !important;
 }
 
 body {
@@ -628,6 +637,63 @@ input:focus, select:focus, textarea:focus {
     outline: none !important;
     background-color: var(--card-bg) !important;
     color: var(--text-title) !important;
+}
+
+/* 3.1. Soporte Global para Inputs con Icono a la Izquierda (Buscadores, Filtros y Prefijos) */
+.pl-9, input.pl-9, .form-control.pl-9, .form-input.pl-9,
+.pl-10, input.pl-10, .form-control.pl-10, .form-input.pl-10,
+.ps-5, input.ps-5, .form-control.ps-5, .form-input.ps-5,
+.input-with-icon-left, .search-input {
+    padding-left: 2.5rem !important; /* 40px mínimo */
+}
+
+.pl-11, input.pl-11, .form-control.pl-11, .form-input.pl-11 {
+    padding-left: 2.75rem !important; /* 44px */
+}
+
+.pl-12, input.pl-12, .form-control.pl-12, .form-input.pl-12 {
+    padding-left: 3rem !important; /* 48px */
+}
+
+/* Contenedores con posición relativa para campos de búsqueda */
+.input-search-relative,
+.search-wrapper,
+.relative:has(> .fa-magnifying-glass),
+.relative:has(> .fa-search),
+.relative:has(> [id*="icono-busqueda"]) {
+    position: relative !important;
+}
+
+/* Regla universal para centrado vertical e interacción de iconos a la izquierda */
+.search-icon-left,
+.input-search-relative > i.fa-magnifying-glass,
+.input-search-relative > i.fa-search,
+.search-wrapper > i.fa-magnifying-glass,
+.search-wrapper > i.fa-search,
+.relative > i.fa-magnifying-glass:first-child,
+.relative > i.fa-search:first-child,
+.relative > span.pointer-events-none:first-child,
+.relative > div.pointer-events-none:first-child,
+.relative > [id*="icono-busqueda"] {
+    position: absolute !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    left: 14px !important;
+    pointer-events: none !important;
+    z-index: 5 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    margin: 0 !important;
+}
+
+/* Asegura que cualquier input precedido por un icono o span en contenedor relativo tenga el padding-left necesario */
+.relative > i.fa-magnifying-glass ~ input,
+.relative > i.fa-search ~ input,
+.relative > span.pointer-events-none ~ input,
+.relative > div.pointer-events-none ~ input,
+.relative > [id*="icono-busqueda"] ~ input {
+    padding-left: 2.5rem !important; /* 40px */
 }
 
 /* Soporte nativo de pickers y texto en modo claro y oscuro */
@@ -1431,6 +1497,26 @@ input::placeholder, textarea::placeholder {
     background: radial-gradient(circle, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0) 70%);
     border-radius: 50%;
     pointer-events: none;
+}
+
+/* Sidebar Sede Switcher Dropdown Adaptability (Cero bloques oscuros en modo claro) */
+#sedeSwitcherDropdown + .dropdown-menu {
+    background-color: var(--card-bg) !important;
+    border: 1px solid var(--card-border) !important;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15) !important;
+}
+#sedeSwitcherDropdown + .dropdown-menu .dropdown-item {
+    color: var(--text-title) !important;
+    background-color: transparent !important;
+}
+#sedeSwitcherDropdown + .dropdown-menu .dropdown-item:hover,
+#sedeSwitcherDropdown + .dropdown-menu .dropdown-item:focus {
+    background-color: var(--primary-rgba, rgba(15, 118, 110, 0.12)) !important;
+    color: var(--primary) !important;
+}
+#sedeSwitcherDropdown + .dropdown-menu .dropdown-item.active-sede {
+    background-color: var(--primary-rgba, rgba(15, 118, 110, 0.15)) !important;
+    color: var(--primary) !important;
 }
 
 /* Sidebar Active Styles: Pill, Rounded Menu, Rounded All, Bordered */

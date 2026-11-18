@@ -1,8 +1,12 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Limpieza de Caché - Centro Médico Escóbar{% endblock %}
-{% block breadcrumb %}Configuración / Limpieza de Caché{% endblock %}
+{% block title %}Optimización del Sistema - Centro Médico Escóbar{% endblock %}
+{% block breadcrumb %}Ajustes / Optimización{% endblock %}
+
+{% block hero_icon %}<i class="fa-solid fa-broom"></i>{% endblock %}
+{% block hero_title %}Optimización del Sistema{% endblock %}
+{% block hero_subtitle %}Mantenimiento preventivo, depuración de memoria y rendimiento general.{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -85,8 +89,7 @@
 {% endblock %}
 
 {% block content %}
-<!-- pt-8 evita que la tarjeta choque con el banner verde superior de base.html -->
-<div class="w-full max-w-3xl mx-auto pt-8 pb-10 px-2 sm:px-4">
+<div class="w-full max-w-3xl mx-auto pb-6 px-2 sm:px-4">
 
     <div class="p-6 sm:p-10 rounded-3xl bg-card border border-card shadow-lg text-center flex flex-col items-center justify-center relative overflow-hidden">
 
@@ -170,7 +173,7 @@
         <!-- Textos dinámicos centrales -->
         <div class="relative z-10 space-y-1.5 max-w-md mx-auto mt-4">
             <h2 id="cm-title" class="text-xl sm:text-2xl font-black text-title-custom m-0 tracking-tight">
-                Acelerador y Purga de Caché
+                Optimización y Rendimiento del Sistema
             </h2>
             <p id="cm-subtitle" class="text-xs sm:text-sm text-muted-custom font-medium m-0 leading-relaxed">
                 Presiona el núcleo central para liberar archivos temporales, refrescar estilos y sincronizar el servidor manteniendo tu sesión activa.

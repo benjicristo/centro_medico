@@ -1,14 +1,30 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}Respaldos y Restauración - Centro Médico Escóbar{% endblock %}
-{% block breadcrumb %}Configuración / Copias de Seguridad{% endblock %}
+{% block title %}Copias de Seguridad - Centro Médico{% endblock %}
+{% block breadcrumb %}Ajustes / Copias de Seguridad{% endblock %}
+
+{% block hero_icon %}<i class="fa-solid fa-database"></i>{% endblock %}
+{% block hero_title %}Copias de Seguridad de la Base de Datos{% endblock %}
+{% block hero_subtitle %}Exporta instantáneas de la base de datos en formato JSON o recupera registros desde un respaldo previo.{% endblock %}
+{% block hero_actions %}
+<div class="flex flex-wrap items-center gap-2">
+    <div class="px-3 py-1.5 rounded-xl bg-white/20 backdrop-blur-md border border-white/30 text-white flex items-center gap-2 text-xs">
+        <i class="fa-regular fa-clock text-xs"></i>
+        <span>Último: <strong class="font-black">{% if backups %}{{ backups.0.fecha_creacion|date:"d/m/Y H:i" }}{% else %}Sin registros{% endif %}</strong></span>
+    </div>
+    <div class="px-3 py-1.5 rounded-xl bg-white/20 backdrop-blur-md border border-white/30 text-white flex items-center gap-2 text-xs">
+        <i class="fa-solid fa-layer-group text-xs"></i>
+        <span>Total: <strong class="font-black">{{ backups|length }}</strong></span>
+    </div>
+</div>
+{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'vendor/datatables/jquery.dataTables.min.css' %}">
 <link rel="stylesheet" href="{% static 'vendor/datatables/buttons.dataTables.min.css' %}">
 <link rel="stylesheet" href="{% static 'vendor/datatables/responsive.dataTables.min.css' %}">
-<link rel="stylesheet" href="{% static 'css/libs/datatables.css' %}?v=1.0.9">
+<link rel="stylesheet" href="{% static 'css/libs/datatables.css' %}?v=1.1.0">
 <style>
     /* Estilos sutiles para las tarjetas de selección y el modal nativo */
     .scope-option input:checked + .scope-card {
@@ -23,53 +39,20 @@
         background: rgba(15, 23, 42, 0.55);
         backdrop-filter: blur(3px);
     }
+    /* Animación de confirmación al cargar archivo */
+    @keyframes filePopIn {
+        0% { transform: scale(0.95); opacity: 0.6; }
+        60% { transform: scale(1.02); }
+        100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-file-loaded {
+        animation: filePopIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="space-y-6">
-
-    <!-- Header Funcional con Métricas Reales -->
-    <div class="p-5 sm:p-6 rounded-2xl bg-card border border-card shadow-sm flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
-        <div class="flex items-start sm:items-center gap-4">
-            <div class="w-11 h-11 rounded-xl bg-primary/10 text-primary flex items-center justify-center text-lg shrink-0 mt-0.5 sm:mt-0">
-                <i class="fa-solid fa-database"></i>
-            </div>
-            <div>
-                <h1 class="text-base sm:text-lg font-bold text-title-custom tracking-tight m-0">
-                    Copias de Seguridad y Restauración
-                </h1>
-                <p class="text-xs text-muted-custom mt-0.5 m-0">
-                    Exporta instantáneas de la base de datos en formato JSON o recupera registros desde un respaldo previo.
-                </p>
-            </div>
-        </div>
-
-        <!-- Resumen de estado en lugar de badge decorativo -->
-        <div class="flex flex-wrap items-center gap-3 w-full lg:w-auto pt-3 lg:pt-0 border-t lg:border-t-0 border-card">
-            <div class="px-3.5 py-2 rounded-xl bg-slate-500/5 border border-card flex items-center gap-2.5">
-                <i class="fa-regular fa-clock text-primary text-xs"></i>
-                <div class="leading-tight">
-                    <span class="block text-[10px] font-semibold uppercase tracking-wider text-muted-custom">Último respaldo</span>
-                    <span class="text-xs font-bold text-title-custom">
-                        {% if backups %}
-                            {{ backups.0.fecha_creacion|date:"d/m/Y H:i" }}
-                        {% else %}
-                            Sin registros
-                        {% endif %}
-                    </span>
-                </div>
-            </div>
-
-            <div class="px-3.5 py-2 rounded-xl bg-slate-500/5 border border-card flex items-center gap-2.5">
-                <i class="fa-solid fa-layer-group text-emerald-600 text-xs"></i>
-                <div class="leading-tight">
-                    <span class="block text-[10px] font-semibold uppercase tracking-wider text-muted-custom">Total guardados</span>
-                    <span class="text-xs font-bold text-title-custom">{{ backups|length }} archivo{{ backups|length|pluralize }}</span>
-                </div>
-            </div>
-        </div>
-    </div>
 
     <!-- Paneles Principales -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
@@ -189,20 +172,35 @@
                     {% csrf_token %}
                     <input type="hidden" name="accion_type" value="restaurar">
 
-                    <!-- Dropzone interactivo -->
-                    <div>
-                        <label for="archivo_backup" id="dropzone-label" class="group flex flex-col items-center justify-center w-full p-5 border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500/70 rounded-xl cursor-pointer bg-slate-500/5 hover:bg-emerald-500/5 transition-all text-center">
-                            <div class="w-9 h-9 rounded-lg bg-emerald-500/10 text-emerald-600 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
-                                <i class="fa-solid fa-file-arrow-up text-sm" id="dropzone-icon"></i>
+                    <!-- Dropzone interactivo mejorado -->
+                    <div class="relative">
+                        <label for="archivo_backup" id="dropzone-label" class="group flex flex-col items-center justify-center w-full p-5 border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500/70 rounded-xl cursor-pointer bg-slate-500/5 hover:bg-emerald-500/5 transition-all duration-200 text-center">
+                            
+                            <div id="dropzone-icon-box" class="w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center mb-2.5 group-hover:scale-105 transition-all">
+                                <i class="fa-solid fa-file-arrow-up text-base" id="dropzone-icon"></i>
                             </div>
-                            <p class="text-xs font-semibold text-title-custom m-0" id="file-name-display">
+
+                            <p class="text-xs font-bold text-title-custom m-0 max-w-[90%] truncate" id="file-name-display">
                                 Haz clic para seleccionar o arrastra un archivo
                             </p>
+
                             <span class="text-[11px] text-muted-custom mt-1" id="file-size-display">
                                 Soporta archivos .json o .jsonl
                             </span>
+
+                            <!-- Badge dinámico de confirmación -->
+                            <div id="file-status-badge" class="hidden mt-2.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 items-center gap-1.5">
+                                <i class="fa-solid fa-circle-check"></i>
+                                <span id="file-records-info">Archivo listo</span>
+                            </div>
+
                             <input type="file" id="archivo_backup" name="archivo_backup" accept=".json, .jsonl" required class="sr-only">
                         </label>
+
+                        <!-- Botón flotante para quitar archivo cargado -->
+                        <button type="button" id="btn-quitar-archivo" title="Quitar archivo" class="hidden absolute top-2.5 right-2.5 w-7 h-7 rounded-lg bg-slate-200/80 dark:bg-slate-800 hover:bg-red-500 hover:text-white text-slate-600 dark:text-slate-300 items-center justify-center text-xs transition-colors shadow-xs">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
                     </div>
 
                     <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed flex items-start gap-2.5">
@@ -210,7 +208,7 @@
                         <span>Al restaurar, los registros existentes que coincidan con el identificador del archivo serán actualizados.</span>
                     </div>
 
-                    <button type="button" id="btn-abrir-confirmacion-restaurar" class="w-full py-2.5 px-4 rounded-xl text-xs font-bold shadow-sm bg-emerald-600 hover:bg-emerald-700 text-white border-0 flex items-center justify-center gap-2 transition-all">
+                    <button type="button" id="btn-abrir-confirmacion-restaurar" disabled class="w-full py-2.5 px-4 rounded-xl text-xs font-bold shadow-sm bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white border-0 flex items-center justify-center gap-2 transition-all">
                         <i class="fa-solid fa-upload"></i>
                         <span>Restaurar base de datos</span>
                     </button>
@@ -233,7 +231,7 @@
         </div>
 
         <div class="overflow-x-auto">
-            <table id="tabla-respaldos" class="table table-hover align-middle w-full" style="min-width: 780px;">
+            <table id="tabla-respaldos" class="table table-hover align-middle w-full" style="width: 100% !important; min-width: 780px;">
                 <thead>
                     <tr class="border-b border-card">
                         <th class="text-[11px] font-semibold uppercase tracking-wider text-muted-custom py-3">Fecha y Hora</th>
@@ -292,7 +290,9 @@
                         <td class="py-3 px-4 text-end whitespace-nowrap">
                             <div class="flex items-center justify-end gap-1.5">
                                 <a href="{% url 'descargar_backup' b.id %}" 
-                                   class="btn-action-icon btn-action-icon-teal" 
+                                   download="{{ b.nombre_archivo }}"
+                                   data-no-preloader
+                                   class="btn-action-icon btn-action-icon-teal no-preloader" 
                                    title="Descargar respaldo JSON">
                                     <i class="fa-solid fa-download"></i>
                                 </a>
@@ -344,39 +344,167 @@
 <script src="{% static 'vendor/datatables/buttons.html5.min.js' %}"></script>
 <script src="{% static 'vendor/datatables/buttons.print.min.js' %}"></script>
 <script src="{% static 'vendor/datatables/jszip.min.js' %}"></script>
-<script src="{% static 'js/datatables-config.js' %}?v=5.0.0"></script>
+<script src="{% static 'js/datatables-config.js' %}?v=5.6.0"></script>
 <script>
     $(document).ready(function() {
         // 1. Inicialización de DataTables
         $('#tabla-respaldos').DataTable({
-            pageLength: 8,
+            pageLength: 10,
             order: [[0, 'desc']],
             columnDefs: [
                 { orderable: false, targets: 5 }
             ]
         });
 
-        // 2. Mostrar nombre y peso del archivo seleccionado en el Dropzone
+        // 2. Dropzone con Drag & Drop, animación, validación JSON y botón de limpiar
         const fileInput = document.getElementById('archivo_backup');
         const fileNameDisplay = document.getElementById('file-name-display');
         const fileSizeDisplay = document.getElementById('file-size-display');
+        const dropzoneIconBox = document.getElementById('dropzone-icon-box');
         const dropzoneIcon = document.getElementById('dropzone-icon');
         const dropzoneLabel = document.getElementById('dropzone-label');
+        const fileStatusBadge = document.getElementById('file-status-badge');
+        const fileRecordsInfo = document.getElementById('file-records-info');
+        const btnQuitarArchivo = document.getElementById('btn-quitar-archivo');
+        const btnRestaurar = document.getElementById('btn-abrir-confirmacion-restaurar');
 
-        fileInput.addEventListener('change', function() {
-            if (this.files && this.files.length > 0) {
-                const file = this.files[0];
-                const sizeKB = (file.size / 1024).toFixed(1);
-                fileNameDisplay.textContent = file.name;
-                fileSizeDisplay.textContent = `${sizeKB} KB · Listo para restaurar`;
-                dropzoneIcon.className = 'fa-solid fa-file-circle-check text-sm';
-                dropzoneLabel.classList.add('border-emerald-500/60', 'bg-emerald-500/5');
-            } else {
-                fileNameDisplay.textContent = 'Haz clic para seleccionar o arrastra un archivo';
-                fileSizeDisplay.textContent = 'Soporta archivos .json o .jsonl';
-                dropzoneIcon.className = 'fa-solid fa-file-arrow-up text-sm';
-                dropzoneLabel.classList.remove('border-emerald-500/60', 'bg-emerald-500/5');
+        function resetearDropzone() {
+            fileInput.value = '';
+            fileNameDisplay.textContent = 'Haz clic para seleccionar o arrastra un archivo';
+            fileSizeDisplay.textContent = 'Soporta archivos .json o .jsonl';
+            
+            dropzoneLabel.className = 'group flex flex-col items-center justify-center w-full p-5 border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500/70 rounded-xl cursor-pointer bg-slate-500/5 hover:bg-emerald-500/5 transition-all duration-200 text-center';
+            dropzoneIconBox.className = 'w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center mb-2.5 group-hover:scale-105 transition-all';
+            dropzoneIcon.className = 'fa-solid fa-file-arrow-up text-base';
+            
+            fileStatusBadge.classList.add('hidden');
+            fileStatusBadge.classList.remove('inline-flex');
+            btnQuitarArchivo.classList.add('hidden');
+            btnQuitarArchivo.classList.remove('flex');
+            btnRestaurar.disabled = true;
+        }
+
+        function mostrarErrorArchivo(titulo, detalle) {
+            fileInput.value = '';
+            fileNameDisplay.textContent = titulo;
+            fileSizeDisplay.textContent = detalle;
+
+            dropzoneLabel.classList.remove('animate-file-loaded');
+            void dropzoneLabel.offsetWidth;
+
+            dropzoneLabel.className = 'group flex flex-col items-center justify-center w-full p-5 border-2 border-dashed border-red-500/70 rounded-xl cursor-pointer bg-red-500/5 transition-all duration-200 text-center animate-file-loaded';
+            dropzoneIconBox.className = 'w-11 h-11 rounded-xl bg-red-500/15 text-red-600 flex items-center justify-center mb-2.5';
+            dropzoneIcon.className = 'fa-solid fa-circle-xmark text-lg';
+
+            fileStatusBadge.classList.add('hidden');
+            fileStatusBadge.classList.remove('inline-flex');
+            btnQuitarArchivo.classList.add('hidden');
+            btnQuitarArchivo.classList.remove('flex');
+            btnRestaurar.disabled = true;
+        }
+
+        function procesarArchivo(file) {
+            if (!file) {
+                resetearDropzone();
+                return;
             }
+
+            const extensionValida = /\.(json|jsonl)$/i.test(file.name);
+            if (!extensionValida) {
+                mostrarErrorArchivo('Formato no válido', 'Solo se permiten archivos .json o .jsonl');
+                return;
+            }
+
+            // Estado intermedio: verificando estructura
+            const sizeKB = (file.size / 1024).toFixed(1);
+            fileNameDisplay.textContent = file.name;
+            fileSizeDisplay.textContent = `${sizeKB} KB · Verificando estructura...`;
+            dropzoneIcon.className = 'fa-solid fa-spinner fa-spin text-base';
+
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                try {
+                    const contenido = event.target.result.trim();
+                    let totalRegistros = 0;
+
+                    if (file.name.toLowerCase().endsWith('.jsonl')) {
+                        const lineas = contenido.split('\n').filter(l => l.trim() !== '');
+                        lineas.forEach(linea => JSON.parse(linea));
+                        totalRegistros = lineas.length;
+                    } else {
+                        const data = JSON.parse(contenido);
+                        totalRegistros = Array.isArray(data) ? data.length : Object.keys(data).length;
+                    }
+
+                    // Reiniciar animación CSS
+                    dropzoneLabel.classList.remove('animate-file-loaded');
+                    void dropzoneLabel.offsetWidth;
+
+                    // Estado exitoso con animación
+                    dropzoneLabel.className = 'group flex flex-col items-center justify-center w-full p-5 border-2 border-solid border-emerald-500 rounded-xl cursor-pointer bg-emerald-500/10 transition-all duration-200 text-center animate-file-loaded';
+                    dropzoneIconBox.className = 'w-11 h-11 rounded-xl bg-emerald-600 text-white flex items-center justify-center mb-2.5 shadow-sm';
+                    dropzoneIcon.className = 'fa-solid fa-check text-lg';
+
+                    fileSizeDisplay.textContent = `Tamaño: ${sizeKB} KB`;
+                    fileRecordsInfo.textContent = `JSON válido · ${totalRegistros} registro(s) detectado(s)`;
+                    
+                    fileStatusBadge.classList.remove('hidden');
+                    fileStatusBadge.classList.add('inline-flex');
+                    btnQuitarArchivo.classList.remove('hidden');
+                    btnQuitarArchivo.classList.add('flex');
+                    btnRestaurar.disabled = false;
+
+                } catch (err) {
+                    mostrarErrorArchivo('Archivo JSON corrupto o ilegible', 'El contenido no tiene una estructura JSON válida.');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // Selección tradicional por clic
+        fileInput.addEventListener('change', function() {
+            procesarArchivo(this.files && this.files.length > 0 ? this.files[0] : null);
+        });
+
+        // Botón quitar archivo
+        btnQuitarArchivo.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            resetearDropzone();
+        });
+
+        // Prevenir comportamiento por defecto del navegador al arrastrar
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            dropzoneLabel.addEventListener(eventName, function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+            });
+        });
+
+        // Efecto visual al pasar el archivo por encima
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropzoneLabel.addEventListener(eventName, function() {
+                dropzoneLabel.classList.add('border-emerald-500', 'bg-emerald-500/15', 'scale-[1.01]');
+            });
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropzoneLabel.addEventListener(eventName, function() {
+                dropzoneLabel.classList.remove('border-emerald-500', 'bg-emerald-500/15', 'scale-[1.01]');
+            });
+        });
+
+        // Capturar archivo soltado
+        dropzoneLabel.addEventListener('drop', function(e) {
+            const files = e.dataTransfer.files;
+            if (!files || files.length === 0) return;
+
+            const file = files[0];
+            const dataTransfer = new DataTransfer();
+            dataTransfer.items.add(file);
+            fileInput.files = dataTransfer.files;
+
+            procesarArchivo(file);
         });
 
         // 3. Feedback de carga al generar respaldo
@@ -386,7 +514,6 @@
             const originalHTML = btnGenerar.innerHTML;
             btnGenerar.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Preparando descarga...</span>';
             btnGenerar.classList.add('opacity-80', 'pointer-events-none');
-            // Reactivar el botón tras 3 segundos porque la descarga de archivo no recarga la página
             setTimeout(() => {
                 btnGenerar.innerHTML = originalHTML;
                 btnGenerar.classList.remove('opacity-80', 'pointer-events-none');
@@ -433,7 +560,7 @@
 
         // Confirmación antes de restaurar
         const formRestaurar = document.getElementById('form-restaurar');
-        document.getElementById('btn-abrir-confirmacion-restaurar').addEventListener('click', function() {
+        btnRestaurar.addEventListener('click', function() {
             if (!fileInput.files || fileInput.files.length === 0) {
                 fileInput.reportValidity();
                 return;

@@ -2,7 +2,22 @@
 {% load static %}
 
 {% block title %}{% if edit_mode %}Modificar Paciente{% else %}Registrar Paciente{% endif %} - Centro Médico{% endblock %}
-{% block breadcrumb %}Usuarios / {% if edit_mode %}Modificar Paciente{% else %}Registro de Pacientes{% endif %}{% endblock %}
+{% block breadcrumb %}Personal / {% if edit_mode %}Modificar Paciente{% else %}Registrar Paciente{% endif %}{% endblock %}
+
+{% block hero_icon %}<i class="fa-solid fa-hospital-user"></i>{% endblock %}
+{% block hero_title %}{% if edit_mode %}Modificar Paciente{% else %}Registro de Pacientes del Centro Médico{% endif %}{% endblock %}
+{% block hero_subtitle %}Formulario clínico para pacientes pediátricos, adultos y adultos mayores.{% endblock %}
+{% block hero_actions %}
+{% if next_param == 'agenda' %}
+<a href="{% url 'agenda_hub' %}" class="btn bg-white hover:bg-white/95 text-primary font-black px-4 sm:px-5 py-2.5 rounded-2xl text-xs uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 border-0 transition-all hover:scale-105 min-h-[42px]">
+    <i class="fa-solid fa-arrow-left"></i> Volver a Agenda
+</a>
+{% else %}
+<a href="{% url 'gestion_pacientes' %}" class="btn bg-white hover:bg-white/95 text-primary font-black px-4 sm:px-5 py-2.5 rounded-2xl text-xs uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 border-0 transition-all hover:scale-105 min-h-[42px]">
+    <i class="fa-solid fa-arrow-left"></i> Volver a Pacientes
+</a>
+{% endif %}
+{% endblock %}
 
 {% block extra_css %}
 <!-- Leaflet CSS CDN -->
@@ -32,28 +47,6 @@
 
 {% block content %}
 <div class="max-w-5xl mx-auto space-y-6">
-    <!-- Header -->
-    <div class="p-4 sm:p-6 rounded-2xl bg-card border border-card shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 transition-all duration-300">
-        <div class="space-y-1">
-            <h2 class="text-lg sm:text-xl font-black text-title-custom m-0">
-                <i class="fa-solid fa-hospital-user text-primary mr-2"></i>
-                {% if edit_mode %}Modificar Paciente{% else %}Registro de Pacientes del Centro Médico{% endif %}
-            </h2>
-            <p class="text-xs text-muted-custom font-medium m-0">
-                Formulario clínico para pacientes pediátricos, adultos y adultos mayores. Control exclusivo para Administración y Recepción.
-            </p>
-        </div>
-        {% if next_param == 'agenda' %}
-        <a href="{% url 'agenda_hub' %}" class="w-full sm:w-auto btn btn-outline-secondary px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 min-h-[42px]">
-            <i class="fa-solid fa-arrow-left"></i> Volver a Agenda Médica
-        </a>
-        {% else %}
-        <a href="{% url 'gestion_pacientes' %}" class="w-full sm:w-auto btn btn-outline-secondary px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 min-h-[42px]">
-            <i class="fa-solid fa-arrow-left"></i> Volver a Pacientes
-        </a>
-        {% endif %}
-    </div>
-
     <!-- Stepper Navigation Bar -->
     <div class="p-3 sm:p-4 rounded-2xl bg-card border border-card shadow-sm">
         <div class="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-4">

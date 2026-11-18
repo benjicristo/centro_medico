@@ -10,7 +10,22 @@
 {% endblock %}
 
 {% block breadcrumb %}
-    Agenda Médica / {% if accion == 'reprogramar' %}Reprogramación{% else %}Programaciones Realizadas{% endif %}
+    Plantel Médico / {% if accion == 'reprogramar' %}Reprogramación{% else %}Programaciones Realizadas{% endif %}
+{% endblock %}
+
+{% block hero_icon %}{% if modo == 'hoy' %}<i class="fa-solid fa-users-viewfinder"></i>{% elif accion == 'reprogramar' %}<i class="fa-solid fa-arrows-rotate"></i>{% else %}<i class="fa-solid fa-calendar-days"></i>{% endif %}{% endblock %}
+{% block hero_title %}{% if accion == 'reprogramar' %}Reprogramación de Citas Médicas{% elif modo == 'hoy' %}Sala de Espera de Hoy{% else %}Programaciones Realizadas{% endif %}{% endblock %}
+{% block hero_subtitle %}{% if modo == 'hoy' %}Control de citas citadas para el día de hoy, confirmación de asistencia e ingreso a consultorio.{% elif accion == 'reprogramar' %}Reasignación y cambio de fecha/turno para citas agendadas.{% else %}Control y seguimiento de citas agendadas, estados de atención y fichas vigentes.{% endif %}{% endblock %}
+
+{% block hero_actions %}
+<a href="{% url 'agenda_servicios' %}" class="btn bg-white hover:bg-white/95 text-primary font-black py-2 px-3.5 rounded-2xl text-xs uppercase tracking-wider flex items-center gap-1.5 shadow-sm border-0 transition-all hover:scale-105 min-h-[38px]">
+    <i class="fa-solid fa-calendar-plus"></i>
+    <span>+ Nueva Ficha</span>
+</a>
+<a href="{% url 'agenda_hub' %}" class="btn bg-white/20 hover:bg-white/30 backdrop-blur-md border border-white/30 text-white font-black py-2 px-3.5 rounded-2xl text-xs uppercase tracking-wider flex items-center gap-1.5 shadow-xs transition-all min-h-[38px]">
+    <i class="fa-solid fa-arrow-left"></i>
+    <span>Volver</span>
+</a>
 {% endblock %}
 
 {% block extra_css %}
@@ -55,10 +70,9 @@
     <!-- Tarjeta Contenedora Principal Hope UI -->
     <div class="p-4 sm:p-6 md:p-8 rounded-2xl sm:rounded-[28px] bg-card border border-card shadow-lg transition-all duration-300 space-y-6">
 
-        <!-- Cabecera Unificada -->
+        {% if modo == 'paciente' and paciente_seleccionado %}
+        <!-- Cabecera Unificada con Paciente Activo -->
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-card pb-5">
-            {% if modo == 'paciente' and paciente_seleccionado %}
-            <!-- Contexto con Paciente Activo -->
             <div class="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
                 <div class="w-12 h-12 rounded-2xl bg-primary-rgba text-primary font-black flex items-center justify-center text-lg border border-primary/20 shrink-0 shadow-xs">
                     {{ paciente_seleccionado.nombre_completo|first|default:"P"|upper }}
@@ -92,41 +106,19 @@
                     </div>
                 </div>
             </div>
-            {% else %}
-            <!-- Modo Sala de Espera de Hoy -->
-            <div class="space-y-1">
-                <div class="flex items-center gap-2.5">
-                    <span class="p-2 sm:p-2.5 rounded-2xl bg-primary-rgba text-primary text-lg sm:text-xl flex items-center justify-center shrink-0">
-                        <i class="fa-solid fa-users-viewfinder"></i>
-                    </span>
-                    <h1 class="text-lg sm:text-xl md:text-2xl font-black text-title-custom m-0 tracking-tight">
-                        Sala de Espera de Hoy
-                    </h1>
-                </div>
-                <p class="text-xs text-muted-custom font-medium m-0 sm:pl-11">
-                    Control de citas citadas para el día de hoy, confirmación de asistencia e ingreso a consultorio.
-                </p>
-            </div>
-            {% endif %}
 
-            <!-- Botones de Acción Superiores -->
-            <div class="flex flex-wrap items-center gap-2 self-start lg:self-auto shrink-0">
-                {% if is_admin_recep and paciente_seleccionado %}
-                <a href="{% url 'agenda_hub' %}?cambiar_paciente=1" class="btn btn-sm btn-outline-danger px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs" title="Finalizar atención y seleccionar otro paciente">
-                    <i class="fa-solid fa-user-pen"></i>
+            {% if is_admin_recep %}
+            <div class="flex items-center gap-2 self-start lg:self-auto shrink-0">
+                <a href="{% url 'agenda_hub' %}?cambiar_paciente=1" 
+                   class="btn bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white font-black px-4 py-2.5 rounded-2xl text-xs uppercase tracking-wider flex items-center gap-2 shadow-sm hover:shadow-md transition-all hover:scale-[1.02]" 
+                   title="Finalizar atención y seleccionar otro paciente">
+                    <i class="fa-solid fa-user-pen text-sm"></i>
                     <span>Cambiar Paciente</span>
                 </a>
-                {% endif %}
-                <a href="{% url 'agenda_servicios' %}" class="btn btn-sm btn-primary px-3.5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-xs flex items-center gap-1.5">
-                    <i class="fa-solid fa-calendar-plus"></i>
-                    <span>+ Nueva Cita</span>
-                </a>
-                <a href="{% url 'agenda_hub' %}" class="btn btn-sm btn-outline-secondary px-3.5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 shadow-xs">
-                    <i class="fa-solid fa-arrow-left"></i>
-                    <span>Volver a Agenda</span>
-                </a>
             </div>
+            {% endif %}
         </div>
+        {% endif %}
 
         <!-- ===================================================================== -->
         <!-- CONTROL DE ROLES: RECEPCIÓN Y ADMINISTRADOR (MULTI-PACIENTE)          -->

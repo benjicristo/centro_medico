@@ -429,6 +429,11 @@ html, body {
     outline: none;
 }
 
+.relative > i.fa-magnifying-glass,
+.relative > .fa-magnifying-glass {
+    pointer-events: none;
+}
+
 .ai-search-input:focus {
     border-color: var(--primary);
     box-shadow: 4px 4px 0px var(--primary);

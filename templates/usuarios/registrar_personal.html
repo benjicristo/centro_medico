@@ -2,7 +2,16 @@
 {% load static %}
 
 {% block title %}{% if edit_mode %}Modificar Personal{% else %}Registrar Personal de la Clínica{% endif %} - Centro Médico{% endblock %}
-{% block breadcrumb %}Usuarios / {% if edit_mode %}Modificar Personal{% else %}Registro por Nodos de Personal{% endif %}{% endblock %}
+{% block breadcrumb %}Personal / {% if edit_mode %}Modificar Personal{% else %}Registrar Personal{% endif %}{% endblock %}
+
+{% block hero_icon %}<i class="fa-solid fa-user-doctor"></i>{% endblock %}
+{% block hero_title %}{% if edit_mode %}Modificar Personal de Clínica{% else %}Registro de Personal del Centro Médico{% endif %}{% endblock %}
+{% block hero_subtitle %}Formulario estructurado en 4 nodos de verificación clínica y administrativa.{% endblock %}
+{% block hero_actions %}
+<a href="{% url 'gestion_usuarios' %}" class="btn bg-white hover:bg-white/95 text-primary font-black px-4 sm:px-5 py-2.5 rounded-2xl text-xs uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 border-0 transition-all hover:scale-105 min-h-[42px]">
+    <i class="fa-solid fa-arrow-left"></i> Volver al Personal
+</a>
+{% endblock %}
 
 {% block extra_css %}
 <!-- Leaflet CSS CDN -->
@@ -42,70 +51,96 @@
 
 {% block content %}
 <div class="max-w-5xl mx-auto space-y-6">
-    <!-- Header -->
-    <div class="p-4 sm:p-6 rounded-2xl bg-card border border-card shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 transition-all duration-300">
-        <div class="space-y-1">
-            <h2 class="text-lg sm:text-xl font-black text-title-custom m-0">
-                <i class="fa-solid fa-user-doctor text-primary mr-2"></i>
-                {% if edit_mode %}Modificar Personal de Clínica{% else %}Registro de Personal del Centro Médico{% endif %}
-            </h2>
-            <p class="text-xs text-muted-custom font-medium m-0">
-                Formulario exclusivo para profesionales médicos y personal administrativo. Estructurado en 4 nodos de verificación.
-            </p>
-        </div>
-        <a href="{% url 'gestion_usuarios' %}" class="w-full sm:w-auto btn btn-outline-secondary px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 min-h-[42px]">
-            <i class="fa-solid fa-arrow-left"></i> Volver a la Lista
-        </a>
-    </div>
-
     <!-- Stepper Navigation Bar -->
     <div class="p-3 sm:p-4 rounded-2xl bg-card border border-card shadow-sm">
         <div class="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-4">
             <!-- Node 1 -->
-            <button type="button" class="stepper-node active flex items-center gap-2 sm:gap-3 p-2 sm:p-3 rounded-xl hover:bg-slate-500/5 transition-all text-left" id="step-btn-1" onclick="switchStep(1)">
+            <button type="button" class="stepper-node active relative flex items-center gap-2 sm:gap-3 p-2 sm:p-3 rounded-xl hover:bg-slate-500/5 transition-all text-left" id="step-btn-1" onclick="switchStep(1)">
                 <div class="stepper-icon w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-extrabold flex items-center justify-center text-xs sm:text-sm shrink-0">
                     1
                 </div>
-                <div class="min-w-0">
+                <div class="min-w-0 flex-1">
                     <h4 class="text-[11px] sm:text-xs font-black text-title-custom m-0 uppercase tracking-wide truncate">Identificación</h4>
                     <p class="hidden sm:block text-[10px] text-muted-custom font-medium m-0 truncate">Datos personales & Doc</p>
                 </div>
+                {% if form.nombres.errors or form.apellido_paterno.errors or form.apellido_materno.errors or form.tipo_documento.errors or form.numero_documento.errors or form.expedido_pais.errors or form.complemento_doc.errors or form.fecha_nacimiento.errors or form.genero.errors or form.foto_perfil.errors %}
+                <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse shrink-0" title="Revise los errores en este paso"></span>
+                {% endif %}
             </button>
 
             <!-- Node 2 -->
-            <button type="button" class="stepper-node flex items-center gap-2 sm:gap-3 p-2 sm:p-3 rounded-xl hover:bg-slate-500/5 transition-all text-left opacity-60" id="step-btn-2" onclick="switchStep(2)">
+            <button type="button" class="stepper-node relative flex items-center gap-2 sm:gap-3 p-2 sm:p-3 rounded-xl hover:bg-slate-500/5 transition-all text-left opacity-60" id="step-btn-2" onclick="switchStep(2)">
                 <div class="stepper-icon w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-extrabold flex items-center justify-center text-xs sm:text-sm shrink-0">
                     2
                 </div>
-                <div class="min-w-0">
+                <div class="min-w-0 flex-1">
                     <h4 class="text-[11px] sm:text-xs font-black text-title-custom m-0 uppercase tracking-wide truncate">Ubicación</h4>
                     <p class="hidden sm:block text-[10px] text-muted-custom font-medium m-0 truncate">Contacto & Mapa</p>
                 </div>
+                {% if form.telefono_principal.errors or form.telefono_secundario.errors or form.departamento_residencia.errors or form.direccion_residencia.errors or form.latitud_residencia.errors or form.longitud_residencia.errors %}
+                <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse shrink-0" title="Revise los errores en este paso"></span>
+                {% endif %}
             </button>
 
             <!-- Node 3 -->
-            <button type="button" class="stepper-node flex items-center gap-2 sm:gap-3 p-2 sm:p-3 rounded-xl hover:bg-slate-500/5 transition-all text-left opacity-60" id="step-btn-3" onclick="switchStep(3)">
+            <button type="button" class="stepper-node relative flex items-center gap-2 sm:gap-3 p-2 sm:p-3 rounded-xl hover:bg-slate-500/5 transition-all text-left opacity-60" id="step-btn-3" onclick="switchStep(3)">
                 <div class="stepper-icon w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-extrabold flex items-center justify-center text-xs sm:text-sm shrink-0">
                     3
                 </div>
-                <div class="min-w-0">
+                <div class="min-w-0 flex-1">
                     <h4 class="text-[11px] sm:text-xs font-black text-title-custom m-0 uppercase tracking-wide truncate">Rol & Acceso</h4>
                     <p class="hidden sm:block text-[10px] text-muted-custom font-medium m-0 truncate">Password & Sede</p>
                 </div>
+                {% if form.centro_medico.errors or form.role.errors or form.email.errors or form.password.errors or form.confirm_password.errors %}
+                <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse shrink-0" title="Revise los errores en este paso"></span>
+                {% endif %}
             </button>
 
             <!-- Node 4 -->
-            <button type="button" class="stepper-node flex items-center gap-2 sm:gap-3 p-2 sm:p-3 rounded-xl hover:bg-slate-500/5 transition-all text-left opacity-60" id="step-btn-4" onclick="switchStep(4)">
+            <button type="button" class="stepper-node relative flex items-center gap-2 sm:gap-3 p-2 sm:p-3 rounded-xl hover:bg-slate-500/5 transition-all text-left opacity-60" id="step-btn-4" onclick="switchStep(4)">
                 <div class="stepper-icon w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-extrabold flex items-center justify-center text-xs sm:text-sm shrink-0">
                     4
                 </div>
-                <div class="min-w-0">
+                <div class="min-w-0 flex-1">
                     <h4 class="text-[11px] sm:text-xs font-black text-title-custom m-0 uppercase tracking-wide truncate">Firma</h4>
                     <p class="hidden sm:block text-[10px] text-muted-custom font-medium m-0 truncate">Firma Digital</p>
                 </div>
+                {% if form.emergencia_nombres.errors or form.emergencia_apellido_paterno.errors or form.emergencia_apellido_materno.errors or form.emergencia_parentesco.errors or form.emergencia_telefono.errors or form.firma_digital.errors %}
+                <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse shrink-0" title="Revise los errores en este paso"></span>
+                {% endif %}
             </button>
         </div>
     </div>
+
+    {% if form.errors %}
+    <!-- Banner de Resumen de Errores -->
+    <div class="p-4 sm:p-5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 space-y-3 shadow-sm">
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-rose-500/20 text-rose-600 flex items-center justify-center font-bold shrink-0">
+                <i class="fa-solid fa-triangle-exclamation text-base"></i>
+            </div>
+            <div>
+                <h4 class="text-xs sm:text-sm font-black uppercase tracking-wider m-0">No se pudo guardar la información del personal</h4>
+                <p class="text-[11px] text-muted-custom m-0">Corrija los campos indicados a continuación para completar la operación:</p>
+            </div>
+        </div>
+        <ul class="text-xs font-semibold space-y-1.5 pl-6 list-disc m-0">
+            {% for field in form %}
+                {% if field.errors %}
+                    <li>
+                        <strong>{{ field.label }}:</strong>
+                        <span class="text-rose-700 dark:text-rose-300">{{ field.errors|striptags }}</span>
+                    </li>
+                {% endif %}
+            {% endfor %}
+            {% if form.non_field_errors %}
+                {% for err in form.non_field_errors %}
+                    <li><strong>General:</strong> {{ err }}</li>
+                {% endfor %}
+            {% endif %}
+        </ul>
+    </div>
+    {% endif %}
 
     <!-- Multi-step Form -->
     <form method="POST" enctype="multipart/form-data" id="form-personal" novalidate class="space-y-6">
@@ -130,14 +165,23 @@
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Nombres Obligatorios *</label>
                     {{ form.nombres }}
+                    {% if form.nombres.errors %}
+                        <p class="text-rose-500 text-[11px] font-bold mt-1 flex items-center gap-1 m-0"><i class="fa-solid fa-circle-exclamation"></i> {{ form.nombres.errors.0 }}</p>
+                    {% endif %}
                 </div>
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Apellido Paterno</label>
                     {{ form.apellido_paterno }}
+                    {% if form.apellido_paterno.errors %}
+                        <p class="text-rose-500 text-[11px] font-bold mt-1 flex items-center gap-1 m-0"><i class="fa-solid fa-circle-exclamation"></i> {{ form.apellido_paterno.errors.0 }}</p>
+                    {% endif %}
                 </div>
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Apellido Materno</label>
                     {{ form.apellido_materno }}
+                    {% if form.apellido_materno.errors %}
+                        <p class="text-rose-500 text-[11px] font-bold mt-1 flex items-center gap-1 m-0"><i class="fa-solid fa-circle-exclamation"></i> {{ form.apellido_materno.errors.0 }}</p>
+                    {% endif %}
                 </div>
             </div>
 
@@ -151,11 +195,17 @@
                     <div>
                         <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Tipo de Documento *</label>
                         {{ form.tipo_documento }}
+                        {% if form.tipo_documento.errors %}
+                            <p class="text-rose-500 text-[11px] font-bold mt-1 flex items-center gap-1 m-0"><i class="fa-solid fa-circle-exclamation"></i> {{ form.tipo_documento.errors.0 }}</p>
+                        {% endif %}
                     </div>
 
                     <div>
                         <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Número de Documento *</label>
                         {{ form.numero_documento }}
+                        {% if form.numero_documento.errors %}
+                            <p class="text-rose-500 text-[11px] font-bold mt-1 flex items-center gap-1 m-0"><i class="fa-solid fa-circle-exclamation"></i> {{ form.numero_documento.errors.0 }}</p>
+                        {% endif %}
                     </div>
 
                     <!-- Si es CI Bolivia: Expedido y Complemento -->
@@ -177,6 +227,9 @@
                     <div id="campo-complemento-ci">
                         <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Complemento (SI APLICA)</label>
                         {{ form.complemento_doc }}
+                        {% if form.complemento_doc.errors %}
+                            <p class="text-rose-500 text-[11px] font-bold mt-1 flex items-center gap-1 m-0"><i class="fa-solid fa-circle-exclamation"></i> {{ form.complemento_doc.errors.0 }}</p>
+                        {% endif %}
                     </div>
 
                     <!-- Si es Extranjero (DNI/Pasaporte/CE): Campo de Texto de País -->
@@ -187,6 +240,9 @@
                 </div>
                 <!-- Hidden original field -->
                 <div class="hidden">{{ form.expedido_pais }}</div>
+                {% if form.expedido_pais.errors %}
+                    <p class="text-rose-500 text-[11px] font-bold mt-1 flex items-center gap-1 m-0"><i class="fa-solid fa-circle-exclamation"></i> {{ form.expedido_pais.errors.0 }}</p>
+                {% endif %}
             </div>
 
             <!-- Fecha de Nacimiento (3 Selects integrados en un solo cuadro compacto) y Sexo/Género -->
@@ -220,10 +276,16 @@
                         </select>
                     </div>
                     {{ form.fecha_nacimiento }}
+                    {% if form.fecha_nacimiento.errors %}
+                        <p class="text-rose-500 text-[11px] font-bold mt-1 flex items-center gap-1 m-0"><i class="fa-solid fa-circle-exclamation"></i> {{ form.fecha_nacimiento.errors.0 }}</p>
+                    {% endif %}
                 </div>
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Sexo *</label>
                     {{ form.genero }}
+                    {% if form.genero.errors %}
+                        <p class="text-rose-500 text-[11px] font-bold mt-1 flex items-center gap-1 m-0"><i class="fa-solid fa-circle-exclamation"></i> {{ form.genero.errors.0 }}</p>
+                    {% endif %}
                 </div>
             </div>
 
@@ -233,6 +295,9 @@
                 <div class="flex items-center gap-4">
                     <div class="flex-1">
                         {{ form.foto_perfil }}
+                        {% if form.foto_perfil.errors %}
+                            <p class="text-rose-500 text-[11px] font-bold mt-1 flex items-center gap-1 m-0"><i class="fa-solid fa-circle-exclamation"></i> {{ form.foto_perfil.errors.0 }}</p>
+                        {% endif %}
                     </div>
                     {% if form.instance.foto_perfil %}
                         <div class="text-center shrink-0">
@@ -268,10 +333,16 @@
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Teléfono Celular Principal *</label>
                     {{ form.telefono_principal }}
+                    {% if form.telefono_principal.errors %}
+                        <p class="text-rose-500 text-[11px] font-bold mt-1 flex items-center gap-1 m-0"><i class="fa-solid fa-circle-exclamation"></i> {{ form.telefono_principal.errors.0 }}</p>
+                    {% endif %}
                 </div>
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Teléfono Secundario / WhatsApp (Opcional)</label>
                     {{ form.telefono_secundario }}
+                    {% if form.telefono_secundario.errors %}
+                        <p class="text-rose-500 text-[11px] font-bold mt-1 flex items-center gap-1 m-0"><i class="fa-solid fa-circle-exclamation"></i> {{ form.telefono_secundario.errors.0 }}</p>
+                    {% endif %}
                     <p class="text-[10px] text-muted-custom font-semibold mt-0.5">* Si solo usa 1 número, puede dejar este campo en blanco.</p>
                 </div>
             </div>
@@ -280,10 +351,16 @@
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Departamento de Residencia *</label>
                     {{ form.departamento_residencia }}
+                    {% if form.departamento_residencia.errors %}
+                        <p class="text-rose-500 text-[11px] font-bold mt-1 flex items-center gap-1 m-0"><i class="fa-solid fa-circle-exclamation"></i> {{ form.departamento_residencia.errors.0 }}</p>
+                    {% endif %}
                 </div>
                 <div class="col-span-2">
                     <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Dirección de Residencia Textual (Auto-obtenida del mapa) *</label>
                     {{ form.direccion_residencia }}
+                    {% if form.direccion_residencia.errors %}
+                        <p class="text-rose-500 text-[11px] font-bold mt-1 flex items-center gap-1 m-0"><i class="fa-solid fa-circle-exclamation"></i> {{ form.direccion_residencia.errors.0 }}</p>
+                    {% endif %}
                     <input type="hidden" id="input_direccion_mapa_base">
                 </div>
             </div>
@@ -352,14 +429,23 @@
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Establecimiento / Sede Asignada</label>
                     {{ form.centro_medico }}
+                    {% if form.centro_medico.errors %}
+                        <p class="text-rose-500 text-[11px] font-bold mt-1 flex items-center gap-1 m-0"><i class="fa-solid fa-circle-exclamation"></i> {{ form.centro_medico.errors.0 }}</p>
+                    {% endif %}
                 </div>
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Rol en la Clínica *</label>
                     {{ form.role }}
+                    {% if form.role.errors %}
+                        <p class="text-rose-500 text-[11px] font-bold mt-1 flex items-center gap-1 m-0"><i class="fa-solid fa-circle-exclamation"></i> {{ form.role.errors.0 }}</p>
+                    {% endif %}
                 </div>
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Correo Electrónico (Login) *</label>
                     {{ form.email }}
+                    {% if form.email.errors %}
+                        <p class="text-rose-500 text-[11px] font-bold mt-1 flex items-center gap-1 m-0"><i class="fa-solid fa-circle-exclamation"></i> {{ form.email.errors.0 }}</p>
+                    {% endif %}
                 </div>
             </div>
 
@@ -373,6 +459,9 @@
                             <i class="fa-solid fa-eye text-sm" id="eye-icon-1"></i>
                         </button>
                     </div>
+                    {% if form.password.errors %}
+                        <p class="text-rose-500 text-[11px] font-bold mt-1 flex items-center gap-1 m-0"><i class="fa-solid fa-circle-exclamation"></i> {{ form.password.errors.0 }}</p>
+                    {% endif %}
                     <!-- Línea Tricolor Verificadora de Fortaleza -->
                     <div class="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden mt-1">
                         <div id="password-strength-bar" class="password-strength-bar bg-rose-500"></div>
@@ -391,6 +480,9 @@
                             <i class="fa-solid fa-eye text-sm" id="eye-icon-2"></i>
                         </button>
                     </div>
+                    {% if form.confirm_password.errors %}
+                        <p class="text-rose-500 text-[11px] font-bold mt-1 flex items-center gap-1 m-0"><i class="fa-solid fa-circle-exclamation"></i> {{ form.confirm_password.errors.0 }}</p>
+                    {% endif %}
                 </div>
             </div>
             <div class="flex flex-col-reverse sm:flex-row items-center justify-between gap-3 pt-4 border-t border-card">
@@ -424,22 +516,37 @@
                     <div>
                         <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Nombres Contacto</label>
                         {{ form.emergencia_nombres }}
+                        {% if form.emergencia_nombres.errors %}
+                            <p class="text-rose-500 text-[11px] font-bold mt-1 flex items-center gap-1 m-0"><i class="fa-solid fa-circle-exclamation"></i> {{ form.emergencia_nombres.errors.0 }}</p>
+                        {% endif %}
                     </div>
                     <div>
                         <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Apellido Paterno</label>
                         {{ form.emergencia_apellido_paterno }}
+                        {% if form.emergencia_apellido_paterno.errors %}
+                            <p class="text-rose-500 text-[11px] font-bold mt-1 flex items-center gap-1 m-0"><i class="fa-solid fa-circle-exclamation"></i> {{ form.emergencia_apellido_paterno.errors.0 }}</p>
+                        {% endif %}
                     </div>
                     <div>
                         <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Apellido Materno</label>
                         {{ form.emergencia_apellido_materno }}
+                        {% if form.emergencia_apellido_materno.errors %}
+                            <p class="text-rose-500 text-[11px] font-bold mt-1 flex items-center gap-1 m-0"><i class="fa-solid fa-circle-exclamation"></i> {{ form.emergencia_apellido_materno.errors.0 }}</p>
+                        {% endif %}
                     </div>
                     <div>
                         <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Parentesco / Relación</label>
                         {{ form.emergencia_parentesco }}
+                        {% if form.emergencia_parentesco.errors %}
+                            <p class="text-rose-500 text-[11px] font-bold mt-1 flex items-center gap-1 m-0"><i class="fa-solid fa-circle-exclamation"></i> {{ form.emergencia_parentesco.errors.0 }}</p>
+                        {% endif %}
                     </div>
                     <div class="col-span-2">
                         <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Teléfono de Emergencia</label>
                         {{ form.emergencia_telefono }}
+                        {% if form.emergencia_telefono.errors %}
+                            <p class="text-rose-500 text-[11px] font-bold mt-1 flex items-center gap-1 m-0"><i class="fa-solid fa-circle-exclamation"></i> {{ form.emergencia_telefono.errors.0 }}</p>
+                        {% endif %}
                     </div>
                 </div>
             </div>
@@ -1080,10 +1187,13 @@
         }
     }
 
-    // Manejador de Envío del Formulario (Validación con SweetAlert2 & Campos Obligatorios Estrictos)
+    // Manejador de Envío del Formulario (Sincronización, Validación con SweetAlert2 & Campos Obligatorios)
     const formPersonal = document.getElementById('form-personal');
     if (formPersonal) {
         formPersonal.addEventListener('submit', function(e) {
+            // Sincronizar todos los campos compuestos antes de validar y enviar
+            syncBirthDate();
+            syncExpedidoField();
             saveSignature();
 
             // Validar Nodo 1 (Nombres y Documento Obligatorios)
@@ -1121,6 +1231,7 @@
             const email = document.getElementsByName('email')[0];
             const role = document.getElementsByName('role')[0];
             const pass = document.getElementById('password-input');
+            const confirmPass = document.getElementById('confirm-password-input');
             const isEdit = {% if edit_mode %}true{% else %}false{% endif %};
 
             if (!email || !email.value.trim()) {
@@ -1149,6 +1260,7 @@
                 });
                 return false;
             }
+
             if (!isEdit && (!pass || !pass.value)) {
                 e.preventDefault();
                 switchStep(3);
@@ -1162,6 +1274,53 @@
                 });
                 return false;
             }
+
+            // En modo edición: Si ingresó contraseña nueva, validar coincidencia y longitud
+            if (isEdit) {
+                const passVal = pass ? pass.value.trim() : '';
+                const confirmPassVal = confirmPass ? confirmPass.value.trim() : '';
+                if (passVal || confirmPassVal) {
+                    if (!passVal) {
+                        e.preventDefault();
+                        switchStep(3);
+                        pass.focus();
+                        Swal.fire({
+                            icon: 'warning',
+                            title: 'Contraseña Incompleta',
+                            text: 'Por favor ingrese la nueva contraseña de acceso.',
+                            confirmButtonText: 'Entendido',
+                            customClass: { confirmButton: 'btn btn-primary rounded-xl px-4 py-2' }
+                        });
+                        return false;
+                    }
+                    if (passVal.length < 6) {
+                        e.preventDefault();
+                        switchStep(3);
+                        pass.focus();
+                        Swal.fire({
+                            icon: 'warning',
+                            title: 'Contraseña muy corta',
+                            text: 'La nueva contraseña debe tener al menos 6 caracteres.',
+                            confirmButtonText: 'Entendido',
+                            customClass: { confirmButton: 'btn btn-primary rounded-xl px-4 py-2' }
+                        });
+                        return false;
+                    }
+                    if (passVal !== confirmPassVal) {
+                        e.preventDefault();
+                        switchStep(3);
+                        confirmPass.focus();
+                        Swal.fire({
+                            icon: 'warning',
+                            title: 'Contraseñas no coinciden',
+                            text: 'La confirmación de la contraseña no coincide con la nueva contraseña.',
+                            confirmButtonText: 'Entendido',
+                            customClass: { confirmButton: 'btn btn-primary rounded-xl px-4 py-2' }
+                        });
+                        return false;
+                    }
+                }
+            }
         });
     }
 
@@ -1170,6 +1329,21 @@
         populateYearsDropdown();
         initExpedidoField();
         toggleTipoDocumentoFields();
+
+        // En modo edición, limpiar los campos de contraseña para evitar autofill indeseado del navegador
+        const isEditMode = {% if edit_mode %}true{% else %}false{% endif %};
+        if (isEditMode) {
+            const passInput = document.getElementById('password-input');
+            const confirmPassInput = document.getElementById('confirm-password-input');
+            if (passInput) passInput.value = '';
+            if (confirmPassInput) confirmPassInput.value = '';
+        }
+
+        // Si venimos de un reintento con errores en el backend, abrir el paso correspondiente
+        const firstErrorStep = {{ first_error_step|default:1 }};
+        if (firstErrorStep && firstErrorStep > 1) {
+            switchStep(firstErrorStep);
+        }
 
         // Inicializar fecha de nacimiento en 3 selects si existe valor previo
         const hiddenDob = document.getElementById('id_fecha_nacimiento_hidden');

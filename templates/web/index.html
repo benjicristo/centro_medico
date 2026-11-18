@@ -26,7 +26,7 @@
 
     <!-- TWITTER CARDS -->
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="Centro Médico Escobar | Portal Médico Institucional">
+    <meta name="twitter:title" content="Centro Médico Escobar | Portal Clínico & Pacientes">
     <meta name="twitter:description" content="21 especialidades clínicas y quirúrgicas con quirófano activo las 24 horas en Zona Santiago II, El Alto.">
     <meta name="twitter:image" content="{% static 'img/logo.png' %}">
 
@@ -44,8 +44,8 @@
       "name": "Centro Médico Escobar",
       "url": "https://centromedicoescobar.com",
       "logo": "{% static 'img/logo.png' %}",
-      "telephone": "+591-75993320",
-      "emergencyPhone": "+591-77703729",
+      "telephone": "+591-70000000",
+      "emergencyPhone": "+591-70000001",
       "address": {
         "@type": "PostalAddress",
         "streetAddress": "Zona Santiago II, Mall Oscar, Calle Chiripujio",
@@ -132,16 +132,16 @@
 
                 <!-- Right: Direct telephone & WhatsApp hotline -->
                 <div class="flex items-center gap-3 sm:gap-4 font-bold text-[11px] shrink-0 whitespace-nowrap">
-                    <a href="tel:+59175993320" class="text-slate-300 hover:text-teal-300 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <a href="tel:+59170000000" class="text-slate-300 hover:text-teal-300 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap">
                         <i class="fa-solid fa-phone text-teal-400"></i>
                         <span class="hidden sm:inline">Recepción:</span>
-                        <strong class="text-white">75993320</strong>
+                        <strong class="text-white">70000000</strong>
                     </a>
                     <span class="text-slate-600 select-none">|</span>
-                    <a href="https://wa.me/59177703729?text=Urgencia%20m%C3%A9dica%2024%20horas" target="_blank" rel="noopener" class="text-pink-200 hover:text-white transition-colors inline-flex items-center gap-1.5 font-extrabold bg-pink-950/70 hover:bg-pink-900/80 px-2.5 py-0.5 rounded-full border border-pink-500/50 whitespace-nowrap">
+                    <a href="https://wa.me/59170000001?text=Urgencia%20m%C3%A9dica%2024%20horas" target="_blank" rel="noopener" class="text-pink-200 hover:text-white transition-colors inline-flex items-center gap-1.5 font-extrabold bg-pink-950/70 hover:bg-pink-900/80 px-2.5 py-0.5 rounded-full border border-pink-500/50 whitespace-nowrap">
                         <i class="fa-solid fa-truck-medical text-[#ff1493]"></i>
                         <span class="hidden sm:inline">Urgencias 24h:</span>
-                        <strong class="text-white">77703729</strong>
+                        <strong class="text-white">70000001</strong>
                     </a>
                 </div>
             </div>
@@ -185,11 +185,11 @@
                         <a href="#faq" class="ai-nav-link">FAQ</a>
                     </div>
 
-                    <!-- 3. ACCESO EXCLUSIVO: PORTAL MÉDICO (SIN BOTÓN REDUNDANTE DE AGENDAR CITA) -->
+                    <!-- 3. ACCESO: PORTAL PACIENTES & PERSONAL (LOGIN DEL SISTEMA) -->
                     <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-                        <a href="{% url 'login_usuario' %}" class="ai-nav-btn-portal" title="Acceso al Portal de Personal Médico">
-                            <i class="fa-solid fa-user-doctor text-xs text-[#0f766e]"></i>
-                            <span>Portal Médico</span>
+                        <a href="{% url 'login_usuario' %}" class="ai-nav-btn-portal" title="Acceso al Portal para Pacientes y Personal Médico">
+                            <i class="fa-solid fa-hospital-user text-xs text-[#0f766e]"></i>
+                            <span>Portal Pacientes & Personal</span>
                         </a>
 
                         <button id="menu-toggle" type="button" class="lg:hidden p-2 rounded-xl border-1.5 border-[#0a192f] bg-white text-[#0a192f] hover:bg-slate-50 focus:outline-none shrink-0" aria-label="Abrir menú" aria-expanded="false">
@@ -210,12 +210,17 @@
                 <a href="#sede" class="mobile-nav-link block px-4 py-2.5 rounded-lg text-sm font-bold text-[#0a192f] hover:bg-slate-50">Sede y Horarios de Atención</a>
                 <a href="#noticias" class="mobile-nav-link block px-4 py-2.5 rounded-lg text-sm font-bold text-[#0a192f] hover:bg-slate-50">Campañas y Noticias</a>
                 <a href="#faq" class="mobile-nav-link block px-4 py-2.5 rounded-lg text-sm font-bold text-[#0a192f] hover:bg-slate-50">Preguntas Frecuentes</a>
-                <div class="pt-3 border-t border-slate-200">
-                    <a href="https://wa.me/59175993320?text=Hola,%20deseo%20agendar%20una%20cita%20m%C3%A9dica" target="_blank" rel="noopener" class="ai-btn-primary w-full text-center">
+                <div class="pt-3 border-t border-slate-200 space-y-2">
+                    <a href="https://wa.me/59170000000?text=Hola,%20deseo%20agendar%20una%20cita%20m%C3%A9dica" target="_blank" rel="noopener" class="ai-btn-primary w-full text-center">
                         <i class="fa-brands fa-whatsapp mr-1"></i> Agendar Cita por WhatsApp
+                    </a>
+                    <a href="{% url 'login_usuario' %}" class="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-[#0a192f] bg-slate-50 text-[#0a192f] font-extrabold text-xs uppercase tracking-wider hover:bg-teal-50 hover:text-[#0f766e] transition-all">
+                        <i class="fa-solid fa-hospital-user text-sm text-[#0f766e]"></i>
+                        <span>Portal Pacientes & Personal</span>
                     </a>
                 </div>
             </div>
+        </nav>
         </nav>
 
         <!-- ========================================================================== -->
@@ -258,7 +263,7 @@
 
                         <!-- BOTONES DE ACCIÓN (ESTILO VECTORIAL VIBRANTE) -->
                         <div class="flex flex-wrap items-center gap-3.5 pt-1">
-                            <a href="https://wa.me/59175993320?text=Hola,%20deseo%20agendar%20una%20cita%20m%C3%A9dica" target="_blank" rel="noopener" class="ai-btn-primary">
+                            <a href="https://wa.me/59170000000?text=Hola,%20deseo%20agendar%20una%20cita%20m%C3%A9dica" target="_blank" rel="noopener" class="ai-btn-primary">
                                 <i class="fa-brands fa-whatsapp text-lg"></i>
                                 <span>Agendar Cita por WhatsApp</span>
                             </a>
@@ -401,8 +406,8 @@
                                     <span class="block text-[10px] font-mono font-bold uppercase tracking-wider text-slate-500">Guardia Quirúrgica y Triaje</span>
                                     <span class="text-xs sm:text-sm font-black text-[#0a192f]">Dr. Jair Escobar T. — 24 Horas</span>
                                 </div>
-                                <a href="https://wa.me/59177703729?text=Urgencia%20m%C3%A9dica%2024%20horas" target="_blank" rel="noopener" class="ai-btn-pink !py-2 !px-4 !text-xs font-bold">
-                                    <i class="fa-solid fa-phone-volume mr-1 text-white"></i> Urgencias: 77703729
+                                <a href="https://wa.me/59170000001?text=Urgencia%20m%C3%A9dica%2024%20horas" target="_blank" rel="noopener" class="ai-btn-pink !py-2 !px-4 !text-xs font-bold">
+                                    <i class="fa-solid fa-phone-volume mr-1 text-white"></i> Urgencias: 70000001
                                 </a>
                             </div>
                         </div>
@@ -437,7 +442,7 @@
                     <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center mt-1">
                         <!-- Input Buscador -->
                         <div class="md:col-span-6 relative">
-                            <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-[#0f766e]"></i>
+                            <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-[#0f766e] pointer-events-none"></i>
                             <input type="text" id="specialty-search-input" oninput="filterSpecialties()" placeholder="Buscar por nombre (ej. Laparoscopia, Ecografía, Urología)..." class="ai-search-input">
                             <button id="clear-search-btn" onclick="clearSpecialtyFilter()" type="button" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1" title="Limpiar búsqueda">
                                 <i class="fa-solid fa-xmark"></i>
@@ -1296,23 +1301,23 @@
                             </div>
 
                             <div class="pt-4 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <a href="tel:+59175993320" class="p-3.5 rounded-xl border border-[#0a192f] bg-teal-50/50 flex items-center gap-3 hover:bg-teal-100/60 transition-colors">
+                                <a href="tel:+59170000000" class="p-3.5 rounded-xl border border-[#0a192f] bg-teal-50/50 flex items-center gap-3 hover:bg-teal-100/60 transition-colors">
                                     <div class="w-8 h-8 rounded-lg bg-[#0f766e] text-white flex items-center justify-center text-sm">
                                         <i class="fa-solid fa-phone"></i>
                                     </div>
                                     <div>
                                         <span class="block text-[10px] font-bold text-slate-500 uppercase">Recepción</span>
-                                        <span class="text-sm font-black text-[#0a192f]">75993320</span>
+                                        <span class="text-sm font-black text-[#0a192f]">70000000</span>
                                     </div>
                                 </a>
 
-                                <a href="tel:+59177703729" class="p-3.5 rounded-xl border border-[#ff1493] bg-pink-50/60 flex items-center gap-3 hover:bg-pink-100 transition-colors">
+                                <a href="tel:+59170000001" class="p-3.5 rounded-xl border border-[#ff1493] bg-pink-50/60 flex items-center gap-3 hover:bg-pink-100 transition-colors">
                                     <div class="w-8 h-8 rounded-lg bg-[#ff1493] text-white flex items-center justify-center text-sm">
                                         <i class="fa-solid fa-truck-medical"></i>
                                     </div>
                                     <div>
                                         <span class="block text-[10px] font-bold text-[#be185d] uppercase">Urgencias 24h</span>
-                                        <span class="text-sm font-black text-[#be185d]">77703729</span>
+                                        <span class="text-sm font-black text-[#be185d]">70000001</span>
                                     </div>
                                 </a>
                             </div>
@@ -1502,7 +1507,7 @@
                             <i class="fa-solid fa-chevron-down text-[#0f766e]"></i>
                         </button>
                         <div class="ai-faq-body hidden">
-                            Puede agendar su cita directamente escribiendo a nuestro WhatsApp oficial (<strong>75993320</strong>) o apersonándose a recepción en la Zona Santiago II (Mall Oscar). Nuestro personal registrará su turno y le indicará los requisitos previos según la especialidad.
+                            Puede agendar su cita directamente escribiendo a nuestro WhatsApp oficial (<strong>70000000</strong>) o apersonándose a recepción en la Zona Santiago II (Mall Oscar). Nuestro personal registrará su turno y le indicará los requisitos previos según la especialidad.
                         </div>
                     </div>
 
@@ -1558,7 +1563,7 @@
                             <i class="fa-solid fa-chevron-down text-[#ff1493]"></i>
                         </button>
                         <div class="ai-faq-body hidden">
-                            Nuestra guardia de triaje y quirófano funciona las 24 horas del día, los 365 días del año. Ante una urgencia de dolor abdominal agudo, traumatismo, parto inminente o hemorragia, puede apersonarse directamente o comunicarse a la línea prioritaria <strong>77703729</strong> para alertar al equipo médico de guardia.
+                            Nuestra guardia de triaje y quirófano funciona las 24 horas del día, los 365 días del año. Ante una urgencia de dolor abdominal agudo, traumatismo, parto inminente o hemorragia, puede apersonarse directamente o comunicarse a la línea prioritaria <strong>70000001</strong> para alertar al equipo médico de guardia.
                         </div>
                     </div>
 
@@ -1632,8 +1637,8 @@
                             </li>
                             <li class="pt-2">
                                 <a href="{% url 'login_usuario' %}" class="inline-flex items-center gap-1.5 text-[#0a192f] hover:text-[#0f766e]">
-                                    <i class="fa-solid fa-lock text-[10px]"></i>
-                                    <span>Acceso a Personal Médico</span>
+                                    <i class="fa-solid fa-hospital-user text-[11px] text-[#0f766e]"></i>
+                                    <span>Portal del Sistema (Pacientes & Personal)</span>
                                 </a>
                             </li>
                         </ul>
@@ -1644,10 +1649,10 @@
                         <h4 class="font-black uppercase tracking-wider text-[#0a192f] text-xs">Contacto Directo</h4>
                         <div class="space-y-2 font-bold">
                             <p class="text-slate-600">Recepción General:</p>
-                            <a href="tel:+59175993320" class="text-sm font-black text-[#0a192f] block hover:text-[#0f766e]">75993320</a>
+                            <a href="tel:+59170000000" class="text-sm font-black text-[#0a192f] block hover:text-[#0f766e]">70000000</a>
                             
                             <p class="text-[#be185d] pt-2">Urgencias Quirúrgicas:</p>
-                            <a href="tel:+59177703729" class="text-sm font-black text-[#be185d] block hover:text-[#ff1493]">77703729</a>
+                            <a href="tel:+59170000001" class="text-sm font-black text-[#be185d] block hover:text-[#ff1493]">70000001</a>
                         </div>
                     </div>
 
@@ -1711,7 +1716,7 @@
         </div>
         
         <!-- Botón flotante -->
-        <a href="https://wa.me/59175993320?text=Hola,%20deseo%20agendar%20una%20cita%20m%C3%A9dica" target="_blank" rel="noopener" class="ai-whatsapp-fab" aria-label="Contactar por WhatsApp">
+        <a href="https://wa.me/59170000000?text=Hola,%20deseo%20agendar%20una%20cita%20m%C3%A9dica" target="_blank" rel="noopener" class="ai-whatsapp-fab" aria-label="Contactar por WhatsApp">
             <span class="whatsapp-pulse-ring"></span>
             <i class="fa-brands fa-whatsapp"></i>
         </a>
@@ -1989,7 +1994,7 @@
             const waBtn = document.getElementById('modalWhatsappBtn');
             if (waBtn) {
                 const msg = `Hola, deseo agendar una cita o solicitar información sobre: *${title}*`;
-                waBtn.href = `https://wa.me/59175993320?text=${encodeURIComponent(msg)}`;
+                waBtn.href = `https://wa.me/59170000000?text=${encodeURIComponent(msg)}`;
             }
 
             if (modal) {
@@ -2051,7 +2056,7 @@
             const waBtn = document.getElementById('pubModalWhatsappBtn');
             if (waBtn) {
                 const msg = `Hola, deseo consultar sobre el comunicado: *${title}*`;
-                waBtn.href = `https://wa.me/59175993320?text=${encodeURIComponent(msg)}`;
+                waBtn.href = `https://wa.me/59170000000?text=${encodeURIComponent(msg)}`;
             }
 
             if (modal) {
@@ -2090,7 +2095,7 @@
                 title: 'Política de Privacidad y Secreto Médico (Ley N° 3131)',
                 html: `
                     <p><strong>1. Confidencialidad Sanitaria:</strong> Centro Médico Escobar resguarda con estricto secreto médico los datos de identificación, historia clínica, resultados de laboratorio y diagnósticos de todo paciente, en pleno apego a la Constitución Política del Estado y la Ley N° 3131 del Ejercicio Profesional Médico.</p>
-                    <p><strong>2. Canales de WhatsApp Oficiales:</strong> Las consultas y solicitudes de citas enviadas a través de nuestras líneas 75993320 y 77703729 son tratadas con estricta confidencialidad exclusivamente para fines de coordinación médica y asignación de fichas.</p>
+                    <p><strong>2. Canales de WhatsApp Oficiales:</strong> Las consultas y solicitudes de citas enviadas a través de nuestras líneas 70000000 y 70000001 son tratadas con estricta confidencialidad exclusivamente para fines de coordinación médica y asignación de fichas.</p>
                     <p><strong>3. No Comercialización:</strong> En ningún caso comercializamos, transferimos ni cedemos antecedentes clínicos o datos de contacto a entidades terciarias con fines publicitarios.</p>
                 `
             },
@@ -2173,6 +2178,24 @@
             }
         });
     </script>
+
+    <!--
+    ================================================================================
+    CONTACTOS Y NÚMEROS REALES DE CENTRO MÉDICO ESCOBAR (RESPALDO PARA RESTAURACIÓN):
+    ================================================================================
+    * Recepción General / Citas WhatsApp:
+      - Teléfono: 75993320 (+591 75993320)
+      - Enlace WA: https://wa.me/59175993320?text=Hola,%20deseo%20agendar%20una%20cita%20m%C3%A9dica
+
+    * Urgencias Médicas y Quirúrgicas 24 Horas:
+      - Teléfono: 77703729 (+591 77703729)
+      - Enlace WA: https://wa.me/59177703729?text=Urgencia%20m%C3%A9dica%2024%20horas
+
+    INSTRUCCIONES PARA RESTAURAR NÚMEROS REALES EN ESTA PLANTILLA:
+      1. Reemplazar '70000000' por '75993320' (Recepción / Citas WhatsApp)
+      2. Reemplazar '70000001' por '77703729' (Línea de Urgencias 24h)
+    ================================================================================
+    -->
 </body>
 
 </html>

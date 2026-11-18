@@ -1,34 +1,28 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}Roles y Permisos de Usuarios - Centro Médico{% endblock %}
-{% block breadcrumb %}Usuarios / Roles y Permisos del Sistema{% endblock %}
+{% block title %}Roles y Accesos - Centro Médico{% endblock %}
+{% block breadcrumb %}Personal / Roles y Accesos{% endblock %}
+
+{% block hero_icon %}<i class="fa-solid fa-shield-halved"></i>{% endblock %}
+{% block hero_title %}Roles y Accesos{% endblock %}
+{% block hero_subtitle %}Control de privilegios, seguridad de credenciales y sedes asignadas.{% endblock %}
+{% block hero_actions %}
+<a href="{% url 'gestion_usuarios' %}" class="w-full sm:w-auto btn bg-white hover:bg-white/95 text-primary font-black px-4 sm:px-5 py-2.5 rounded-2xl text-xs uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 border-0 transition-all hover:scale-105 min-h-[42px]">
+    <i class="fa-solid fa-users text-sm"></i> Personal de Salud
+</a>
+{% endblock %}
 
 {% block extra_css %}
 <!-- DataTables CSS CDN -->
 <link rel="stylesheet" href="{% static 'vendor/datatables/jquery.dataTables.min.css' %}">
 <link rel="stylesheet" href="{% static 'vendor/datatables/buttons.dataTables.min.css' %}">
 <link rel="stylesheet" href="{% static 'vendor/datatables/responsive.dataTables.min.css' %}">
-<link rel="stylesheet" href="{% static 'css/libs/datatables.css' %}?v=1.0.9">
+<link rel="stylesheet" href="{% static 'css/libs/datatables.css' %}?v=1.1.0">
 {% endblock %}
 
 {% block content %}
 <div class="space-y-6">
-    <!-- Header de la Sección -->
-    <div class="p-4 sm:p-6 rounded-2xl bg-card border border-card shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 transition-all duration-300">
-        <div class="space-y-1">
-            <h2 class="text-lg sm:text-xl font-black text-title-custom m-0 flex items-center gap-2">
-                <i class="fa-solid fa-user-shield text-primary"></i> Roles y Permisos de Usuarios
-            </h2>
-            <p class="text-xs text-muted-custom font-medium m-0">
-                Administración centralizada de seguridad: asignación de roles, activación/pausa de cuentas y control de accesos.
-            </p>
-        </div>
-        <a href="{% url 'gestion_usuarios' %}" class="w-full sm:w-auto btn btn-outline-secondary px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 min-h-[42px]">
-            <i class="fa-solid fa-users"></i> Gestión de Cuentas
-        </a>
-    </div>
-
     <!-- DataTable M3 Estándar con Skeleton Loader -->
     <div class="p-4 sm:p-6 rounded-2xl bg-card border border-card shadow-sm space-y-4">
         
@@ -44,14 +38,14 @@
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if filtro_actual == 'sin_asignar' %}bg-white/20 text-white{% else %}bg-amber-500/10 text-amber-600{% endif %}">{{ total_sin_asignar }}</span>
             </a>
 
-            <a href="?sede=todas" class="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center justify-between sm:justify-start gap-2 border {% if filtro_actual == 'todas' %}bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900 border-slate-800 dark:border-slate-200 shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-card hover:bg-slate-500/10{% endif %}">
+            <a href="?sede=todas" class="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center justify-between sm:justify-start gap-2 border {% if filtro_actual == 'todas' %}bg-primary text-white border-primary shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-card hover:bg-slate-500/10{% endif %}">
                 <span class="flex items-center gap-2"><i class="fa-solid fa-globe text-xs"></i> Todas las Sedes</span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if filtro_actual == 'todas' %}bg-white/20 text-white dark:text-slate-900{% else %}bg-slate-500/20 text-title-custom{% endif %}">{{ total_todas }}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if filtro_actual == 'todas' %}bg-white/20 text-white{% else %}bg-slate-500/20 text-title-custom{% endif %}">{{ total_todas }}</span>
             </a>
         </div>
 
         <div class="overflow-x-auto w-full">
-            <table id="tabla-roles" class="table table-hover align-middle w-full min-w-[900px]">
+            <table id="tabla-roles" class="table table-hover align-middle w-full min-w-[900px]" style="width: 100% !important;">
                 <thead>
                     <tr class="border-b border-card">
                         <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 whitespace-nowrap text-start">Personal / Usuario</th>
@@ -76,7 +70,7 @@
                                 {% endif %}
                                 <div class="flex flex-col text-start">
                                     <span class="text-xs font-extrabold text-title-custom leading-snug">
-                                        {% if u.persona %}{{ u.persona.get_nombre_completo }}{% else %}{{ u.email }}{% endif %}
+                                        {% if u.persona %}{{ u.persona.get_nombre_completo|title }}{% else %}{{ u.email }}{% endif %}
                                     </span>
                                     <span class="text-[11px] font-medium text-subtitle-custom flex items-center gap-1 mt-0.5">
                                         <i class="fa-regular fa-envelope text-[10px] text-primary/70"></i> {{ u.email }}
@@ -298,12 +292,14 @@
 <script src="{% static 'vendor/datatables/buttons.html5.min.js' %}"></script>
 <script src="{% static 'vendor/datatables/buttons.print.min.js' %}"></script>
 <script src="{% static 'vendor/datatables/dataTables.responsive.min.js' %}"></script>
-<script src="{% static 'js/datatables-config.js' %}?v=5.0.0"></script>
+<script src="{% static 'js/datatables-config.js' %}?v=5.6.0"></script>
 
 <script>
     $(document).ready(function() {
         $('#tabla-roles').DataTable({
-            pageLength: 5,
+            pageLength: 10,
+            lengthMenu: [[10, 25, 50, 100], [10, 25, 50, 100]],
+            autoWidth: false,
             order: [[0, 'asc']],
             columnDefs: [
                 { orderable: false, targets: 4 }

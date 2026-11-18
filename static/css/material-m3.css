@@ -118,6 +118,30 @@
     outline: none !important;
 }
 
+/* 3.1. Protección de Padding-Left para Inputs con Iconos en Material M3 */
+.m3-input.pl-9, .form-control.pl-9, .pl-9, input.pl-9,
+.m3-input.pl-10, .form-control.pl-10, .pl-10, input.pl-10,
+.m3-input.ps-5, .form-control.ps-5, .ps-5, input.ps-5,
+.input-with-icon-left, .search-input {
+    padding-left: 2.5rem !important; /* 40px */
+}
+
+.m3-input.pl-11, .form-control.pl-11, .pl-11, input.pl-11 {
+    padding-left: 2.75rem !important; /* 44px */
+}
+
+.m3-input.pl-12, .form-control.pl-12, .pl-12, input.pl-12 {
+    padding-left: 3rem !important; /* 48px */
+}
+
+.relative > i.fa-magnifying-glass ~ input,
+.relative > i.fa-search ~ input,
+.relative > span.pointer-events-none ~ input,
+.relative > div.pointer-events-none ~ input,
+.relative > [id*="icono-busqueda"] ~ input {
+    padding-left: 2.5rem !important; /* 40px */
+}
+
 /* 4. NAVIGATION DRAWER (SIDEBAR ESTILO MATERIAL DESIGN 3) */
 .m3-nav-item,
 .sidebar-link {

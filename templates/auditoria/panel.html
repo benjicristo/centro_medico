@@ -1,48 +1,64 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}Auditoría y Huella Digital - Centro Médico{% endblock %}
-{% block breadcrumb %}Seguridad / Auditoría de Sistema{% endblock %}
+{% block title %}Historial de Actividad - Centro Médico{% endblock %}
+{% block breadcrumb %}Ajustes / Historial de Actividad{% endblock %}
+
+{% block hero_icon %}<i class="fa-solid fa-fingerprint"></i>{% endblock %}
+{% block hero_title %}Historial de Actividad del Sistema{% endblock %}
+{% block hero_subtitle %}Registro de trazabilidad y eventos de seguridad. Inspeccione IP, usuario, acción y metadatos técnicos.{% endblock %}
+{% block hero_actions %}
+<span class="bg-white/20 backdrop-blur-md border border-white/30 text-white font-black text-xs px-3.5 py-1.5 rounded-full flex items-center gap-1.5 shadow-xs uppercase tracking-wider">
+    <i class="fa-solid fa-shield-halved text-xs"></i> Monitoreo Activo
+</span>
+{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'vendor/datatables/jquery.dataTables.min.css' %}">
 <link rel="stylesheet" href="{% static 'vendor/datatables/buttons.dataTables.min.css' %}">
 <link rel="stylesheet" href="{% static 'vendor/datatables/responsive.dataTables.min.css' %}">
-<link rel="stylesheet" href="{% static 'css/libs/datatables.css' %}?v=1.0.9">
+<link rel="stylesheet" href="{% static 'css/libs/datatables.css' %}?v=1.1.0">
 {% endblock %}
 
 {% block content %}
 <div class="space-y-4 sm:space-y-6">
-    <!-- Header -->
-    <div class="p-4 sm:p-6 rounded-2xl sm:rounded-[28px] bg-card border border-card shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4 sm:gap-6 transition-all duration-300">
-        <div class="space-y-1">
-            <h2 class="text-lg sm:text-xl font-black text-title-custom m-0">
-                <i class="fa-solid fa-fingerprint text-primary mr-2"></i> Auditoría y Huella Digital de Acciones
-            </h2>
-            <p class="text-xs text-muted-custom font-medium m-0">
-                Registro de trazabilidad y eventos de seguridad. Inspeccione IP, usuario, acción y metadatos técnicos.
-            </p>
-        </div>
-        <div class="flex items-center gap-3 w-full md:w-auto">
-            <span class="badge bg-emerald-500/10 text-emerald-600 text-xs font-bold py-2 px-3.5 sm:px-4 rounded-xl border border-emerald-500/20 w-full md:w-auto text-center">
-                <i class="fa-solid fa-shield-halved mr-1.5"></i> Monitoreo Activo en Tiempo Real
-            </span>
-        </div>
-    </div>
-
     <!-- Tabla DataTables de Auditoría -->
     <div class="p-4 sm:p-6 rounded-2xl sm:rounded-[28px] bg-card border border-card shadow-sm transition-all duration-300 space-y-4">
+        
+        <!-- Barra de Filtro Multi-Sede -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-card pb-3">
+            <div class="flex items-center gap-2">
+                <span class="text-xs font-black uppercase tracking-wider text-muted-custom">
+                    <i class="fa-solid fa-hospital text-primary mr-1"></i> Trazabilidad Operativa:
+                </span>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-primary-rgba text-primary border border-primary/20">
+                    {% if todas_sedes %}Todas las Sedes (Institucional){% else %}{{ sede_actual.nombre|default:"Sede Principal" }}{% endif %}
+                </span>
+            </div>
+            <div class="flex items-center gap-2">
+                {% if todas_sedes %}
+                <a href="{% url 'panel_auditoria' %}" class="btn btn-sm btn-outline-primary text-xs font-bold px-3 py-1.5 rounded-xl">
+                    <i class="fa-solid fa-filter mr-1"></i> Ver solo sede activa ({{ sede_actual.nombre }})
+                </a>
+                {% else %}
+                <a href="{% url 'panel_auditoria' %}?todas_sedes=1" class="btn btn-sm btn-outline-secondary text-xs font-bold px-3 py-1.5 rounded-xl">
+                    <i class="fa-solid fa-layer-group mr-1"></i> Ver todas las sedes
+                </a>
+                {% endif %}
+            </div>
+        </div>
+
         <div class="overflow-x-auto w-full -mx-1 sm:mx-0">
-            <table id="tabla-auditoria" class="table table-hover align-middle w-full min-w-[850px]">
+            <table id="tabla-auditoria" class="table table-hover align-middle w-full min-w-[850px]" style="width: 100% !important;">
                 <thead>
                     <tr class="border-b border-card">
                         <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Fecha y Hora</th>
-                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Usuario Ejecutor</th>
+                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Usuario y Sede</th>
                         <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Acción Registrada</th>
                         <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Módulo</th>
                         <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Dirección IP</th>
                         <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Descripción</th>
-                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3 text-end">Metadatos</th>
+                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3 text-end no-print no-export">Metadatos</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -55,8 +71,12 @@
                             <span class="text-xs font-extrabold text-title-custom block">
                                 {{ log.usuario.email|default:"Sistema / Anónimo" }}
                             </span>
-                            {% if log.usuario %}
-                                <span class="text-[10px] text-muted-custom font-semibold">{{ log.usuario.get_role_display }}</span>
+                            {% if log.centro_medico %}
+                                <span class="text-[10px] text-teal-600 dark:text-teal-400 font-bold block mt-0.5">
+                                    <i class="fa-solid fa-hospital text-[9px] mr-0.5"></i> {{ log.centro_medico.nombre }}
+                                </span>
+                            {% elif log.usuario %}
+                                <span class="text-[10px] text-muted-custom font-semibold block mt-0.5">{{ log.usuario.get_role_display }}</span>
                             {% endif %}
                         </td>
                         <td class="py-3">
@@ -87,7 +107,7 @@
                         <td class="py-3 text-xs font-medium text-title-custom whitespace-normal min-w-[220px] align-middle">
                             {{ log.descripcion }}
                         </td>
-                        <td class="py-3 px-4 text-end whitespace-nowrap">
+                        <td class="py-3 px-4 text-end whitespace-nowrap no-print no-export">
                             <button type="button" 
                                     onclick="verMetadatosJSON({{ log.id }})" 
                                     class="btn-action-icon btn-action-icon-indigo ml-auto" 
@@ -135,6 +155,10 @@
                         <span class="font-bold text-muted-custom uppercase text-[10px] block">Dirección IP:</span>
                         <span id="json-log-ip" class="font-mono font-bold text-title-custom dark:text-slate-100"></span>
                     </div>
+                    <div>
+                        <span class="font-bold text-muted-custom uppercase text-[10px] block">Sede / Establecimiento:</span>
+                        <span id="json-log-sede" class="font-bold text-primary dark:text-primary"></span>
+                    </div>
                 </div>
                 <div>
                     <label class="text-xs font-black uppercase tracking-wider text-title-custom block mb-2">Metadatos Estructurados (JSON Pretty Print):</label>
@@ -153,10 +177,11 @@
 <script src="{% static 'vendor/datatables/buttons.print.min.js' %}"></script>
 <script src="{% static 'vendor/datatables/dataTables.responsive.min.js' %}"></script>
 <script src="{% static 'vendor/datatables/jszip.min.js' %}"></script>
-<script src="{% static 'js/datatables-config.js' %}?v=5.0.0"></script>
+<script src="{% static 'js/datatables-config.js' %}?v=5.6.0"></script>
 <script>
     $(document).ready(function() {
         $('#tabla-auditoria').DataTable({
+            pageLength: 10,
             order: [[0, 'desc']]
         });
     });
@@ -168,6 +193,7 @@
                 document.getElementById('json-log-id').innerText = '#' + data.id;
                 document.getElementById('json-log-fecha').innerText = data.fecha_registro;
                 document.getElementById('json-log-usuario').innerText = data.usuario;
+                document.getElementById('json-log-sede').innerText = data.sede || 'Sede Institucional';
                 document.getElementById('json-log-ip').innerText = data.ip_address;
                 const hasData = data.metadatos && Object.keys(data.metadatos).length > 0;
                 document.getElementById('json-viewer').innerText = hasData

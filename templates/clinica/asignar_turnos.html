@@ -1,8 +1,20 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}Asignar Turno - Centro Médico{% endblock %}
-{% block breadcrumb %}Médicos / Asignar Turno{% endblock %}
+{% block title %}Calendario de Turnos - Centro Médico{% endblock %}
+{% block breadcrumb %}Plantel Médico / Calendario de Turnos{% endblock %}
+
+{% block hero_icon %}<i class="fa-solid fa-calendar-check"></i>{% endblock %}
+{% block hero_title %}Gestión de Turnos y Agenda Médica{% endblock %}
+{% block hero_subtitle %}Visualización de disponibilidad semanal, turnos asignados y excepciones médicas.{% endblock %}
+{% block hero_actions %}
+{% if is_admin %}
+<a href="{% url 'medico_configurar_horarios' %}{% if selected_medico %}?medico_id={{ selected_medico.id }}{% endif %}" class="btn bg-white hover:bg-white/95 text-primary font-black px-4 sm:px-5 py-2.5 rounded-2xl text-xs uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 border-0 transition-all hover:scale-105 min-h-[42px]">
+    <i class="fa-solid fa-clock-rotate-left text-sm"></i>
+    <span>Configurar Horarios</span>
+</a>
+{% endif %}
+{% endblock %}
 
 {% block extra_css %}
 <!-- FullCalendar CSS CDN y Estilos de Tema -->
@@ -209,12 +221,12 @@
     <!-- Tarjeta Superior: Encabezado, Selector y Acciones -->
     <div class="p-4 sm:p-6 rounded-2xl bg-card border border-card shadow-sm flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 sm:gap-6 transition-all duration-300">
         <div class="space-y-1">
-            <h2 class="text-lg sm:text-xl font-black text-title-custom m-0 flex items-center gap-2.5">
-                <i class="fa-solid fa-calendar-check text-primary"></i>
-                Gestión de Turnos y Agenda Médica
+            <h2 class="text-base sm:text-lg font-black text-title-custom m-0 flex items-center gap-2">
+                <i class="fa-solid fa-user-doctor text-primary"></i>
+                Selección de Profesional Médico
             </h2>
             <p class="text-xs text-muted-custom font-medium m-0">
-                Visualización y configuración de turnos de atención semanal y registro de excepciones o ausencias de médicos.
+                Seleccione el médico para inspeccionar su cuadrícula semanal y agendar turnos.
             </p>
         </div>
 
@@ -421,7 +433,7 @@
                         <div class="relative flex-1">
                             <i class="fa-solid fa-magnifying-glass text-muted-custom text-xs absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
                             <input type="text" id="buscador-medicos-modal" 
-                                   class="w-full pl-9 pr-8 py-2 rounded-lg bg-card border border-card text-xs font-semibold text-title-custom placeholder:text-muted-custom focus:outline-none focus:border-primary transition-colors" 
+                                   class="w-full pl-10 pr-8 py-2 rounded-lg bg-card border border-card text-xs font-semibold text-title-custom placeholder:text-muted-custom focus:outline-none focus:border-primary transition-colors" 
                                    placeholder="Buscar médico por nombre o correo...">
                             <button type="button" id="btn-limpiar-busqueda" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-custom hover:text-title-custom text-xs border-0 bg-transparent cursor-pointer">
                                 <i class="fa-solid fa-circle-xmark"></i>

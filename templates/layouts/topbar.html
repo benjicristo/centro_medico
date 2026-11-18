@@ -2,7 +2,7 @@
 <header class="topbar w-full px-3 sm:px-6 flex items-center justify-between border-b border-card bg-card/80 backdrop-blur-md relative z-[1030]">
     <!-- Sección Izquierda: Toggle del Menú Lateral + Título de Ubicación -->
     <div class="flex items-center gap-2 sm:gap-3 min-w-0">
-        <button id="sidebar-toggle" class="w-10 h-10 rounded-xl flex items-center justify-center text-slate-500 hover:text-primary hover:bg-primary/10 dark:hover:bg-slate-800 transition-all duration-200 border-0 bg-transparent focus:outline-none cursor-pointer shrink-0" title="Alternar menú lateral">
+        <button type="button" id="sidebar-toggle" class="w-10 h-10 rounded-xl flex items-center justify-center text-slate-500 hover:text-primary hover:bg-primary/10 dark:hover:bg-slate-800 transition-all duration-200 border-0 bg-transparent focus:outline-none cursor-pointer shrink-0" title="Alternar menú lateral">
             <i class="fa-solid fa-bars text-lg"></i>
         </button>
         <div class="flex items-center gap-2 min-w-0">
@@ -22,7 +22,7 @@
         </button>
 
         <!-- Desplegador del Panel de Ajustes (Control Sidebar) -->
-        <button id="control-sidebar-trigger" class="w-10 h-10 rounded-xl flex items-center justify-center text-slate-500 hover:text-primary hover:bg-primary/10 dark:hover:bg-slate-800 transition-all focus:outline-none cursor-pointer border-0 bg-transparent" title="Personalización de Apariencia">
+        <button type="button" id="control-sidebar-trigger" class="w-10 h-10 rounded-xl flex items-center justify-center text-slate-500 hover:text-primary hover:bg-primary/10 dark:hover:bg-slate-800 transition-all focus:outline-none cursor-pointer border-0 bg-transparent" title="Personalización de Apariencia">
             <i class="fa-solid fa-palette text-lg"></i>
         </button>
 
@@ -33,7 +33,7 @@
             <div class="dropdown relative">
                 <button class="flex items-center gap-2.5 focus:outline-none dropdown-toggle border-0 bg-transparent p-1 rounded-2xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-all cursor-pointer" type="button" id="userDropdown" data-bs-toggle="dropdown" aria-expanded="false">
                     <div class="text-right hidden md:block pl-1">
-                        <p class="text-xs font-black text-title-custom m-0 leading-tight">{{ user.persona.get_nombre_completo|default:user.email }}</p>
+                        <p class="text-xs font-black text-title-custom m-0 leading-tight">{{ user.persona.get_nombre_completo|default:user.email|title }}</p>
                         <p class="text-[10px] font-bold text-muted-custom m-0 uppercase tracking-wider">{{ user.get_role_display }}</p>
                     </div>
                     <div class="relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl overflow-hidden border-2 border-primary/30 bg-card shadow-xs flex items-center justify-center">
@@ -50,7 +50,7 @@
                 <ul class="dropdown-menu dropdown-menu-end shadow-2xl border border-slate-200 dark:border-slate-800 rounded-2xl p-2 bg-card text-main min-w-[240px] mt-2 z-[1060]" aria-labelledby="userDropdown">
                     <!-- Cabecera de Identidad -->
                     <li class="px-3 py-2.5 border-b border-slate-100 dark:border-slate-800/80 mb-1">
-                        <p class="text-xs font-black text-title-custom m-0 truncate">{{ user.persona.get_nombre_completo|default:user.email }}</p>
+                        <p class="text-xs font-black text-title-custom m-0 truncate">{{ user.persona.get_nombre_completo|default:user.email|title }}</p>
                         <p class="text-[10px] text-muted-custom font-medium m-0 truncate">{{ user.email }}</p>
                         <span class="inline-block mt-1.5 px-2 py-0.5 rounded-full text-[9px] font-black bg-primary/10 text-primary uppercase border border-primary/20">
                             {{ user.get_role_display }}

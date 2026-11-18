@@ -264,7 +264,7 @@
 
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-card pb-5">
             <div class="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
-                <div class="avatar-iniciales shrink-0 shadow-xs">
+                <div id="paciente_avatar" class="avatar-iniciales shrink-0 shadow-xs">
                     {{ paciente_fijo.nombre_completo|first|default:"P"|upper }}
                 </div>
                 <div class="min-w-0 flex-1 space-y-1">
@@ -276,12 +276,12 @@
                             <i class="fa-solid fa-circle-check text-[9px]"></i> Paciente Asignado
                         </span>
                     </div>
-                    <h1 class="text-base sm:text-lg md:text-xl font-black text-title-custom m-0 uppercase tracking-tight truncate">
+                    <h1 id="paciente_sel_nombre" class="text-base sm:text-lg md:text-xl font-black text-title-custom m-0 uppercase tracking-tight truncate">
                         {{ paciente_fijo.nombre_completo }}
                     </h1>
                     <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-custom font-semibold">
-                        <span><i class="fa-regular fa-id-card text-primary mr-1"></i> Doc: <strong>{{ paciente_fijo.ci }}</strong></span>
-                        <span><i class="fa-solid fa-phone text-primary mr-1"></i> Tel: {{ paciente_fijo.telefono|default:"Sin teléfono" }}</span>
+                        <span id="paciente_sel_ci"><i class="fa-regular fa-id-card text-primary mr-1"></i> Doc: <strong>{{ paciente_fijo.ci }}</strong></span>
+                        <span id="paciente_sel_tel"><i class="fa-solid fa-phone text-primary mr-1"></i> Tel: {{ paciente_fijo.telefono|default:"Sin teléfono" }}</span>
                         {% if paciente_fijo.email %}<span class="hidden md:inline"><i class="fa-solid fa-envelope text-primary mr-1"></i> {{ paciente_fijo.email }}</span>{% endif %}
                     </div>
                 </div>
@@ -305,6 +305,25 @@
         <!-- ===================================================================== -->
         <!-- 2. TARJETA: DISPONIBILIDAD DE ATENCIÓN Y MÉDICO ASIGNADO              -->
         <!-- ===================================================================== -->
+        {% if not medico_seleccionado %}
+        <div class="p-10 sm:p-14 rounded-2xl bg-slate-500/5 border border-dashed border-card text-center space-y-4">
+            <div class="w-16 h-16 rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center text-3xl mx-auto shadow-xs border border-amber-500/20">
+                <i class="fa-solid fa-user-doctor"></i>
+            </div>
+            <h3 class="text-base sm:text-lg font-black text-title-custom m-0">No hay médicos habilitados para {{ servicio_nombre }} en {{ sede_actual.nombre|default:"esta sede" }}</h3>
+            <p class="text-xs text-muted-custom max-w-lg mx-auto m-0 leading-relaxed">
+                Actualmente no existen consultorios ni horarios de atención configurados para este servicio en la sede seleccionada.
+            </p>
+            <div class="pt-2 flex items-center justify-center gap-3">
+                <a href="{% url 'agenda_servicios' %}" class="btn btn-primary text-xs font-black uppercase px-4 py-2.5 rounded-xl inline-flex items-center gap-2">
+                    <i class="fa-solid fa-shapes"></i> Ver otros servicios
+                </a>
+                <a href="{% url 'agenda_hub' %}" class="btn bg-slate-500/10 hover:bg-slate-500/20 text-subtitle-custom text-xs font-black uppercase px-4 py-2.5 rounded-xl inline-flex items-center gap-2">
+                    <i class="fa-solid fa-arrow-left"></i> Volver a la Agenda
+                </a>
+            </div>
+        </div>
+        {% else %}
         <div class="p-4 sm:p-5 rounded-2xl bg-card border border-card shadow-xs space-y-3">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-card pb-3">
                 <h3 class="text-xs font-black uppercase tracking-wider text-title-custom m-0 flex items-center gap-2">
@@ -409,13 +428,18 @@
                         <span id="turnos_conteo_badge" class="text-xs font-bold text-muted-custom"></span>
                     </div>
 
+                    <!-- Barra de Chips de Agendas del Médico (Filtros interactivos) -->
+                    <div id="agendas_chips_container" class="hidden flex items-center gap-2 flex-wrap pb-2 pt-1 border-b border-card/60">
+                        <!-- Generado dinámicamente con chips de agendas -->
+                    </div>
+
                     <div id="turnos_loading" class="hidden py-12 text-center text-muted-custom space-y-2">
                         <i class="fa-solid fa-circle-notch fa-spin text-2xl text-primary"></i>
                         <p class="text-xs font-semibold m-0">Consultando disponibilidad de turnos...</p>
                     </div>
 
-                    <div id="turnos_grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[460px] overflow-y-auto pr-1">
-                        <!-- Generado dinámicamente -->
+                    <div id="turnos_grid" class="space-y-4 max-h-[480px] overflow-y-auto pr-1">
+                        <!-- Generado dinámicamente: Bloques agrupados por agenda y turno -->
                     </div>
 
                     <div id="turnos_empty" class="hidden py-12 text-center text-muted-custom space-y-2 bg-slate-500/5 rounded-2xl border border-dashed border-card">
@@ -427,6 +451,7 @@
 
             </div>
         </div>
+        {% endif %}
 
     </div>
 
@@ -769,43 +794,134 @@
         cargarTurnosDia(fechaStr);
     }
 
-    // 3. CARGA DE TURNOS DEL DÍA
-    function cargarTurnosDia(fechaStr) {
+    // 3. CARGA DE TURNOS DEL DÍA CON FILTRO DE AGENDAS Y BLOQUES HORARIOS
+    function renderizarAgendasYBloques(data, fechaStr) {
         const grid = document.getElementById('turnos_grid');
-        const loader = document.getElementById('turnos_loading');
-        const empty = document.getElementById('turnos_empty');
-        const titulo = document.getElementById('turnos_dia_titulo');
+        const chipsContainer = document.getElementById('agendas_chips_container');
         const conteoBadge = document.getElementById('turnos_conteo_badge');
 
-        const fParts = fechaStr.split('-');
-        const fObj = new Date(parseInt(fParts[0]), parseInt(fParts[1]) - 1, parseInt(fParts[2]));
-        const diaSemana = diasSemanaNombres[fObj.getDay()];
-        const mesTxt = mesesNombres[fObj.getMonth()].toLowerCase();
-        titulo.textContent = `${diaSemana}, ${fParts[2]} de ${mesTxt}`;
+        const dispTotal = (typeof data.disponibles === 'number') ? data.disponibles : 
+                          ((typeof data.libres === 'number') ? data.libres : 
+                          (data.cupos ? data.cupos.filter(c => c.estado === 'disponible').length : 0));
+        const totTotal = (typeof data.total_cupos === 'number') ? data.total_cupos : 
+                         ((typeof data.total === 'number') ? data.total : 
+                         (data.cupos ? data.cupos.length : 0));
+        conteoBadge.textContent = `${dispTotal} disponibles / ${totTotal} cupos`;
 
+        // Renderizar Barra de Chips de Agendas
+        if (chipsContainer) {
+            chipsContainer.innerHTML = '';
+            if (data.agendas && data.agendas.length > 0) {
+                chipsContainer.classList.remove('hidden');
+
+                const labelPrefix = document.createElement('div');
+                labelPrefix.className = 'text-xs font-bold text-muted-custom flex items-center gap-1.5 mr-1 py-1';
+                labelPrefix.innerHTML = '<i class="fa-solid fa-layer-group text-primary"></i> <span>Agendas:</span>';
+                chipsContainer.appendChild(labelPrefix);
+
+                // Chip: Todas las Agendas
+                const btnTodas = document.createElement('button');
+                btnTodas.type = 'button';
+                btnTodas.className = 'agenda-chip active px-3 py-1 rounded-full text-xs font-extrabold flex items-center gap-1.5 transition-all duration-150 bg-primary text-white shadow-sm ring-1 ring-primary';
+                btnTodas.dataset.agenda = 'todas';
+                btnTodas.innerHTML = `
+                    <span>Todas</span>
+                    <span class="px-1.5 py-0.2 rounded-full text-[10px] bg-white/20 text-white font-black">${totTotal}</span>
+                `;
+                chipsContainer.appendChild(btnTodas);
+
+                // Chip por cada agenda del médico
+                data.agendas.forEach(ag => {
+                    const btnAg = document.createElement('button');
+                    btnAg.type = 'button';
+                    btnAg.className = 'agenda-chip px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all duration-150 bg-card border border-card hover:border-primary/50 text-title-custom';
+                    btnAg.dataset.agenda = (ag.nombre || '').toLowerCase();
+                    btnAg.innerHTML = `
+                        <span class="w-2.5 h-2.5 rounded-full inline-block flex-shrink-0" style="background-color: ${ag.color || 'var(--primary)'};"></span>
+                        <span>${ag.nombre}</span>
+                        <span class="px-1.5 py-0.2 rounded-full text-[10px] bg-slate-500/10 text-muted-custom font-extrabold">${ag.total_cupos}</span>
+                    `;
+                    chipsContainer.appendChild(btnAg);
+                });
+
+                // Listener para filtrar por agenda al hacer clic en un chip
+                chipsContainer.querySelectorAll('.agenda-chip').forEach(btn => {
+                    btn.addEventListener('click', function() {
+                        const targetAgenda = this.dataset.agenda;
+
+                        chipsContainer.querySelectorAll('.agenda-chip').forEach(b => {
+                            b.classList.remove('active', 'bg-primary', 'text-white', 'shadow-sm', 'ring-1', 'ring-primary');
+                            b.classList.add('bg-card', 'border', 'border-card', 'text-title-custom');
+                            const cnt = b.querySelector('span:last-child');
+                            if (cnt) {
+                                cnt.className = 'px-1.5 py-0.2 rounded-full text-[10px] bg-slate-500/10 text-muted-custom font-extrabold';
+                            }
+                        });
+
+                        this.classList.add('active', 'bg-primary', 'text-white', 'shadow-sm', 'ring-1', 'ring-primary');
+                        this.classList.remove('bg-card', 'border', 'border-card', 'text-title-custom');
+                        const myCnt = this.querySelector('span:last-child');
+                        if (myCnt) {
+                            myCnt.className = 'px-1.5 py-0.2 rounded-full text-[10px] bg-white/20 text-white font-black';
+                        }
+
+                        let dispFiltrados = 0;
+                        let totFiltrados = 0;
+
+                        grid.querySelectorAll('.bloque-horario-card').forEach(card => {
+                            const cardAgenda = (card.dataset.agenda || '').toLowerCase();
+                            if (targetAgenda === 'todas' || cardAgenda === targetAgenda) {
+                                card.classList.remove('hidden');
+                                dispFiltrados += parseInt(card.dataset.disponibles || '0');
+                                totFiltrados += parseInt(card.dataset.total || '0');
+                            } else {
+                                card.classList.add('hidden');
+                            }
+                        });
+
+                        conteoBadge.textContent = `${dispFiltrados} disponibles / ${totFiltrados} cupos`;
+                    });
+                });
+            } else {
+                chipsContainer.classList.add('hidden');
+            }
+        }
+
+        // Renderizar Bloques de Horarios
         grid.innerHTML = '';
-        empty.classList.add('hidden');
-        loader.classList.remove('hidden');
-        conteoBadge.textContent = '';
 
-        fetch(`/clinica/citas/api/cupos-dia/?medico_id=${currentMedicoId}&servicio={{ servicio_slug }}&fecha=${fechaStr}`)
-            .then(res => res.json())
-            .then(data => {
-                loader.classList.add('hidden');
-                if (!data.ok || !data.cupos || data.cupos.length === 0) {
-                    empty.classList.remove('hidden');
-                    return;
-                }
+        if (data.bloques && data.bloques.length > 0) {
+            data.bloques.forEach(bloque => {
+                const card = document.createElement('div');
+                card.className = 'bloque-horario-card p-4 rounded-2xl bg-card border border-card shadow-sm space-y-3 transition-all duration-200';
+                card.dataset.agenda = (bloque.agenda_nombre || '').toLowerCase();
+                card.dataset.disponibles = bloque.disponibles || 0;
+                card.dataset.total = bloque.total_cupos || (bloque.cupos ? bloque.cupos.length : 0);
 
-                const disp = (typeof data.disponibles === 'number') ? data.disponibles : 
-                             ((typeof data.libres === 'number') ? data.libres : 
-                             (data.cupos ? data.cupos.filter(c => c.estado === 'disponible').length : 0));
-                const tot = (typeof data.total_cupos === 'number') ? data.total_cupos : 
-                            ((typeof data.total === 'number') ? data.total : 
-                            (data.cupos ? data.cupos.length : 0));
-                conteoBadge.textContent = `${disp} disponibles / ${tot} cupos`;
+                const header = document.createElement('div');
+                header.className = 'flex items-center justify-between flex-wrap gap-2 pb-2.5 border-b border-card/60';
+                header.innerHTML = `
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="w-3 h-3 rounded-full flex-shrink-0" style="background-color: ${bloque.agenda_color || 'var(--primary)'};"></span>
+                        <span class="text-xs font-black uppercase tracking-wider text-title-custom">${bloque.agenda_nombre}</span>
+                        <span class="text-xs font-bold text-muted-custom">· ${bloque.turno_label || bloque.turno_nombre}</span>
+                    </div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-[11px] font-bold text-muted-custom flex items-center gap-1">
+                            <i class="fa-solid fa-door-open text-primary text-[10px]"></i> ${bloque.consultorio || 'Consultorio General'}
+                        </span>
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${bloque.disponibles > 0 ? 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/20' : 'bg-rose-500/10 text-rose-600 border border-rose-500/20'}">
+                            ${bloque.disponibles} libres / ${bloque.total_cupos} cupos
+                        </span>
+                    </div>
+                `;
+                card.appendChild(header);
 
-                data.cupos.forEach(c => {
+                const subgrid = document.createElement('div');
+                subgrid.className = 'grid grid-cols-1 sm:grid-cols-2 gap-2.5';
+
+                const cuposList = bloque.cupos || [];
+                cuposList.forEach(c => {
                     const item = document.createElement('div');
                     item.className = 'turno-item';
                     const est = (c.estado || '').toLowerCase();
@@ -839,13 +955,94 @@
                             <div class="turno-num bg-slate-500/20 text-muted-custom">${c.numero_ficha}</div>
                             <div class="turno-content">
                                 <span class="text-xs font-bold text-muted-custom">${c.hora_inicio} - ${c.hora_fin}</span>
-                                <span class="text-[10px] font-bold text-muted-custom">No disponible</span>
+                                <span class="text-[10px] font-bold text-muted-custom">${c.badge_texto || 'No disponible'}</span>
                             </div>
                         `;
                     }
-
-                    grid.appendChild(item);
+                    subgrid.appendChild(item);
                 });
+
+                card.appendChild(subgrid);
+                grid.appendChild(card);
+            });
+        } else if (data.cupos && data.cupos.length > 0) {
+            const subgrid = document.createElement('div');
+            subgrid.className = 'grid grid-cols-1 sm:grid-cols-2 gap-2.5';
+            data.cupos.forEach(c => {
+                const item = document.createElement('div');
+                item.className = 'turno-item';
+                const est = (c.estado || '').toLowerCase();
+                if (est === 'disponible') {
+                    item.classList.add('turno-disponible');
+                    item.innerHTML = `
+                        <div class="turno-num">${c.numero_ficha}</div>
+                        <div class="turno-content">
+                            <span class="text-xs font-black text-title-custom">${c.hora_inicio} - ${c.hora_fin}</span>
+                            <span class="turno-status-disponible flex items-center gap-1">
+                                <i class="fa-solid fa-circle-check text-[9px]"></i> Disponible
+                            </span>
+                        </div>
+                    `;
+                    item.addEventListener('click', () => abrirModalConfirmacion(c, fechaStr));
+                } else if (est === 'ocupado') {
+                    item.classList.add('turno-ocupado');
+                    item.innerHTML = `
+                        <div class="turno-num">${c.numero_ficha}</div>
+                        <div class="turno-content">
+                            <span class="text-xs font-bold text-muted-custom">${c.hora_inicio} - ${c.hora_fin}</span>
+                            <span class="turno-status-ocupado flex items-center gap-1">
+                                <i class="fa-solid fa-circle-xmark text-[9px]"></i> Reservado
+                            </span>
+                        </div>
+                    `;
+                } else {
+                    item.classList.add('opacity-40', 'bg-slate-500/5', 'cursor-not-allowed');
+                    item.innerHTML = `
+                        <div class="turno-num bg-slate-500/20 text-muted-custom">${c.numero_ficha}</div>
+                        <div class="turno-content">
+                            <span class="text-xs font-bold text-muted-custom">${c.hora_inicio} - ${c.hora_fin}</span>
+                            <span class="text-[10px] font-bold text-muted-custom">${c.badge_texto || 'No disponible'}</span>
+                        </div>
+                    `;
+                }
+                subgrid.appendChild(item);
+            });
+            grid.appendChild(subgrid);
+        }
+    }
+
+    function cargarTurnosDia(fechaStr) {
+        const grid = document.getElementById('turnos_grid');
+        const loader = document.getElementById('turnos_loading');
+        const empty = document.getElementById('turnos_empty');
+        const titulo = document.getElementById('turnos_dia_titulo');
+        const conteoBadge = document.getElementById('turnos_conteo_badge');
+        const chipsContainer = document.getElementById('agendas_chips_container');
+
+        const fParts = fechaStr.split('-');
+        const fObj = new Date(parseInt(fParts[0]), parseInt(fParts[1]) - 1, parseInt(fParts[2]));
+        const diaSemana = diasSemanaNombres[fObj.getDay()];
+        const mesTxt = mesesNombres[fObj.getMonth()].toLowerCase();
+        titulo.textContent = `${diaSemana}, ${fParts[2]} de ${mesTxt}`;
+
+        grid.innerHTML = '';
+        if (chipsContainer) {
+            chipsContainer.innerHTML = '';
+            chipsContainer.classList.add('hidden');
+        }
+        empty.classList.add('hidden');
+        loader.classList.remove('hidden');
+        conteoBadge.textContent = '';
+
+        fetch(`/clinica/citas/api/cupos-dia/?medico_id=${currentMedicoId}&servicio={{ servicio_slug }}&fecha=${fechaStr}`)
+            .then(res => res.json())
+            .then(data => {
+                loader.classList.add('hidden');
+                if (!data.ok || !data.cupos || data.cupos.length === 0) {
+                    empty.classList.remove('hidden');
+                    return;
+                }
+                renderizarAgendasYBloques(data, fechaStr);
             })
             .catch(err => {
                 loader.classList.add('hidden');
@@ -854,161 +1051,36 @@
             });
     }
 
+    
+
     // 4. CAMBIO DE MÉDICO
     function cambiarMedico(medicoId) {
         currentMedicoId = medicoId;
         window.location.href = `?medico_id=${medicoId}`;
     }
 
-    // 5. BÚSQUEDA REACTIVA DE PACIENTES
-    let debounceTimer;
-
-    /** Muestra uno de los 3 estados del selector de paciente */
-    function _mostrarEstadoPaciente(estado) {
-        // estado: 'vacio' | 'buscando' | 'listo'
-        const eVacio    = document.getElementById('estado_vacio');
-        const eBuscando = document.getElementById('estado_buscando');
-        const eListo    = document.getElementById('estado_listo');
-        const box       = document.getElementById('paciente_seleccionado_box');
-        if (!eVacio) return; // modo paciente fijo, no aplica
-
-        eVacio.classList.toggle('hidden',    estado !== 'vacio');
-        eBuscando.classList.toggle('hidden', estado !== 'buscando');
-        eListo.classList.toggle('hidden',    estado !== 'listo');
-
-        if (estado === 'listo') {
-            box.classList.add('state-listo');
-            box.classList.remove('border-dashed');
-            box.classList.add('border-solid');
-        } else {
-            box.classList.remove('state-listo');
-            box.classList.remove('border-solid');
-            box.classList.add('border-dashed');
-        }
-    }
-
-    /** Muestra u oculta el spinner en el ícono de búsqueda */
-    function _setIconoBusqueda(cargando) {
-        const ico = document.getElementById('icono_busqueda');
-        if (!ico) return;
-        ico.innerHTML = cargando
-            ? '<i class="fa-solid fa-circle-notch fa-spin text-primary"></i>'
-            : '<i class="fa-solid fa-magnifying-glass"></i>';
-    }
-
-    function buscarPacientesLive(query) {
-        clearTimeout(debounceTimer);
-        const container = document.getElementById('resultados_pacientes');
-        if (!container) return;
-
-        if (query.trim().length < 2) {
-            container.classList.add('hidden');
-            container.innerHTML = '';
-            _setIconoBusqueda(false);
-            // Sólo restaurar vacío si no hay paciente ya listo
-            const pacId = document.getElementById('paciente_id_seleccionado');
-            if (!pacId || !pacId.value) _mostrarEstadoPaciente('vacio');
-            return;
-        }
-
-        _setIconoBusqueda(true);
-        // Mostrar estado buscando solo si no hay paciente seleccionado aún
-        const pacId = document.getElementById('paciente_id_seleccionado');
-        if (!pacId || !pacId.value) _mostrarEstadoPaciente('buscando');
-
-        debounceTimer = setTimeout(() => {
-            fetch(`/clinica/citas/api/buscar-pacientes/?q=${encodeURIComponent(query)}`)
-                .then(res => res.json())
-                .then(data => {
-                    _setIconoBusqueda(false);
-                    // Si un paciente ya fue seleccionado, mantener estado listo
-                    const pid = document.getElementById('paciente_id_seleccionado');
-                    if (pid && pid.value) {
-                        container.classList.add('hidden');
-                        return;
-                    }
-                    _mostrarEstadoPaciente('vacio');
-                    container.innerHTML = '';
-
-                    if (!data.ok || !data.pacientes || data.pacientes.length === 0) {
-                        container.innerHTML = `
-                            <div class="p-4 flex flex-col items-center gap-1 text-center">
-                                <i class="fa-regular fa-face-meh text-muted-custom text-lg"></i>
-                                <span class="text-xs font-bold text-muted-custom">Sin resultados para "<em>${query}</em>"</span>
-                                <span class="text-[10px] text-muted-custom">Verifique el C.I. o intente con el apellido</span>
-                            </div>`;
-                        container.classList.remove('hidden');
-                        return;
-                    }
-
-                    data.pacientes.forEach(p => {
-                        const iniciales = (p.nombre_completo || '?').trim().charAt(0).toUpperCase();
-                        const ciDisplay = (p.ci || '').startsWith('CI') ? p.ci : `CI: ${p.ci || ''}`;
-                        const row = document.createElement('div');
-                        row.className = 'paciente-result-row px-3 py-2.5 cursor-pointer flex items-center gap-3 text-xs';
-                        row.innerHTML = `
-                            <div class="avatar-iniciales shrink-0" style="width:2rem;height:2rem;font-size:.75rem">${iniciales}</div>
-                            <div class="flex-1 min-w-0">
-                                <span class="font-extrabold text-title-custom block uppercase truncate">${p.nombre_completo}</span>
-                                <span class="text-[10px] text-muted-custom">${ciDisplay} &bull; ${p.telefono || 'Sin teléfono'}</span>
-                            </div>
-                            <span class="text-[10px] font-black text-primary shrink-0">Seleccionar &rsaquo;</span>
-                        `;
-                        row.addEventListener('click', () => seleccionarPacienteAdmin(p));
-                        container.appendChild(row);
-                    });
-                    container.classList.remove('hidden');
-                })
-                .catch(() => {
-                    _setIconoBusqueda(false);
-                    _mostrarEstadoPaciente('vacio');
-                });
-        }, 280);
-    }
-
+    // 5. SELECCIÓN DE PACIENTE (Para actualización inmediata tras registro rápido)
     function seleccionarPacienteAdmin(p) {
+        if (!p) return;
         const iniciales = (p.nombre_completo || '?').trim().charAt(0).toUpperCase();
         const ciDisplay = (p.ci || '').startsWith('CI') ? p.ci : `CI: ${p.ci || ''}`;
 
-        document.getElementById('paciente_id_seleccionado').value = p.id;
-        document.getElementById('paciente_avatar').textContent   = iniciales;
-        document.getElementById('paciente_sel_nombre').textContent = (p.nombre_completo || '').toUpperCase();
-        document.getElementById('paciente_sel_ci').innerHTML =
-            `<i class="fa-regular fa-id-card text-primary text-[9px]"></i> ${ciDisplay}`;
-        document.getElementById('paciente_sel_tel').innerHTML =
-            `<i class="fa-solid fa-phone text-primary text-[9px]"></i> ${p.telefono || 'Sin teléfono'}`;
-
-        // Transición al estado listo
-        _mostrarEstadoPaciente('listo');
-
-        // Limpiar dropdown y campo de búsqueda
-        document.getElementById('resultados_pacientes').classList.add('hidden');
-        document.getElementById('resultados_pacientes').innerHTML = '';
-        document.getElementById('busqueda_paciente_input').value = '';
-        _setIconoBusqueda(false);
-    }
-
-    /** Limpia la selección y vuelve al estado vacío */
-    function limpiarPaciente() {
-        document.getElementById('paciente_id_seleccionado').value = '';
-        document.getElementById('paciente_avatar').textContent = '?';
-        document.getElementById('paciente_sel_nombre').textContent = '---';
-        document.getElementById('paciente_sel_ci').innerHTML =
-            '<i class="fa-regular fa-id-card text-primary text-[9px]"></i> ---';
-        document.getElementById('paciente_sel_tel').innerHTML =
-            '<i class="fa-solid fa-phone text-primary text-[9px]"></i> ---';
-
-        _mostrarEstadoPaciente('vacio');
-        document.getElementById('resultados_pacientes').classList.add('hidden');
-        document.getElementById('resultados_pacientes').innerHTML = '';
-        document.getElementById('busqueda_paciente_input').value = '';
-        _setIconoBusqueda(false);
-        document.getElementById('busqueda_paciente_input').focus();
+        const elId = document.getElementById('paciente_id_seleccionado');
+        if (elId) elId.value = p.id;
+        const elAv = document.getElementById('paciente_avatar');
+        if (elAv) elAv.textContent = iniciales;
+        const elNom = document.getElementById('paciente_sel_nombre');
+        if (elNom) elNom.textContent = (p.nombre_completo || '').toUpperCase();
+        const elCi = document.getElementById('paciente_sel_ci');
+        if (elCi) elCi.innerHTML = `<i class="fa-regular fa-id-card text-primary text-[9px]"></i> Doc: <strong>${ciDisplay}</strong>`;
+        const elTel = document.getElementById('paciente_sel_tel');
+        if (elTel) elTel.innerHTML = `<i class="fa-solid fa-phone text-primary text-[9px]"></i> Tel: ${p.telefono || 'Sin teléfono'}`;
     }
 
     // 6. MODAL 1: CONFIRMAR CITA MÉDICA
     function abrirModalConfirmacion(cupo, fechaStr) {
-        const pacId = document.getElementById('paciente_id_seleccionado').value;
+        const pacIdInput = document.getElementById('paciente_id_seleccionado');
+        const pacId = pacIdInput ? pacIdInput.value : '';
         if (!pacId) {
             Swal.fire({
                 icon: 'warning',
@@ -1017,45 +1089,68 @@
                 confirmButtonColor: 'var(--primary)',
                 customClass: { popup: 'rounded-[24px]' }
             });
-            const inputBusq = document.getElementById('busqueda_paciente_input');
-            if (inputBusq) inputBusq.focus();
             return;
         }
 
         slotPendienteConfirmar = { cupo: cupo, fecha: fechaStr };
 
-        let nombrePaciente = '';
-        {% if is_paciente %}
-        nombrePaciente = '{{ paciente_fijo.nombre_completo }} (ID - {{ paciente_fijo.tipo_titular }})';
-        {% else %}
-        nombrePaciente = document.getElementById('paciente_sel_nombre').textContent;
-        {% endif %}
+        let nombrePaciente = '{{ paciente_fijo.nombre_completo|default:""|escapejs }}';
+        const elPacSel = document.getElementById('paciente_sel_nombre');
+        if (elPacSel && elPacSel.textContent && elPacSel.textContent.trim() !== '---') {
+            nombrePaciente = elPacSel.textContent.trim();
+        }
 
-        const fParts = fechaStr.split('-');
-        const fDisplay = `${fParts[2]}/${fParts[1]}/${fParts[0]}`;
+        const fParts = (fechaStr || '').split('-');
+        const fDisplay = (fParts.length === 3) ? `${fParts[2]}/${fParts[1]}/${fParts[0]}` : (fechaStr || '');
 
-        document.getElementById('modal_conf_paciente').textContent = nombrePaciente;
-        document.getElementById('modal_conf_consultorio').textContent = document.getElementById('display_consultorio').textContent;
-        document.getElementById('modal_conf_medico').textContent = document.getElementById('display_medico_nombre').textContent.replace('DR/A. ', '');
-        document.getElementById('modal_conf_fecha').textContent = fDisplay;
-        document.getElementById('modal_conf_hora').textContent = cupo.hora_inicio;
-        document.getElementById('modal_conf_nro').textContent = `#${String(cupo.numero_ficha).padStart(2, '0')}`;
+        const elModalPac = document.getElementById('modal_conf_paciente');
+        if (elModalPac) elModalPac.textContent = nombrePaciente || '---';
 
-        document.getElementById('modal_confirmar_cita').classList.remove('hidden');
+        const elDispCons = document.getElementById('display_consultorio');
+        const consultorioTexto = (cupo && cupo.consultorio) ? cupo.consultorio : (elDispCons ? elDispCons.textContent.trim() : 'Consultorio General');
+        const elModalCons = document.getElementById('modal_conf_consultorio');
+        if (elModalCons) elModalCons.textContent = consultorioTexto;
+
+        const elDispMed = document.getElementById('display_medico_nombre');
+        const medicoTexto = elDispMed 
+            ? elDispMed.textContent.replace(/^(DR\/A\.|DR\.|DRA\.)\s*/i, '').trim() 
+            : '{{ medico_seleccionado.nombre|default:""|escapejs }}';
+        const elModalMed = document.getElementById('modal_conf_medico');
+        if (elModalMed) elModalMed.textContent = medicoTexto;
+
+        const elModalFecha = document.getElementById('modal_conf_fecha');
+        if (elModalFecha) elModalFecha.textContent = fDisplay;
+
+        const elModalHora = document.getElementById('modal_conf_hora');
+        if (elModalHora) elModalHora.textContent = `${cupo.hora_inicio || ''} - ${cupo.hora_fin || ''}`;
+
+        const elModalNro = document.getElementById('modal_conf_nro');
+        if (elModalNro) elModalNro.textContent = `#${String(cupo.numero_ficha || 1).padStart(2, '0')}`;
+
+        const modalEl = document.getElementById('modal_confirmar_cita');
+        if (modalEl) modalEl.classList.remove('hidden');
     }
 
     function cerrarModalConfirmacion() {
-        document.getElementById('modal_confirmar_cita').classList.add('hidden');
+        const modalEl = document.getElementById('modal_confirmar_cita');
+        if (modalEl) modalEl.classList.add('hidden');
         slotPendienteConfirmar = null;
     }
 
     function confirmarEmisionCita() {
         if (!slotPendienteConfirmar) return;
 
-        const pacId = document.getElementById('paciente_id_seleccionado').value;
+        const pacIdInput = document.getElementById('paciente_id_seleccionado');
+        const pacId = pacIdInput ? pacIdInput.value : '';
         const btn = document.getElementById('btn_modal_aceptar');
-        btn.disabled = true;
-        btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> Emitiendo...`;
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> Emitiendo...`;
+        }
+
+        const tipoAtencion = (slotPendienteConfirmar.cupo && (slotPendienteConfirmar.cupo.tipo_atencion || slotPendienteConfirmar.cupo.agenda_nombre)) 
+            ? (slotPendienteConfirmar.cupo.tipo_atencion || slotPendienteConfirmar.cupo.agenda_nombre) 
+            : '{{ servicio_nombre|escapejs }}';
 
         const payload = {
             paciente_id: pacId,
@@ -1064,9 +1159,9 @@
             hora_inicio: slotPendienteConfirmar.cupo.hora_inicio,
             hora_fin: slotPendienteConfirmar.cupo.hora_fin,
             horario_id: slotPendienteConfirmar.cupo.horario_id || null,
-            tipo_atencion: '{{ servicio_nombre }}',
+            tipo_atencion: tipoAtencion,
             numero_ficha: slotPendienteConfirmar.cupo.numero_ficha,
-            reprogramar_codigo: '{{ cita_reprogramar.codigo_cita|default:"" }}'
+            reprogramar_codigo: '{{ cita_reprogramar.codigo_cita|default:""|escapejs }}'
         };
 
         fetch('/clinica/citas/api/emitir/', {
@@ -1079,8 +1174,10 @@
         })
         .then(res => res.json())
         .then(data => {
-            btn.disabled = false;
-            btn.innerHTML = `<i class="fa-solid fa-check"></i> Aceptar y Emitir`;
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = `<i class="fa-solid fa-check"></i> Aceptar y Emitir`;
+            }
 
             if (data.ok) {
                 cerrarModalConfirmacion();
@@ -1098,8 +1195,10 @@
             }
         })
         .catch(err => {
-            btn.disabled = false;
-            btn.innerHTML = `<i class="fa-solid fa-check"></i> Aceptar y Emitir`;
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = `<i class="fa-solid fa-check"></i> Aceptar y Emitir`;
+            }
             Swal.fire({
                 icon: 'error',
                 title: 'Error de Conexión',

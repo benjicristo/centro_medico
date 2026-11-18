@@ -9,7 +9,7 @@ from django.contrib import messages
 from django.http import JsonResponse
 from django.utils import timezone
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, Q, Prefetch
 
 from apps.usuarios.models import CustomUser
 from apps.usuarios.decorators import requiere_roles
@@ -1623,7 +1623,7 @@ def editar_reporte_config(request):
         
     today_str = timezone.localtime(timezone.now()).strftime('%d/%m/%Y %H:%M')
         
-    return render(request, 'clinica/reporte_config.html', {
+    return render(request, 'configuracion/reporte_config.html', {
         'form': form,
         'config': config,
         'today_str': today_str
@@ -1662,7 +1662,7 @@ def editar_ticket_config(request):
         
     today_str = timezone.localtime(timezone.now()).strftime('%d/%m/%Y %H:%M')
         
-    return render(request, 'clinica/ticket_config.html', {
+    return render(request, 'configuracion/ticket_config.html', {
         'form': form,
         'config': config,
         'today_str': today_str
@@ -1689,16 +1689,50 @@ def medico_especialidades(request):
     estado = request.GET.get('estado', '')
 
     all_esp = Especialidad.objects.all()
+    if clinica_actual:
+        all_esp = all_esp.filter(Q(centro_medico=clinica_actual) | Q(centro_medico__isnull=True))
+
+    # Filtro de médicos activos pertenecientes a esta sede o con horarios configurados en consultorios de esta sede
+    if clinica_actual:
+        filtro_medico_sede = Q(medicos__is_active=True, medicos__eliminado=False) & (
+            Q(medicos__persona__centro_medico=clinica_actual) |
+            Q(medicos__horarios_atencion__consultorio__centro_medico=clinica_actual, medicos__horarios_atencion__activo=True)
+        )
+        medicos_sede_prefetch = Prefetch(
+            'medicos',
+            queryset=CustomUser.objects.filter(
+                role=CustomUser.Roles.MEDICO, is_active=True, eliminado=False
+            ).filter(
+                Q(persona__centro_medico=clinica_actual) |
+                Q(horarios_atencion__consultorio__centro_medico=clinica_actual, horarios_atencion__activo=True)
+            ).distinct().select_related('persona'),
+            to_attr='medicos_sede'
+        )
+    else:
+        filtro_medico_sede = Q(medicos__is_active=True, medicos__eliminado=False)
+        medicos_sede_prefetch = Prefetch(
+            'medicos',
+            queryset=CustomUser.objects.filter(
+                role=CustomUser.Roles.MEDICO, is_active=True, eliminado=False
+            ).select_related('persona'),
+            to_attr='medicos_sede'
+        )
 
     # Filtrar según estado (papelera vs catálogo operativo)
     if estado == 'papelera' and is_admin:
         especialidades_qs = all_esp.filter(eliminado=True).annotate(
-            _total_medicos_activos=Count('medicos', filter=Q(medicos__is_active=True, medicos__eliminado=False))
-        ).prefetch_related('medicos__persona').order_by('-fecha_eliminacion')
+            _total_medicos_activos=Count('medicos', filter=filtro_medico_sede, distinct=True)
+        ).prefetch_related(medicos_sede_prefetch).order_by('-fecha_eliminacion')
     else:
         especialidades_qs = all_esp.filter(eliminado=False).annotate(
-            _total_medicos_activos=Count('medicos', filter=Q(medicos__is_active=True, medicos__eliminado=False))
-        ).prefetch_related('medicos__persona').order_by('nombre')
+            _total_medicos_activos=Count('medicos', filter=filtro_medico_sede, distinct=True)
+        ).prefetch_related(medicos_sede_prefetch).order_by('nombre')
+
+    # Inyectar `medicos_lista` para cada especialidad según la sede activa
+    especialidades_lista = []
+    for esp in especialidades_qs:
+        esp.medicos_lista = getattr(esp, 'medicos_sede', list(esp.medicos.all()))
+        especialidades_lista.append(esp)
 
     # Lista de todos los médicos activos de la clínica / sistema
     medicos_qs = CustomUser.objects.filter(
@@ -1717,16 +1751,29 @@ def medico_especialidades(request):
     inactivas_count = stats['inactivas'] or 0
     papelera_count = stats['papelera'] or 0
     
-    # Médicos únicos con al menos 1 especialidad asignada calculado directamente en SQL
-    total_medicos_asignados = MedicoEspecialidad.objects.filter(
-        activo=True, especialidad__activo=True, especialidad__eliminado=False, medico__eliminado=False
-    ).values('medico_id').distinct().count()
-    total_medicos_clinica = medicos_qs.count()
+    # Médicos únicos con al menos 1 especialidad asignada en la sede activa
+    if clinica_actual:
+        total_medicos_clinica = medicos_qs.filter(
+            Q(persona__centro_medico=clinica_actual) |
+            Q(horarios_atencion__consultorio__centro_medico=clinica_actual, horarios_atencion__activo=True)
+        ).distinct().count()
+
+        total_medicos_asignados = MedicoEspecialidad.objects.filter(
+            activo=True, especialidad__activo=True, especialidad__eliminado=False, medico__eliminado=False
+        ).filter(
+            Q(medico__persona__centro_medico=clinica_actual) |
+            Q(medico__horarios_atencion__consultorio__centro_medico=clinica_actual, medico__horarios_atencion__activo=True)
+        ).values('medico_id').distinct().count()
+    else:
+        total_medicos_clinica = medicos_qs.count()
+        total_medicos_asignados = MedicoEspecialidad.objects.filter(
+            activo=True, especialidad__activo=True, especialidad__eliminado=False, medico__eliminado=False
+        ).values('medico_id').distinct().count()
 
     form = EspecialidadForm()
 
     return render(request, 'clinica/medicos/especialidades.html', {
-        'especialidades': especialidades_qs,
+        'especialidades': especialidades_lista,
         'medicos_disponibles': medicos_qs,
         'total_especialidades': total_especialidades,
         'activas_count': activas_count,
@@ -1791,8 +1838,14 @@ def especialidad_guardar(request):
             }
         })
     else:
-        primer_error = next(iter(form.errors.values()))[0] if form.errors else 'Datos inválidos en el formulario.'
-        return JsonResponse({'ok': False, 'mensaje': str(primer_error), 'errores': form.errors}, status=400)
+        # Construir mensaje de error amigable identificando con claridad el campo con error
+        errores_lista = []
+        for field, errs in form.errors.items():
+            field_obj = form.fields.get(field)
+            field_label = (getattr(field_obj, 'label', None) or field).replace('_', ' ').capitalize()
+            errores_lista.append(f"{field_label}: {errs[0]}")
+        mensaje_error = " | ".join(errores_lista) if errores_lista else 'Datos inválidos en el formulario.'
+        return JsonResponse({'ok': False, 'mensaje': mensaje_error, 'errores': form.errors}, status=400)
 
 
 @login_required
