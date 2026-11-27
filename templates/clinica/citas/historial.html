@@ -309,25 +309,39 @@
                                 <td class="py-3 px-4 text-muted-custom whitespace-nowrap">
                                     {{ c.consultorio.nombre|default:"-" }}
                                 </td>
-                                <td class="py-3 px-4 whitespace-nowrap">
+                                <td class="py-3 px-4">
                                     {% if c.estado == 'ATENDIDA' %}
-                                        <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 inline-flex items-center gap-1">
+                                        <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 inline-flex items-center gap-1 whitespace-nowrap">
                                             <i class="fa-solid fa-circle-check text-[9px]"></i> Atendida
                                         </span>
                                     {% elif c.estado == 'CANCELADA' %}
-                                        <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 inline-flex items-center gap-1" title="{{ c.motivo_cancelacion|default:'Sin motivo especificado' }}">
-                                            <i class="fa-solid fa-ban text-[9px]"></i> Cancelada
-                                        </span>
+                                        <div class="flex flex-col items-start gap-1">
+                                            <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 inline-flex items-center gap-1 whitespace-nowrap">
+                                                <i class="fa-solid fa-ban text-[9px]"></i> Cancelada
+                                            </span>
+                                            {% if c.motivo_cancelacion %}
+                                            <span class="text-[11px] text-rose-600/90 dark:text-rose-400/90 font-medium leading-snug max-w-[220px] break-words">
+                                                {{ c.motivo_cancelacion }}
+                                            </span>
+                                            {% endif %}
+                                        </div>
                                     {% elif c.estado == 'NO_ASISTIO' %}
-                                        <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 inline-flex items-center gap-1">
+                                        <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 inline-flex items-center gap-1 whitespace-nowrap">
                                             <i class="fa-solid fa-user-xmark text-[9px]"></i> Inasistencia
                                         </span>
                                     {% elif c.estado == 'REPROGRAMADA' %}
-                                        <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20 inline-flex items-center gap-1" title="{{ c.motivo_cancelacion|default:'Reprogramada' }}">
-                                            <i class="fa-solid fa-arrows-rotate text-[9px]"></i> Reprogramada
-                                        </span>
+                                        <div class="flex flex-col items-start gap-1">
+                                            <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20 inline-flex items-center gap-1 whitespace-nowrap">
+                                                <i class="fa-solid fa-arrows-rotate text-[9px]"></i> Reprogramada
+                                            </span>
+                                            {% if c.motivo_cancelacion %}
+                                            <span class="text-[11px] text-sky-600/90 dark:text-sky-400/90 font-medium leading-snug max-w-[220px] break-words">
+                                                {{ c.motivo_cancelacion }}
+                                            </span>
+                                            {% endif %}
+                                        </div>
                                     {% else %}
-                                        <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-500/10 text-muted-custom border border-card">
+                                        <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-500/10 text-muted-custom border border-card whitespace-nowrap">
                                             {{ c.get_estado_display }}
                                         </span>
                                     {% endif %}
@@ -514,98 +528,17 @@
                         {% endif %}
                     </p>
                 </div>
+
+                <div class="pt-3">
+                    <a href="{% url 'agenda_hub' %}" class="btn btn-primary px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-sm inline-flex items-center gap-2">
+                        <i class="fa-solid fa-arrow-left"></i> Volver a Agenda
+                    </a>
+                </div>
             </div>
         {% endif %}
 
     </div>
 
-</div>
-
-<!-- ========================================================================= -->
-<!-- MODAL: REGISTRAR NUEVO PACIENTE EN VENTANILLA (AJAX)                      -->
-<!-- ========================================================================= -->
-<div class="modal fade" id="modal-nuevo-paciente" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-        <div class="modal-content rounded-3xl bg-card border border-card shadow-2xl p-2 sm:p-4">
-            <div class="modal-header border-b border-card pb-3">
-                <div class="flex items-center gap-2.5">
-                    <span class="w-9 h-9 rounded-xl bg-primary-rgba text-primary flex items-center justify-center text-base">
-                        <i class="fa-solid fa-user-plus"></i>
-                    </span>
-                    <div>
-                        <h3 class="text-sm sm:text-base font-black text-title-custom m-0">Registrar Nuevo Paciente</h3>
-                        <p class="text-[11px] text-muted-custom m-0 font-medium">Registro rápido de ventanilla para emisión de fichas médicas.</p>
-                    </div>
-                </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-            </div>
-
-            <form id="form-nuevo-paciente" onsubmit="guardarNuevoPacienteAjaxHistorial(event)">
-                <div class="modal-body space-y-4 py-4">
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div class="space-y-1">
-                            <label class="text-[11px] font-black uppercase text-title-custom">Nombres *</label>
-                            <input type="text" name="nombres" required class="form-control rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom" placeholder="Ej. Juan Carlos">
-                        </div>
-                        <div class="space-y-1">
-                            <label class="text-[11px] font-black uppercase text-title-custom">Apellido Paterno</label>
-                            <input type="text" name="apellido_paterno" class="form-control rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom" placeholder="Ej. Pérez">
-                        </div>
-                        <div class="space-y-1">
-                            <label class="text-[11px] font-black uppercase text-title-custom">Apellido Materno</label>
-                            <input type="text" name="apellido_materno" class="form-control rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom" placeholder="Ej. Mamani">
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div class="space-y-1">
-                            <label class="text-[11px] font-black uppercase text-title-custom">Número de Documento (C.I.) *</label>
-                            <input type="text" name="numero_documento" required class="form-control rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom" placeholder="Ej. 1234567">
-                        </div>
-                        <div class="space-y-1">
-                            <label class="text-[11px] font-black uppercase text-title-custom">Expedido</label>
-                            <select name="expedido_pais" class="form-select rounded-xl text-xs bg-card border-card text-title-custom">
-                                <option value="LP">La Paz (LP)</option>
-                                <option value="CB">Cochabamba (CB)</option>
-                                <option value="SC">Santa Cruz (SC)</option>
-                                <option value="CH" selected>Chuquisaca (CH)</option>
-                                <option value="OR">Oruro (OR)</option>
-                                <option value="PT">Potosí (PT)</option>
-                                <option value="TJ">Tarija (TJ)</option>
-                                <option value="BE">Beni (BE)</option>
-                                <option value="PD">Pando (PD)</option>
-                            </select>
-                        </div>
-                        <div class="space-y-1">
-                            <label class="text-[11px] font-black uppercase text-title-custom">Teléfono / Celular</label>
-                            <input type="text" name="telefono" class="form-control rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom" placeholder="Ej. 71234567">
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div class="space-y-1">
-                            <label class="text-[11px] font-black uppercase text-title-custom">Correo Electrónico (Opcional)</label>
-                            <input type="email" name="email" class="form-control rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom" placeholder="paciente@correo.com">
-                        </div>
-                        <div class="space-y-1">
-                            <label class="text-[11px] font-black uppercase text-title-custom">Género</label>
-                            <select name="genero" class="form-select rounded-xl text-xs bg-card border-card text-title-custom">
-                                <option value="M">Masculino</option>
-                                <option value="F">Femenino</option>
-                            </select>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="modal-footer border-t border-card pt-3 flex items-center justify-end gap-2">
-                    <button type="button" class="btn btn-outline-secondary px-4 py-2 rounded-xl text-xs font-bold" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" id="btn-submit-nuevo-paciente" class="btn btn-primary px-5 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2">
-                        <i class="fa-solid fa-save"></i> Registrar y Ver Historial
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
 </div>
 {% endblock %}
 

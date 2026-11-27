@@ -240,6 +240,7 @@
                         {% endif %}
                     </div>
 
+                    {% if persona.user.role != 'PACIENTE' %}
                     <div class="p-4 bg-slate-500/5 rounded-xl border border-card space-y-1.5">
                         <span class="text-[10px] text-muted-custom font-bold uppercase tracking-wider block">Acuerdo de Confidencialidad y Firma</span>
                         {% if persona.fecha_aceptacion_confidencialidad or persona.firma_digital %}
@@ -254,7 +255,7 @@
                                 {% endif %}
                             </span>
                             {% if persona.firma_digital %}
-                                <div class="mt-2 p-2.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col items-center justify-center gap-1">
+                                <div class="mt-2 p-2.5 bg-card rounded-xl border border-card flex flex-col items-center justify-center gap-1">
                                     <img src="{% if persona.firma_digital.url %}{{ persona.firma_digital.url }}{% else %}{{ persona.firma_digital }}{% endif %}" alt="Firma Digital" class="max-h-16 object-contain">
                                     <span class="text-[9px] font-bold text-muted-custom uppercase tracking-wider">Firma Digital Verificada</span>
                                 </div>
@@ -266,6 +267,7 @@
                             <span class="text-[11px] text-muted-custom block">El usuario aún no ha rubricado el consentimiento / acuerdo.</span>
                         {% endif %}
                     </div>
+                    {% endif %}
                 </div>
             </div>
 
@@ -353,6 +355,7 @@
                         {% endif %}
                     </div>
 
+                    {% if persona.user.role != 'PACIENTE' %}
                     <div class="flex items-center justify-between">
                         <span class="text-subtitle-custom">Firma / Confidencialidad</span>
                         {% if persona.fecha_aceptacion_confidencialidad or persona.firma_digital %}
@@ -361,6 +364,7 @@
                             <i class="fa-solid fa-circle-xmark text-slate-300 dark:text-slate-600"></i>
                         {% endif %}
                     </div>
+                    {% endif %}
                 </div>
             </div>
 

@@ -1,11 +1,19 @@
 <!DOCTYPE html>
-<html lang="es" data-theme="teal" data-mode="light" class="h-full">
+<html lang="es" data-theme="{{ request.COOKIES.cm_theme|default:'teal' }}" data-mode="{{ request.COOKIES.cm_mode|default:'light' }}" class="h-full">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Correo Verificado - Centro Médico Escóbar</title>
     {% load static %}
     <link rel="icon" type="image/png" href="{% static 'img/icono.png' %}">
+    <script>
+        (function() {
+            const theme = localStorage.getItem('cm_theme');
+            const mode = localStorage.getItem('cm_mode');
+            if (theme) document.documentElement.setAttribute('data-theme', theme);
+            if (mode) document.documentElement.setAttribute('data-mode', mode);
+        })();
+    </script>
     <script src="{% static 'vendor/tailwind/tailwind.min.js' %}"></script>
     <link rel="stylesheet" href="{% static 'vendor/bootstrap/css/bootstrap.min.css' %}">
     <link rel="stylesheet" href="{% static 'vendor/fontawesome/css/all.min.css' %}">
@@ -13,24 +21,24 @@
     <link rel="stylesheet" href="{% static 'css/themes.css' %}?v=3.1.0">
     <link rel="stylesheet" href="{% static 'css/base.css' %}?v=3.2.0">
 </head>
-<body class="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-    <div class="max-w-md w-full bg-white rounded-3xl shadow-xl border border-slate-100 p-8 text-center space-y-6">
-        <div class="w-20 h-20 mx-auto rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600 text-4xl shadow-inner">
+<body class="min-h-screen flex items-center justify-center p-4" style="background-color: var(--bg-body, #f8fafc);">
+    <div class="max-w-md w-full bg-card rounded-3xl shadow-xl border border-card p-6 sm:p-8 text-center space-y-6">
+        <div class="w-20 h-20 mx-auto rounded-full bg-emerald-500/15 border border-emerald-500/20 flex items-center justify-center text-emerald-500 text-4xl shadow-inner">
             <i class="fa-solid fa-check-circle"></i>
         </div>
         
         <div class="space-y-2">
-            <h1 class="text-2xl font-black text-slate-800 tracking-tight">¡Correo Verificado con Éxito!</h1>
-            <p class="text-sm text-slate-500 font-medium">
-                Hola <strong class="text-slate-700">{{ nombre }}</strong>, tu dirección de correo electrónico ha sido confirmada correctamente.
+            <h1 class="text-2xl font-black text-title-custom tracking-tight">¡Correo Verificado con Éxito!</h1>
+            <p class="text-sm text-subtitle-custom font-medium">
+                Hola <strong class="text-title-custom">{{ nombre }}</strong>, tu dirección de correo electrónico ha sido confirmada correctamente.
             </p>
         </div>
 
-        <div class="p-4 bg-emerald-50/70 border border-emerald-100 rounded-2xl text-xs text-emerald-800 text-left space-y-2">
+        <div class="p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl text-xs text-emerald-600 dark:text-emerald-300 text-left space-y-2">
             <div class="flex items-center gap-2 font-bold">
                 <i class="fa-solid fa-bell"></i> Beneficios activos en tu cuenta:
             </div>
-            <ul class="list-disc list-inside space-y-1 text-slate-600">
+            <ul class="list-disc list-inside space-y-1 text-subtitle-custom">
                 <li>Recepción de tickets y fichas médicas digitales en PDF.</li>
                 <li>Recordatorios de fecha y hora antes de tus citas.</li>
                 <li>Avisos de campañas de salud y especialidades disponibles.</li>

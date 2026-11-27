@@ -1,11 +1,19 @@
 <!DOCTYPE html>
-<html lang="es" data-theme="teal" data-mode="light" class="h-full">
+<html lang="es" data-theme="{{ request.COOKIES.cm_theme|default:'teal' }}" data-mode="{{ request.COOKIES.cm_mode|default:'light' }}" class="h-full">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Enlace Inválido o Expirado - Centro Médico Escóbar</title>
     {% load static %}
     <link rel="icon" type="image/png" href="{% static 'img/icono.png' %}">
+    <script>
+        (function() {
+            const theme = localStorage.getItem('cm_theme');
+            const mode = localStorage.getItem('cm_mode');
+            if (theme) document.documentElement.setAttribute('data-theme', theme);
+            if (mode) document.documentElement.setAttribute('data-mode', mode);
+        })();
+    </script>
     <script src="{% static 'vendor/tailwind/tailwind.min.js' %}"></script>
     <link rel="stylesheet" href="{% static 'vendor/bootstrap/css/bootstrap.min.css' %}">
     <link rel="stylesheet" href="{% static 'vendor/fontawesome/css/all.min.css' %}">
@@ -13,24 +21,24 @@
     <link rel="stylesheet" href="{% static 'css/themes.css' %}?v=3.1.0">
     <link rel="stylesheet" href="{% static 'css/base.css' %}?v=3.2.0">
 </head>
-<body class="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-    <div class="max-w-md w-full bg-white rounded-3xl shadow-xl border border-slate-100 p-8 text-center space-y-6">
-        <div class="w-20 h-20 mx-auto rounded-full bg-rose-100 flex items-center justify-center text-rose-600 text-4xl shadow-inner">
+<body class="min-h-screen flex items-center justify-center p-4" style="background-color: var(--bg-body, #f8fafc);">
+    <div class="max-w-md w-full bg-card rounded-3xl shadow-xl border border-card p-6 sm:p-8 text-center space-y-6">
+        <div class="w-20 h-20 mx-auto rounded-full bg-rose-500/15 border border-rose-500/20 flex items-center justify-center text-rose-500 text-4xl shadow-inner">
             <i class="fa-solid fa-link-slash"></i>
         </div>
         
         <div class="space-y-2">
-            <h1 class="text-2xl font-black text-slate-800 tracking-tight">Enlace Inválido o Expirado</h1>
-            <p class="text-sm text-slate-500 font-medium">
+            <h1 class="text-2xl font-black text-title-custom tracking-tight">Enlace Inválido o Expirado</h1>
+            <p class="text-sm text-subtitle-custom font-medium">
                 El enlace de verificación que utilizaste ya no es válido o ha expirado por motivos de seguridad.
             </p>
         </div>
 
-        <div class="p-4 bg-amber-50/80 border border-amber-200/70 rounded-2xl text-xs text-amber-800 text-left space-y-1">
+        <div class="p-4 bg-amber-500/10 border border-amber-500/20 rounded-2xl text-xs text-amber-600 dark:text-amber-300 text-left space-y-1">
             <p class="font-bold flex items-center gap-1.5 m-0">
                 <i class="fa-solid fa-circle-info"></i> ¿Qué puedes hacer?
             </p>
-            <p class="m-0 text-slate-600">
+            <p class="m-0 text-subtitle-custom">
                 Inicia sesión en tu cuenta y presiona el botón para solicitar un nuevo enlace de confirmación a tu correo.
             </p>
         </div>

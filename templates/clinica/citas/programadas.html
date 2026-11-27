@@ -218,14 +218,14 @@
                 </div>
             </div>
 
-            <!-- Filtro único por Médico (Un solo control limpio como pidió el usuario) -->
+            <!-- Filtros de sala de hoy: Médico y Estado -->
             <div class="p-3.5 sm:p-4 rounded-2xl bg-slate-500/5 border border-card flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
                 <form method="GET" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto flex-1">
                     <input type="hidden" name="modo" value="hoy">
                     {% if accion %}<input type="hidden" name="accion" value="{{ accion }}">{% endif %}
 
                     <div class="flex-1 max-w-md">
-                        <select name="medico_id" onchange="this.form.submit()" class="form-select rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom py-2">
+                        <select name="medico_id" onchange="this.form.submit()" class="form-select rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom py-2" aria-label="Filtrar por médico">
                             <option value="">-- Todos los Médicos en Atención Hoy --</option>
                             {% for m in medicos %}
                                 <option value="{{ m.id }}" {% if request.GET.medico_id == m.id|stringformat:"s" %}selected{% endif %}>
@@ -235,9 +235,17 @@
                         </select>
                     </div>
 
-                    {% if request.GET.medico_id %}
+                    <div class="w-full sm:w-52">
+                        <select name="estado" onchange="this.form.submit()" class="form-select rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom py-2" aria-label="Filtrar por estado">
+                            <option value="">-- Todos los Estados --</option>
+                            <option value="PROGRAMADA" {% if request.GET.estado == 'PROGRAMADA' %}selected{% endif %}>Programada</option>
+                            <option value="EN_ESPERA" {% if request.GET.estado == 'EN_ESPERA' %}selected{% endif %}>En Sala de Espera</option>
+                        </select>
+                    </div>
+
+                    {% if request.GET.medico_id or request.GET.estado %}
                     <a href="?modo=hoy{% if accion %}&accion={{ accion }}{% endif %}" class="btn btn-outline-secondary px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1">
-                        <i class="fa-solid fa-xmark"></i> Quitar Filtro
+                        <i class="fa-solid fa-xmark"></i> Quitar Filtros
                     </a>
                     {% endif %}
                 </form>
@@ -484,7 +492,7 @@
                 <!-- Botones de Paginación < 1 2 > -->
                 <div class="flex items-center gap-1.5">
                     {% if citas.has_previous %}
-                    <a href="?page={{ citas.previous_page_number }}&per_page={{ per_page }}{% if modo %}&modo={{ modo }}{% endif %}{% if accion %}&accion={{ accion }}{% endif %}{% if paciente_seleccionado %}&paciente_id={{ paciente_seleccionado.id }}{% endif %}{% if request.GET.medico_id %}&medico_id={{ request.GET.medico_id }}{% endif %}" 
+                    <a href="?page={{ citas.previous_page_number }}&per_page={{ per_page }}{% if modo %}&modo={{ modo }}{% endif %}{% if accion %}&accion={{ accion }}{% endif %}{% if paciente_seleccionado %}&paciente_id={{ paciente_seleccionado.id }}{% endif %}{% if request.GET.medico_id %}&medico_id={{ request.GET.medico_id }}{% endif %}{% if request.GET.estado %}&estado={{ request.GET.estado|urlencode }}{% endif %}" 
                        class="w-8 h-8 rounded-xl border border-card bg-card text-title-custom hover:bg-slate-500/10 flex items-center justify-center text-xs font-bold transition-colors">
                         <i class="fa-solid fa-chevron-left text-[10px]"></i>
                     </a>
@@ -500,7 +508,7 @@
                                 {{ num }}
                             </span>
                         {% elif num > citas.number|add:'-3' and num < citas.number|add:'3' %}
-                            <a href="?page={{ num }}&per_page={{ per_page }}{% if modo %}&modo={{ modo }}{% endif %}{% if accion %}&accion={{ accion }}{% endif %}{% if paciente_seleccionado %}&paciente_id={{ paciente_seleccionado.id }}{% endif %}{% if request.GET.medico_id %}&medico_id={{ request.GET.medico_id }}{% endif %}" 
+                            <a href="?page={{ num }}&per_page={{ per_page }}{% if modo %}&modo={{ modo }}{% endif %}{% if accion %}&accion={{ accion }}{% endif %}{% if paciente_seleccionado %}&paciente_id={{ paciente_seleccionado.id }}{% endif %}{% if request.GET.medico_id %}&medico_id={{ request.GET.medico_id }}{% endif %}{% if request.GET.estado %}&estado={{ request.GET.estado|urlencode }}{% endif %}" 
                                class="w-8 h-8 rounded-xl border border-card bg-card text-title-custom hover:bg-slate-500/10 flex items-center justify-center text-xs font-bold transition-colors">
                                 {{ num }}
                             </a>
@@ -508,7 +516,7 @@
                     {% endfor %}
 
                     {% if citas.has_next %}
-                    <a href="?page={{ citas.next_page_number }}&per_page={{ per_page }}{% if modo %}&modo={{ modo }}{% endif %}{% if accion %}&accion={{ accion }}{% endif %}{% if paciente_seleccionado %}&paciente_id={{ paciente_seleccionado.id }}{% endif %}{% if request.GET.medico_id %}&medico_id={{ request.GET.medico_id }}{% endif %}" 
+                    <a href="?page={{ citas.next_page_number }}&per_page={{ per_page }}{% if modo %}&modo={{ modo }}{% endif %}{% if accion %}&accion={{ accion }}{% endif %}{% if paciente_seleccionado %}&paciente_id={{ paciente_seleccionado.id }}{% endif %}{% if request.GET.medico_id %}&medico_id={{ request.GET.medico_id }}{% endif %}{% if request.GET.estado %}&estado={{ request.GET.estado|urlencode }}{% endif %}" 
                        class="w-8 h-8 rounded-xl border border-card bg-card text-title-custom hover:bg-slate-500/10 flex items-center justify-center text-xs font-bold transition-colors">
                         <i class="fa-solid fa-chevron-right text-[10px]"></i>
                     </a>
@@ -564,99 +572,18 @@
                         <i class="fa-solid fa-calendar-plus"></i> Emitir Ficha para este Paciente
                     </a>
                 </div>
+                {% elif is_paciente %}
+                <div class="pt-3">
+                    <a href="{% url 'agenda_servicios' %}" class="btn btn-primary px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-sm inline-flex items-center gap-2">
+                        <i class="fa-solid fa-calendar-plus"></i> Agendar Nueva Cita
+                    </a>
+                </div>
                 {% endif %}
             </div>
         {% endif %}
 
     </div>
 
-</div>
-
-<!-- ========================================================================= -->
-<!-- MODAL: REGISTRAR NUEVO PACIENTE EN VENTANILLA (AJAX)                      -->
-<!-- ========================================================================= -->
-<div class="modal fade" id="modal-nuevo-paciente" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-        <div class="modal-content rounded-3xl bg-card border border-card shadow-2xl p-2 sm:p-4">
-            <div class="modal-header border-b border-card pb-3">
-                <div class="flex items-center gap-2.5">
-                    <span class="w-9 h-9 rounded-xl bg-primary-rgba text-primary flex items-center justify-center text-base">
-                        <i class="fa-solid fa-user-plus"></i>
-                    </span>
-                    <div>
-                        <h3 class="text-sm sm:text-base font-black text-title-custom m-0">Registrar Nuevo Paciente</h3>
-                        <p class="text-[11px] text-muted-custom m-0 font-medium">Registro rápido de ventanilla para emisión de fichas médicas.</p>
-                    </div>
-                </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-            </div>
-
-            <form id="form-nuevo-paciente" onsubmit="guardarNuevoPacienteAjax(event)">
-                <div class="modal-body space-y-4 py-4">
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div class="space-y-1">
-                            <label class="text-[11px] font-black uppercase text-title-custom">Nombres *</label>
-                            <input type="text" name="nombres" required class="form-control rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom" placeholder="Ej. Juan Carlos">
-                        </div>
-                        <div class="space-y-1">
-                            <label class="text-[11px] font-black uppercase text-title-custom">Apellido Paterno</label>
-                            <input type="text" name="apellido_paterno" class="form-control rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom" placeholder="Ej. Pérez">
-                        </div>
-                        <div class="space-y-1">
-                            <label class="text-[11px] font-black uppercase text-title-custom">Apellido Materno</label>
-                            <input type="text" name="apellido_materno" class="form-control rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom" placeholder="Ej. Mamani">
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div class="space-y-1">
-                            <label class="text-[11px] font-black uppercase text-title-custom">Número de Documento (C.I.) *</label>
-                            <input type="text" name="numero_documento" required class="form-control rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom" placeholder="Ej. 1234567">
-                        </div>
-                        <div class="space-y-1">
-                            <label class="text-[11px] font-black uppercase text-title-custom">Expedido</label>
-                            <select name="expedido_pais" class="form-select rounded-xl text-xs bg-card border-card text-title-custom">
-                                <option value="LP">La Paz (LP)</option>
-                                <option value="CB">Cochabamba (CB)</option>
-                                <option value="SC">Santa Cruz (SC)</option>
-                                <option value="CH" selected>Chuquisaca (CH)</option>
-                                <option value="OR">Oruro (OR)</option>
-                                <option value="PT">Potosí (PT)</option>
-                                <option value="TJ">Tarija (TJ)</option>
-                                <option value="BE">Beni (BE)</option>
-                                <option value="PD">Pando (PD)</option>
-                            </select>
-                        </div>
-                        <div class="space-y-1">
-                            <label class="text-[11px] font-black uppercase text-title-custom">Teléfono / Celular</label>
-                            <input type="text" name="telefono" class="form-control rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom" placeholder="Ej. 71234567">
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div class="space-y-1">
-                            <label class="text-[11px] font-black uppercase text-title-custom">Correo Electrónico (Opcional)</label>
-                            <input type="email" name="email" class="form-control rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom" placeholder="paciente@correo.com">
-                        </div>
-                        <div class="space-y-1">
-                            <label class="text-[11px] font-black uppercase text-title-custom">Género</label>
-                            <select name="genero" class="form-select rounded-xl text-xs bg-card border-card text-title-custom">
-                                <option value="M">Masculino</option>
-                                <option value="F">Femenino</option>
-                            </select>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="modal-footer border-t border-card pt-3 flex items-center justify-end gap-2">
-                    <button type="button" class="btn btn-outline-secondary px-4 py-2 rounded-xl text-xs font-bold" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" id="btn-submit-nuevo-paciente" class="btn btn-primary px-5 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2">
-                        <i class="fa-solid fa-save"></i> Registrar y Seleccionar
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
 </div>
 {% endblock %}
 
@@ -714,10 +641,11 @@
             confirmButtonText: 'Sí, Confirmar Llegada',
             cancelButtonText: 'Cancelar',
             confirmButtonColor: 'var(--primary)',
-            customClass: { popup: 'rounded-[24px]' }
-        }).then(result => {
-            if (result.isConfirmed) {
-                fetch(`/clinica/citas/api/confirmar-llegada/${codigoCita}/`, {
+            showLoaderOnConfirm: true,
+            allowOutsideClick: () => !Swal.isLoading(),
+            customClass: { popup: 'rounded-[24px]' },
+            preConfirm: () => {
+                return fetch(`/clinica/citas/api/confirmar-llegada/${codigoCita}/`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -726,20 +654,27 @@
                 })
                 .then(r => r.json())
                 .then(res => {
-                    if (res.ok) {
-                        Swal.fire({
-                            icon: 'success',
-                            title: '¡Llegada Confirmada!',
-                            text: res.mensaje,
-                            timer: 1600,
-                            showConfirmButton: false,
-                            customClass: { popup: 'rounded-[24px]' }
-                        }).then(() => location.reload());
-                    } else {
-                        Swal.fire('Error', res.mensaje, 'error');
+                    if (!res.ok) {
+                        Swal.showValidationMessage(res.mensaje || 'No se pudo confirmar la llegada.');
+                        return false;
                     }
+                    return res;
                 })
-                .catch(() => Swal.fire('Error', 'No se pudo comunicar con el servidor', 'error'));
+                .catch(() => {
+                    Swal.showValidationMessage('No se pudo comunicar con el servidor.');
+                    return false;
+                });
+            }
+        }).then(result => {
+            if (result.isConfirmed && result.value) {
+                Swal.fire({
+                    icon: 'success',
+                    title: '¡Llegada Confirmada!',
+                    text: result.value.mensaje,
+                    timer: 1600,
+                    showConfirmButton: false,
+                    customClass: { popup: 'rounded-[24px]' }
+                }).then(() => location.reload());
             }
         });
     }
@@ -756,38 +691,45 @@
             confirmButtonText: 'Sí, Cancelar Cita',
             cancelButtonText: 'Mantener Cita',
             confirmButtonColor: '#e11d48',
+            showLoaderOnConfirm: true,
+            allowOutsideClick: () => !Swal.isLoading(),
             customClass: { popup: 'rounded-[24px]' },
-            inputValidator: (value) => {
+            preConfirm: (value) => {
                 if (!value || !value.trim()) {
-                    return 'Debe ingresar un motivo para cancelar la cita médica.';
+                    Swal.showValidationMessage('Debe ingresar un motivo para cancelar la cita médica.');
+                    return false;
                 }
-            }
-        }).then((result) => {
-            if (result.isConfirmed) {
-                fetch(`/clinica/citas/api/cancelar/${codigoCita}/`, {
+                return fetch(`/clinica/citas/api/cancelar/${codigoCita}/`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                         'X-CSRFToken': '{{ csrf_token }}'
                     },
-                    body: JSON.stringify({ motivo: result.value.trim() })
+                    body: JSON.stringify({ motivo: value.trim() })
                 })
                 .then(r => r.json())
                 .then(res => {
-                    if (res.ok) {
-                        Swal.fire({
-                            icon: 'success',
-                            title: 'Cita Cancelada',
-                            text: res.mensaje,
-                            timer: 1800,
-                            showConfirmButton: false,
-                            customClass: { popup: 'rounded-[24px]' }
-                        }).then(() => location.reload());
-                    } else {
-                        Swal.fire('Error', res.mensaje, 'error');
+                    if (!res.ok) {
+                        Swal.showValidationMessage(res.mensaje || 'Error al cancelar la cita.');
+                        return false;
                     }
+                    return res;
                 })
-                .catch(() => Swal.fire('Error', 'No se pudo conectar con el servidor', 'error'));
+                .catch(() => {
+                    Swal.showValidationMessage('No se pudo conectar con el servidor.');
+                    return false;
+                });
+            }
+        }).then((result) => {
+            if (result.isConfirmed && result.value) {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Cita Cancelada',
+                    text: result.value.mensaje,
+                    timer: 1800,
+                    showConfirmButton: false,
+                    customClass: { popup: 'rounded-[24px]' }
+                }).then(() => location.reload());
             }
         });
     }

@@ -233,7 +233,7 @@
                     </div>
 
                     <!-- Si es Extranjero (DNI/Pasaporte/CE): Campo de Texto de País -->
-                    <div id="campo-expedido-extranjero" class="hidden col-span-2">
+                    <div id="campo-expedido-extranjero" class="hidden md:col-span-2">
                         <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">País de Origen / Emisión *</label>
                         <input type="text" id="input_expedido_extranjero" onchange="syncExpedidoField()" class="form-control m3-input w-full" placeholder="Ej. Argentina, España, Brasil, Perú">
                     </div>
@@ -355,7 +355,7 @@
                         <p class="text-rose-500 text-[11px] font-bold mt-1 flex items-center gap-1 m-0"><i class="fa-solid fa-circle-exclamation"></i> {{ form.departamento_residencia.errors.0 }}</p>
                     {% endif %}
                 </div>
-                <div class="col-span-2">
+                <div class="md:col-span-2">
                     <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Dirección de Residencia Textual (Auto-obtenida del mapa) *</label>
                     {{ form.direccion_residencia }}
                     {% if form.direccion_residencia.errors %}
@@ -559,7 +559,7 @@
                             <p class="text-rose-500 text-[11px] font-bold mt-1 flex items-center gap-1 m-0"><i class="fa-solid fa-circle-exclamation"></i> {{ form.emergencia_parentesco.errors.0 }}</p>
                         {% endif %}
                     </div>
-                    <div class="col-span-2">
+                    <div class="md:col-span-2">
                         <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Teléfono de Emergencia</label>
                         {{ form.emergencia_telefono }}
                         {% if form.emergencia_telefono.errors %}
@@ -1030,6 +1030,8 @@
     const canvas = document.getElementById('signature-pad');
     const ctx = canvas ? canvas.getContext('2d') : null;
     let isDrawing = false;
+    let hasStroke = false;
+    let lastCanvasWidth = 0;
 
     function setCanvasStrokeStyle() {
         if (!ctx) return;
@@ -1046,6 +1048,7 @@
         if (rect.width > 0 && rect.height > 0) {
             canvas.width = rect.width;
             canvas.height = rect.height;
+            lastCanvasWidth = rect.width;
         }
 
         // Fondo Blanco Sólido
@@ -1063,6 +1066,7 @@
                 ctx.fillStyle = '#ffffff';
                 ctx.fillRect(0, 0, canvas.width, canvas.height);
                 ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                hasStroke = true;
                 updateFirmaVisualBadge(true, existingData);
             };
             let srcUrl = existingData;
@@ -1085,7 +1089,12 @@
     }
 
     if (canvas) {
-        window.addEventListener('resize', initSignaturePad);
+        window.addEventListener('resize', () => {
+            const rect = canvas.getBoundingClientRect();
+            if (rect.width > 0 && Math.abs(rect.width - lastCanvasWidth) > 2) {
+                initSignaturePad();
+            }
+        });
 
         canvas.addEventListener('mousedown', (e) => {
             isDrawing = true;
@@ -1099,17 +1108,18 @@
             const pos = getPos(e);
             ctx.lineTo(pos.x, pos.y);
             ctx.stroke();
+            hasStroke = true;
         });
         canvas.addEventListener('mouseup', () => {
             if (isDrawing) {
                 isDrawing = false;
-                saveSignature();
+                if (hasStroke) saveSignature();
             }
         });
         canvas.addEventListener('mouseleave', () => {
             if (isDrawing) {
                 isDrawing = false;
-                saveSignature();
+                if (hasStroke) saveSignature();
             }
         });
 
@@ -1126,12 +1136,13 @@
             const pos = getPos(e);
             ctx.lineTo(pos.x, pos.y);
             ctx.stroke();
+            hasStroke = true;
             e.preventDefault();
         });
         canvas.addEventListener('touchend', () => {
             if (isDrawing) {
                 isDrawing = false;
-                saveSignature();
+                if (hasStroke) saveSignature();
             }
         });
     }
@@ -1163,6 +1174,7 @@
                 const y = (canvas.height - h) / 2;
 
                 ctx.drawImage(img, x, y, w, h);
+                hasStroke = true;
                 saveSignature();
             };
             img.src = e.target.result;
@@ -1171,7 +1183,7 @@
     }
 
     function saveSignature() {
-        if (!canvas) return;
+        if (!canvas || !hasStroke) return;
         const dataUrl = canvas.toDataURL('image/png');
         document.getElementById('id_firma_digital').value = dataUrl;
         updateFirmaVisualBadge(true, dataUrl);
@@ -1179,6 +1191,7 @@
 
     function clearSignature() {
         if (!canvas || !ctx) return;
+        hasStroke = false;
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         setCanvasStrokeStyle();

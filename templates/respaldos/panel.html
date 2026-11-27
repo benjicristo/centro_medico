@@ -26,7 +26,7 @@
 <link rel="stylesheet" href="{% static 'vendor/datatables/responsive.dataTables.min.css' %}">
 <link rel="stylesheet" href="{% static 'css/libs/datatables.css' %}?v=1.1.0">
 <style>
-    /* Estilos sutiles para las tarjetas de selección y el modal nativo */
+    /* Estilos sutiles para las tarjetas de selección */
     .scope-option input:checked + .scope-card {
         border-color: rgb(var(--color-primary, 37 99 235));
         background-color: rgba(59, 130, 246, 0.06);
@@ -34,10 +34,6 @@
     .scope-option input:checked + .scope-card .scope-check {
         opacity: 1;
         transform: scale(1);
-    }
-    dialog::backdrop {
-        background: rgba(15, 23, 42, 0.55);
-        backdrop-filter: blur(3px);
     }
     /* Animación de confirmación al cargar archivo */
     @keyframes filePopIn {
@@ -314,28 +310,32 @@
     </div>
 </div>
 
-<!-- Modal Nativo de Confirmación (Reemplaza los confirm() del navegador) -->
-<dialog id="modal-confirmacion" class="rounded-2xl bg-card border border-card shadow-xl p-0 w-full max-w-md text-left m-auto">
-    <div class="p-6 space-y-4">
-        <div class="flex items-start gap-3.5">
-            <div id="modal-icon-container" class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-base">
-                <i id="modal-icon" class="fa-solid fa-triangle-exclamation"></i>
+<!-- Modal Estándar Bootstrap de Confirmación -->
+<div class="modal fade" id="modal-confirmacion" tabindex="-1" aria-labelledby="modal-titulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-2xl bg-card border border-card shadow-xl overflow-hidden">
+            <div class="p-6 space-y-4">
+                <div class="flex items-start gap-3.5">
+                    <div id="modal-icon-container" class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-base">
+                        <i id="modal-icon" class="fa-solid fa-triangle-exclamation"></i>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <h3 id="modal-titulo" class="text-sm font-bold text-title-custom m-0">Confirmar acción</h3>
+                        <p id="modal-mensaje" class="text-xs text-muted-custom mt-1 m-0 leading-relaxed"></p>
+                    </div>
+                </div>
+                <div class="flex items-center justify-end gap-2 pt-3 border-t border-card">
+                    <button type="button" id="btn-modal-cancelar" class="px-4 py-2 rounded-xl text-xs font-semibold text-subtitle-custom hover:bg-slate-500/10 transition-colors" data-bs-dismiss="modal">
+                        Cancelar
+                    </button>
+                    <button type="button" id="btn-modal-confirmar" class="px-4 py-2 rounded-xl text-xs font-bold text-white transition-colors">
+                        Confirmar
+                    </button>
+                </div>
             </div>
-            <div>
-                <h3 id="modal-titulo" class="text-sm font-bold text-title-custom m-0">Confirmar acción</h3>
-                <p id="modal-mensaje" class="text-xs text-muted-custom mt-1 m-0 leading-relaxed"></p>
-            </div>
-        </div>
-        <div class="flex items-center justify-end gap-2 pt-3 border-t border-card">
-            <button type="button" id="btn-modal-cancelar" class="px-4 py-2 rounded-xl text-xs font-semibold text-subtitle-custom hover:bg-slate-500/10 transition-colors">
-                Cancelar
-            </button>
-            <button type="button" id="btn-modal-confirmar" class="px-4 py-2 rounded-xl text-xs font-bold text-white transition-colors">
-                Confirmar
-            </button>
         </div>
     </div>
-</dialog>
+</div>
 {% endblock %}
 
 {% block extra_js %}
@@ -521,19 +521,20 @@
         });
 
         // 4. Control del Modal de Confirmación para Restaurar y Eliminar
-        const modal = document.getElementById('modal-confirmacion');
+        const modalEl = document.getElementById('modal-confirmacion');
+        const bsModal = modalEl ? bootstrap.Modal.getOrCreateInstance(modalEl) : null;
         const modalTitulo = document.getElementById('modal-titulo');
         const modalMensaje = document.getElementById('modal-mensaje');
         const modalIconContainer = document.getElementById('modal-icon-container');
         const modalIcon = document.getElementById('modal-icon');
         const btnConfirmar = document.getElementById('btn-modal-confirmar');
-        const btnCancelar = document.getElementById('btn-modal-cancelar');
         let accionPendiente = null;
 
         function abrirModal({ titulo, mensaje, tipo, onConfirm }) {
             modalTitulo.textContent = titulo;
             modalMensaje.textContent = mensaje;
             accionPendiente = onConfirm;
+            btnConfirmar.disabled = false;
 
             if (tipo === 'danger') {
                 modalIconContainer.className = 'w-10 h-10 rounded-xl bg-red-500/10 text-red-600 flex items-center justify-center shrink-0 text-base';
@@ -546,10 +547,9 @@
                 btnConfirmar.className = 'px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors';
                 btnConfirmar.textContent = 'Sí, restaurar datos';
             }
-            modal.showModal();
+            if (bsModal) bsModal.show();
         }
 
-        btnCancelar.addEventListener('click', () => modal.close());
         btnConfirmar.addEventListener('click', () => {
             if (typeof accionPendiente === 'function') {
                 btnConfirmar.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Procesando...';

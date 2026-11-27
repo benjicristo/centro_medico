@@ -130,22 +130,25 @@
                                 </button>
 
                                 <!-- Activar / Pausar -->
+                                {% if u.is_active %}
+                                <form action="{% url 'toggle_usuario_activo' u.id %}" method="POST" class="inline" onsubmit="event.preventDefault(); const f = this; Swal.fire({ title: '¿Pausar cuenta?', text: 'El usuario {{ u.email|escapejs }} perderá acceso al sistema hasta su reactivación.', icon: 'warning', showCancelButton: true, confirmButtonText: 'Sí, pausar', cancelButtonText: 'Cancelar', confirmButtonColor: '#e11d48', customClass: { popup: 'rounded-[24px]' } }).then(r => { if (r.isConfirmed) f.submit(); });">
+                                    {% csrf_token %}
+                                    <button type="submit" 
+                                            class="btn-action-icon btn-action-icon-warning" 
+                                            title="Pausar Cuenta">
+                                        <i class="fa-solid fa-power-off"></i>
+                                    </button>
+                                </form>
+                                {% else %}
                                 <form action="{% url 'toggle_usuario_activo' u.id %}" method="POST" class="inline">
                                     {% csrf_token %}
-                                    {% if u.is_active %}
-                                        <button type="submit" 
-                                                class="btn-action-icon btn-action-icon-warning" 
-                                                title="Pausar Cuenta">
-                                            <i class="fa-solid fa-power-off"></i>
-                                        </button>
-                                    {% else %}
-                                        <button type="submit" 
-                                                class="btn-action-icon btn-action-icon-success" 
-                                                title="Activar Cuenta">
-                                            <i class="fa-solid fa-circle-play"></i>
-                                        </button>
-                                    {% endif %}
+                                    <button type="submit" 
+                                            class="btn-action-icon btn-action-icon-success" 
+                                            title="Activar Cuenta">
+                                        <i class="fa-solid fa-circle-play"></i>
+                                    </button>
                                 </form>
+                                {% endif %}
 
                                 <!-- Restablecer Password -->
                                 <button type="button" 

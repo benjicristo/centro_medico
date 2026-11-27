@@ -161,6 +161,11 @@
                                     </button>
                                     {% endif %}
                                 {% else %}
+                                    <a href="{% url 'agenda_hub' %}?paciente_id={{ p.user.id }}"
+                                       class="btn-action-icon btn-action-icon-success"
+                                       title="Emitir Ficha Médica">
+                                        <i class="fa-solid fa-ticket"></i>
+                                    </a>
                                     <a href="{% url 'detalle_usuario' p.id %}" 
                                        class="btn-action-icon btn-action-icon-info" 
                                        title="Ver Ficha del Paciente">

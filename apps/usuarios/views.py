@@ -369,6 +369,19 @@ def registrar_paciente(request):
             except Exception as e:
                 messages.error(request, f"Error al procesar el registro del paciente: {str(e)}")
         else:
+            step1_fields = {'nombres', 'apellido_paterno', 'apellido_materno', 'tipo_documento', 'numero_documento', 'expedido_pais', 'complemento_doc', 'fecha_nacimiento', 'genero', 'foto_perfil'}
+            step2_fields = {'centro_medico', 'telefono_principal', 'telefono_secundario', 'departamento_residencia', 'direccion_residencia', 'latitud_residencia', 'longitud_residencia'}
+            step3_fields = {'email', 'password', 'confirm_password'}
+            step4_fields = {'emergencia_nombres', 'emergencia_apellido_paterno', 'emergencia_apellido_materno', 'emergencia_parentesco', 'emergencia_telefono'}
+            first_field = next((campo for campo in form.errors if campo != '__all__'), None)
+            if first_field in step1_fields:
+                first_error_step = 1
+            elif first_field in step2_fields:
+                first_error_step = 2
+            elif first_field in step3_fields:
+                first_error_step = 3
+            elif first_field in step4_fields:
+                first_error_step = 4
             messages.error(request, 'Por favor revise los errores señalados en el formulario.')
     else:
         sede_activa = obtener_sede_activa(request)
@@ -376,9 +389,6 @@ def registrar_paciente(request):
         if edit_mode and user_obj:
             initial_data['email'] = user_obj.email
             if persona_obj:
-                if persona_obj.numero_documento:
-                    initial_data['password'] = persona_obj.numero_documento
-                    initial_data['confirm_password'] = persona_obj.numero_documento
                 if persona_obj.fecha_nacimiento:
                     initial_data['fecha_nacimiento'] = persona_obj.fecha_nacimiento.strftime('%Y-%m-%d')
                 if persona_obj.centro_medico_id:
@@ -406,6 +416,7 @@ def registrar_paciente(request):
         'persona_obj': persona_obj,
         'clinica_activa': getattr(persona_obj, 'centro_medico', None) or sede_activa,
         'next_param': next_param,
+        'first_error_step': locals().get('first_error_step', 1),
     })
 
 

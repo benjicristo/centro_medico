@@ -3,7 +3,7 @@
 <html lang="es" data-theme="{{ request.COOKIES.cm_theme|default:'teal' }}" data-mode="light" class="h-full">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Ficha #{{ cita.numero_ficha|stringformat:"02d" }} · {{ config.titulo|default:"Centro Médico Escóbar" }}</title>
     <link rel="icon" type="image/png" href="{% static 'img/icono.png' %}">
     
@@ -190,7 +190,7 @@
 
         </div>
 
-        <!-- 4. Botones de Acción: Descargar PNG & Cómo Llegar GPS -->
+        <!-- 4. Botones de Acción: Descargar PNG, Cómo Llegar GPS, Copiar y Google Calendar -->
         <div class="px-5 py-3 bg-card-secondary border-t border-card space-y-2">
             <div class="grid grid-cols-2 gap-2">
                 
@@ -205,18 +205,28 @@
                     <i class="fa-solid fa-map-location-dot text-primary"></i> Cómo Llegar
                 </a>
                 {% else %}
-                <button type="button" onclick="copiarCodigo('{{ cita.codigo_cita }}')" class="btn btn-outline-secondary py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm text-subtitle-custom">
+                <button type="button" onclick="copiarCodigo('{{ cita.codigo_cita }}', this)" class="btn btn-outline-secondary py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm text-subtitle-custom">
                     <i class="fa-regular fa-copy text-primary"></i> Copiar Código
                 </button>
                 {% endif %}
 
             </div>
+            {% if google_cal_url %}
+            <a href="{{ google_cal_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary w-full py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm text-subtitle-custom hover:text-primary active:scale-95 transition-all">
+                <i class="fa-regular fa-calendar-plus text-primary"></i> Añadir a Google Calendar
+            </a>
+            {% endif %}
+            {% if maps_url %}
+            <button type="button" onclick="copiarCodigo('{{ cita.codigo_cita }}', this)" class="btn btn-outline-secondary w-full py-1.5 px-3 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 text-muted-custom hover:text-primary transition-all">
+                <i class="fa-regular fa-copy text-primary"></i> Copiar Código ({{ cita.codigo_cita }})
+            </button>
+            {% endif %}
         </div>
 
         <!-- 5. Acción de Recepción (para Personal de Salud) -->
         {% if es_personal and cita.estado == 'PROGRAMADA' %}
         <div class="p-4 bg-card-secondary border-t border-card text-center">
-            <form method="POST">
+            <form method="POST" onsubmit="const btn = this.querySelector('button[type=submit]'); if (btn) { btn.disabled = true; btn.classList.add('opacity-75', 'cursor-not-allowed'); btn.innerHTML = '<i class=\'fa-solid fa-spinner fa-spin\'></i> Confirmando...'; }">
                 {% csrf_token %}
                 <input type="hidden" name="accion" value="confirmar_llegada">
                 <button type="submit" class="btn btn-primary w-full py-2.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-md flex items-center justify-center gap-2">
@@ -245,9 +255,17 @@
 
     <!-- Script de copiado rápido -->
     <script>
-        function copiarCodigo(texto) {
+        function copiarCodigo(texto, btnEl) {
             navigator.clipboard.writeText(texto).then(() => {
-                alert('¡Código copiado al portapapeles: ' + texto);
+                if (!btnEl) return;
+                if (!btnEl.dataset.originalHtml) {
+                    btnEl.dataset.originalHtml = btnEl.innerHTML;
+                }
+                btnEl.innerHTML = '<i class="fa-solid fa-check text-emerald-500"></i> ¡Copiado!';
+                clearTimeout(btnEl._copyTimer);
+                btnEl._copyTimer = setTimeout(() => {
+                    btnEl.innerHTML = btnEl.dataset.originalHtml;
+                }, 2000);
             }).catch(() => {});
         }
     </script>

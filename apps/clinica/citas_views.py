@@ -1916,25 +1916,11 @@ def api_cita_confirmar_llegada(request, codigo_cita):
 @login_required
 @requiere_roles(CustomUser.Roles.ADMIN, CustomUser.Roles.RECEPCIONISTA)
 def directorio_pacientes(request):
-    """
-    Pantalla exclusiva para Recepcionista y Administrador para gestionar el registro
-    de pacientes del Centro Médico.
-    """
+    """Redirige la ruta legada al directorio unificado de pacientes."""
+    from django.urls import reverse
     q = request.GET.get('q', '').strip()
-    pacientes_qs = CustomUser.objects.filter(role=CustomUser.Roles.PACIENTE, eliminado=False).select_related('persona').order_by('-date_joined')
-
+    destino = reverse('gestion_pacientes')
     if q:
-        pacientes_qs = pacientes_qs.filter(
-            Q(persona__numero_documento__icontains=q) |
-            Q(persona__nombres__icontains=q) |
-            Q(persona__apellido_paterno__icontains=q) |
-            Q(persona__apellido_materno__icontains=q) |
-            Q(email__icontains=q)
-        )
-
-    pacientes = pacientes_qs[:100]
-
-    return render(request, 'clinica/citas/directorio_pacientes.html', {
-        'pacientes': pacientes,
-        'q': q
-    })
+        from urllib.parse import urlencode
+        return redirect(f"{destino}?{urlencode({'q': q})}")
+    return redirect(destino)

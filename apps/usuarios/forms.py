@@ -276,7 +276,7 @@ class PacienteClinicaForm(forms.ModelForm):
     password = forms.CharField(
         label='Contraseña de Acceso al Portal',
         required=False,
-        widget=forms.PasswordInput(render_value=True, attrs={
+        widget=forms.PasswordInput(attrs={
             'class': 'form-control m3-input w-full',
             'placeholder': '••••••••',
             'id': 'password-input-paciente'
@@ -285,7 +285,7 @@ class PacienteClinicaForm(forms.ModelForm):
     confirm_password = forms.CharField(
         label='Confirmar Contraseña',
         required=False,
-        widget=forms.PasswordInput(render_value=True, attrs={
+        widget=forms.PasswordInput(attrs={
             'class': 'form-control m3-input w-full',
             'placeholder': '••••••••',
             'id': 'confirm-password-input-paciente'
@@ -370,11 +370,10 @@ class PacienteClinicaForm(forms.ModelForm):
                 self.initial.setdefault('email', user.email)
             if getattr(self.instance, 'fecha_nacimiento', None):
                 self.initial['fecha_nacimiento'] = self.instance.fecha_nacimiento.strftime('%Y-%m-%d')
-            if getattr(self.instance, 'numero_documento', None) and not self.initial.get('password'):
-                self.initial['password'] = self.instance.numero_documento
-                self.initial['confirm_password'] = self.instance.numero_documento
             if getattr(self.instance, 'centro_medico_id', None):
                 self.initial['centro_medico'] = self.instance.centro_medico_id
+            self.fields['password'].widget.attrs['placeholder'] = 'Dejar en blanco para mantener la contraseña actual'
+            self.fields['confirm_password'].widget.attrs['placeholder'] = 'Dejar en blanco para mantener la contraseña actual'
 
     def clean_fecha_nacimiento(self):
         fecha_nac = self.cleaned_data.get('fecha_nacimiento')

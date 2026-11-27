@@ -162,7 +162,7 @@
                                     {% if request.user.role == 'ADMIN' or request.user.is_superuser %}
                                         {% if p.user.is_active %}
                                             {% if p.user.id != request.user.id %}
-                                            <form method="POST" action="{% url 'toggle_usuario_activo' p.user.id %}" class="inline">
+                                            <form method="POST" action="{% url 'toggle_usuario_activo' p.user.id %}" class="inline" onsubmit="event.preventDefault(); const f = this; Swal.fire({ title: '¿Pausar acceso?', text: 'El usuario {{ p.get_nombre_completo|escapejs }} no podrá iniciar sesión hasta ser reactivado.', icon: 'warning', showCancelButton: true, confirmButtonText: 'Sí, pausar', cancelButtonText: 'Cancelar', confirmButtonColor: '#e11d48', customClass: { popup: 'rounded-[24px]' } }).then(r => { if (r.isConfirmed) f.submit(); });">
                                                 {% csrf_token %}
                                                 <input type="hidden" name="accion" value="pausar">
                                                 <button type="submit" class="btn-action-icon btn-action-icon-danger" title="Pausar Acceso">

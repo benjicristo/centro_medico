@@ -478,28 +478,11 @@ Sedes y Clínicas
                         </label>
                     </div>
 
-                    <!-- Captcha / Desafío de Seguridad Aritmético -->
-                    <div class="security-challenge-box" id="security-box">
-                        <div class="flex items-center gap-3">
-                            <div class="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm border border-primary/10">
-                                <i class="fa-solid fa-shield-halved"></i>
-                            </div>
-                            <div>
-                                <h4 class="text-xs font-black text-title-custom m-0 uppercase tracking-wide">Filtro de Seguridad Obligatorio</h4>
-                                <p class="text-[10px] text-muted-custom font-medium m-0">Introduzca el resultado matemático para habilitar el guardado de datos.</p>
-                            </div>
-                        </div>
-                        <div class="flex items-center gap-3 mt-1">
-                            <span id="security-question" class="text-sm font-extrabold text-title-custom">Suma: ? + ? =</span>
-                            <input type="number" id="security-answer" class="form-input w-24 px-3 py-2 rounded-xl text-center font-extrabold text-sm" placeholder="?" required>
-                            <span id="security-status" class="text-xs font-bold text-muted-custom flex items-center gap-1"></span>
-                        </div>
-                    </div>
                 </div>
                 
                 <div class="modal-footer border-t px-4 sm:px-6 py-4 flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 bg-slate-500/5">
                     <button type="button" class="w-full sm:w-auto btn btn-outline-secondary px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider border-card text-subtitle-custom" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" id="btn-submit" class="w-full sm:w-auto btn btn-primary px-5 py-2.5 rounded-2xl text-xs font-black uppercase tracking-wider border-0 shadow-md flex items-center justify-center" disabled>
+                    <button type="submit" id="btn-submit" class="w-full sm:w-auto btn btn-primary px-5 py-2.5 rounded-2xl text-xs font-black uppercase tracking-wider border-0 shadow-md flex items-center justify-center">
                         <i class="fa-solid fa-cloud-arrow-up mr-2"></i> Guardar Sede
                     </button>
                 </div>
@@ -678,32 +661,6 @@ Sedes y Clínicas
         }
 
 
-        // --- 4. FILTRO DE SEGURIDAD ARITMÉTICO ---
-        const securityBox = $('#security-box');
-        const securityQuestion = $('#security-question');
-        const securityAnswer = $('#security-answer');
-        const securityStatus = $('#security-status');
-        const btnSubmit = $('#btn-submit');
-        
-        const num1 = Math.floor(Math.random() * 10) + 1;
-        const num2 = Math.floor(Math.random() * 10) + 1;
-        const correctAnswer = num1 + num2;
-        
-        securityQuestion.text(`Operación de Filtro: ${num1} + ${num2} =`);
-        
-        securityAnswer.on('input', function() {
-            const ans = parseInt($(this).val());
-            if (ans === correctAnswer) {
-                securityBox.removeClass('failed').addClass('verified');
-                securityStatus.html('<i class="fa-solid fa-circle-check text-emerald-500 text-sm"></i> Correcto');
-                btnSubmit.prop('disabled', false);
-            } else {
-                securityBox.removeClass('verified').addClass('failed');
-                securityStatus.html('<i class="fa-solid fa-circle-xmark text-rose-500 text-sm"></i> Incorrecto');
-                btnSubmit.prop('disabled', true);
-            }
-        });
-        
         // --- CONTROLADOR DE INFRAESTRUCTURA DE PISOS (GUIADO) ---
         const $inputNumPisosReal = $('#id_numero_pisos');
         const $panelPisosSup = $('#panel-pisos-superiores');
