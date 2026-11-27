@@ -336,8 +336,26 @@
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div class="md:col-span-3">
-                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Correo Electrónico (Para verificación y tickets digitales)</label>
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom m-0">Correo Electrónico (Para verificación y tickets digitales)</label>
+                        {% if edit_mode and persona_obj and persona_obj.user %}
+                            {% if persona_obj.user.email_verificado %}
+                                <span class="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                                    <i class="fa-solid fa-circle-check"></i> Verificado
+                                </span>
+                            {% else %}
+                                <span class="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                                    <i class="fa-solid fa-clock"></i> No verificado
+                                </span>
+                            {% endif %}
+                        {% endif %}
+                    </div>
                     {{ form.email }}
+                    {% if edit_mode and persona_obj and persona_obj.user and persona_obj.user.email_verificado %}
+                        <span class="text-[10px] text-amber-600 dark:text-amber-400 font-semibold mt-1 block">
+                            <i class="fa-solid fa-shield-halved mr-1"></i> Si modifica este correo, se retirará la verificación actual por seguridad y deberá confirmarse nuevamente.
+                        </span>
+                    {% endif %}
                     {% if form.email.errors %}<span class="text-xs text-rose-500 font-semibold">{{ form.email.errors.0 }}</span>{% endif %}
                 </div>
                 <div>

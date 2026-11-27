@@ -4,6 +4,20 @@ from django.db import models
 from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin, BaseUserManager
 from django.utils import timezone
 
+# Genera un correo provisional único para pacientes sin correo registrado
+def generar_email_provisional_paciente(numero_documento=None, exclude_user_id=None):
+    ci_clean = re.sub(r'[^0-9a-zA-Z]', '', str(numero_documento or '')).lower()
+    if ci_clean:
+        base_email = f"paciente{ci_clean}@centroescobar.com"
+        qs = CustomUser.objects.filter(email=base_email)
+        if exclude_user_id:
+            qs = qs.exclude(pk=exclude_user_id)
+        if not qs.exists():
+            return base_email
+        return f"paciente{ci_clean}_{uuid.uuid4().hex[:4]}@centroescobar.com"
+    return f"paciente_{uuid.uuid4().hex[:10]}@centroescobar.com"
+
+
 # Administrador de usuarios personalizados (CustomUserManager)
 class CustomUserManager(BaseUserManager):
     def create_user(self, email=None, password=None, **extra_fields):
@@ -39,7 +53,6 @@ class CustomUser(AbstractBaseUser, PermissionsMixin):
         RECEPCIONISTA = 'RECEPCIONISTA', 'Recepcionista'
         ENFERMERIA = 'ENFERMERIA', 'Enfermería'
         MEDICO = 'MEDICO', 'Médico'
-        FARMACEUTICO = 'FARMACEUTICO', 'Farmacéutico'
         PACIENTE = 'PACIENTE', 'Paciente'
 
     id = models.BigAutoField(primary_key=True, db_column='idUsuario')
@@ -66,18 +79,28 @@ class CustomUser(AbstractBaseUser, PermissionsMixin):
         verbose_name_plural = 'Usuarios'
 
     def save(self, *args, **kwargs):
+        update_fields = kwargs.get('update_fields')
+
         if not self.email and self.role == self.Roles.PACIENTE:
             ci = None
             if hasattr(self, 'persona') and self.persona and self.persona.numero_documento:
-                ci = re.sub(r'[^0-9a-zA-Z]', '', str(self.persona.numero_documento)).lower()
-            if ci:
-                self.email = f"paciente{ci}@centroescobar.com"
-            else:
-                self.email = f"paciente_{uuid.uuid4().hex[:10]}@centroescobar.com"
-        
+                ci = self.persona.numero_documento
+            self.email = generar_email_provisional_paciente(ci, exclude_user_id=self.pk)
+
         if self.email:
             self.email = self.email.lower().strip()
-            
+
+        # Si el correo de un usuario existente cambia, invalidar la verificación previa por seguridad
+        if self.pk is not None and not self._state.adding and (update_fields is None or 'email' in update_fields):
+            old_email = CustomUser.objects.filter(pk=self.pk).values_list('email', flat=True).first()
+            if old_email is not None and old_email.lower().strip() != (self.email or '').lower().strip():
+                self.email_verificado = False
+                self.fecha_verificacion_email = None
+                if update_fields is not None:
+                    fields_set = set(update_fields)
+                    fields_set.update({'email', 'email_verificado', 'fecha_verificacion_email'})
+                    kwargs['update_fields'] = list(fields_set)
+
         super().save(*args, **kwargs)
 
     def __str__(self):

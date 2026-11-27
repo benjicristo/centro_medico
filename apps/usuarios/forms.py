@@ -40,7 +40,6 @@ class PersonalClinicaForm(forms.ModelForm):
             (CustomUser.Roles.MEDICO, 'Médico Especialista'),
             (CustomUser.Roles.RECEPCIONISTA, 'Recepcionista'),
             (CustomUser.Roles.ENFERMERIA, 'Enfermería'),
-            (CustomUser.Roles.FARMACEUTICO, 'Farmacéutico'),
         ],
         widget=forms.Select(attrs={
             'class': 'form-select m3-input w-full',
@@ -366,6 +365,9 @@ class PacienteClinicaForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         if self.instance and getattr(self.instance, 'pk', None):
+            user = getattr(self.instance, 'user', None)
+            if user:
+                self.initial.setdefault('email', user.email)
             if getattr(self.instance, 'fecha_nacimiento', None):
                 self.initial['fecha_nacimiento'] = self.instance.fecha_nacimiento.strftime('%Y-%m-%d')
             if getattr(self.instance, 'numero_documento', None) and not self.initial.get('password'):

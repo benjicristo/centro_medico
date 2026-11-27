@@ -137,13 +137,16 @@
                             <div class="flex items-center justify-end gap-1.5">
                                 {% if estado_actual == 'papelera' %}
                                     {% if request.user.role == 'ADMIN' or request.user.is_superuser %}
-                                    <form method="POST" action="{% url 'toggle_usuario_activo' p.user.id %}" class="inline">
-                                        {% csrf_token %}
-                                        <input type="hidden" name="accion" value="restaurar">
-                                        <button type="submit" class="btn-action-icon btn-action-icon-success" title="Restaurar Personal desde Papelera">
-                                            <i class="fa-solid fa-trash-arrow-up"></i>
-                                        </button>
-                                    </form>
+                                    <button type="button"
+                                            class="btn-action-icon btn-action-icon-success btn-restaurar-personal"
+                                            data-url="{% url 'toggle_usuario_activo' p.user.id %}"
+                                            data-nombre="{{ p.get_nombre_completo|title }}"
+                                            data-rol="{{ p.user.get_role_display }}"
+                                            data-ci="{{ p.get_documento_formateado }}"
+                                            data-email="{{ p.user.email }}"
+                                            title="Restaurar Personal desde Papelera">
+                                        <i class="fa-solid fa-trash-arrow-up"></i>
+                                    </button>
                                     {% endif %}
                                 {% else %}
                                     <a href="{% url 'detalle_usuario' p.id %}" 
@@ -176,13 +179,16 @@
                                                 </button>
                                             </form>
                                             {% if p.user.id != request.user.id %}
-                                            <form method="POST" action="{% url 'toggle_usuario_activo' p.user.id %}" class="inline" onsubmit="return confirm('¿Mover a este usuario a la papelera?');">
-                                                {% csrf_token %}
-                                                <input type="hidden" name="accion" value="eliminar">
-                                                <button type="submit" class="btn-action-icon btn-action-icon-danger" title="Mover a Papelera">
-                                                    <i class="fa-solid fa-trash-can"></i>
-                                                </button>
-                                            </form>
+                                            <button type="button"
+                                                    class="btn-action-icon btn-action-icon-danger btn-mover-papelera-personal"
+                                                    data-url="{% url 'toggle_usuario_activo' p.user.id %}"
+                                                    data-nombre="{{ p.get_nombre_completo|title }}"
+                                                    data-rol="{{ p.user.get_role_display }}"
+                                                    data-ci="{{ p.get_documento_formateado }}"
+                                                    data-email="{{ p.user.email }}"
+                                                    title="Mover a Papelera">
+                                                <i class="fa-solid fa-trash-can"></i>
+                                            </button>
                                             {% endif %}
                                         {% endif %}
                                     {% endif %}
@@ -193,6 +199,132 @@
                     {% endfor %}
                 </tbody>
             </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block modals %}
+<!-- ==================== MODAL: MOVER PERSONAL A PAPELERA ==================== -->
+<div class="modal fade" id="modalMoverPapeleraPersonal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-[28px] bg-card border border-card shadow-2xl overflow-hidden">
+            <div class="p-4 sm:p-5 border-b border-card flex items-center justify-between bg-rose-500/10">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center text-sm shrink-0">
+                        <i class="fa-solid fa-trash-can"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-black text-rose-600 dark:text-rose-400 uppercase tracking-wider m-0">
+                            Mover a la Papelera
+                        </h3>
+                        <span class="text-[10px] font-bold text-muted-custom uppercase">Confirmación de borrado lógico</span>
+                    </div>
+                </div>
+                <button type="button" class="w-8 h-8 rounded-xl flex items-center justify-center text-muted-custom hover:text-title-custom hover:bg-slate-500/10 border-0 bg-transparent transition-colors cursor-pointer" data-bs-dismiss="modal" aria-label="Cerrar">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="form-mover-papelera-personal" method="POST" action="" class="p-4 sm:p-5 space-y-4">
+                {% csrf_token %}
+                <input type="hidden" name="accion" value="eliminar">
+
+                <div class="p-3.5 rounded-xl bg-slate-500/5 border border-card space-y-2 text-xs">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-muted-custom font-semibold">Personal:</span>
+                        <strong id="papelera-personal-nombre" class="text-title-custom text-right"></strong>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-muted-custom font-semibold">Rol:</span>
+                        <span id="papelera-personal-rol" class="badge bg-primary-rgba text-primary text-[10px] font-black py-0.5 px-2.5 rounded-full border border-primary/10 uppercase"></span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-muted-custom font-semibold">C.I. / Documento:</span>
+                        <span id="papelera-personal-ci" class="font-bold text-subtitle-custom"></span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-muted-custom font-semibold">Correo:</span>
+                        <span id="papelera-personal-email" class="text-muted-custom font-mono text-[11px] truncate"></span>
+                    </div>
+                </div>
+
+                <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs flex items-start gap-2.5">
+                    <i class="fa-solid fa-triangle-exclamation text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5"></i>
+                    <p class="m-0 leading-relaxed text-[11px] text-subtitle-custom">
+                        Este usuario será enviado a la <strong class="text-title-custom">Papelera</strong>. Su historial clínico y registros de auditoría se conservarán intactos y un Administrador podrá restaurarlo cuando lo necesite.
+                    </p>
+                </div>
+
+                <div class="pt-3 border-t border-card flex flex-col-reverse sm:flex-row items-center justify-end gap-2">
+                    <button type="button" class="w-full sm:w-auto btn btn-outline-secondary px-4 py-2 rounded-xl text-xs font-bold" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="w-full sm:w-auto btn btn-danger px-5 py-2 rounded-xl text-xs font-black uppercase shadow-md flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-trash-can"></i> Confirmar y Mover
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== MODAL: RESTAURAR PERSONAL DESDE PAPELERA ==================== -->
+<div class="modal fade" id="modalRestaurarPersonal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-[28px] bg-card border border-card shadow-2xl overflow-hidden">
+            <div class="p-4 sm:p-5 border-b border-card flex items-center justify-between bg-emerald-500/10">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-sm shrink-0">
+                        <i class="fa-solid fa-trash-arrow-up"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-black text-emerald-600 dark:text-emerald-400 uppercase tracking-wider m-0">
+                            Restaurar Personal
+                        </h3>
+                        <span class="text-[10px] font-bold text-muted-custom uppercase">Recuperar desde la Papelera</span>
+                    </div>
+                </div>
+                <button type="button" class="w-8 h-8 rounded-xl flex items-center justify-center text-muted-custom hover:text-title-custom hover:bg-slate-500/10 border-0 bg-transparent transition-colors cursor-pointer" data-bs-dismiss="modal" aria-label="Cerrar">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="form-restaurar-personal" method="POST" action="" class="p-4 sm:p-5 space-y-4">
+                {% csrf_token %}
+                <input type="hidden" name="accion" value="restaurar">
+
+                <div class="p-3.5 rounded-xl bg-slate-500/5 border border-card space-y-2 text-xs">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-muted-custom font-semibold">Personal:</span>
+                        <strong id="restaurar-personal-nombre" class="text-title-custom text-right"></strong>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-muted-custom font-semibold">Rol:</span>
+                        <span id="restaurar-personal-rol" class="badge bg-primary-rgba text-primary text-[10px] font-black py-0.5 px-2.5 rounded-full border border-primary/10 uppercase"></span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-muted-custom font-semibold">C.I. / Documento:</span>
+                        <span id="restaurar-personal-ci" class="font-bold text-subtitle-custom"></span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-muted-custom font-semibold">Correo:</span>
+                        <span id="restaurar-personal-email" class="text-muted-custom font-mono text-[11px] truncate"></span>
+                    </div>
+                </div>
+
+                <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs flex items-start gap-2.5">
+                    <i class="fa-solid fa-circle-info text-emerald-600 dark:text-emerald-400 flex-shrink-0 mt-0.5"></i>
+                    <p class="m-0 leading-relaxed text-[11px] text-subtitle-custom">
+                        ¿Desea restaurar a este usuario? Volverá a la nómina operativa en estado <strong class="text-title-custom">Pausado</strong> para que pueda revisar sus datos y reactivar su acceso cuando corresponda.
+                    </p>
+                </div>
+
+                <div class="pt-3 border-t border-card flex flex-col-reverse sm:flex-row items-center justify-end gap-2">
+                    <button type="button" class="w-full sm:w-auto btn btn-outline-secondary px-4 py-2 rounded-xl text-xs font-bold" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="w-full sm:w-auto btn btn-success px-5 py-2 rounded-xl text-xs font-black uppercase shadow-md flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-trash-arrow-up"></i> Confirmar y Restaurar
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 </div>
@@ -218,6 +350,30 @@
             columnDefs: [
                 { orderable: false, targets: 6 }
             ]
+        });
+
+        $(document).on('click', '.btn-mover-papelera-personal', function() {
+            const btn = $(this);
+            document.getElementById('papelera-personal-nombre').textContent = btn.attr('data-nombre') || '';
+            document.getElementById('papelera-personal-rol').textContent = btn.attr('data-rol') || '';
+            document.getElementById('papelera-personal-ci').textContent = btn.attr('data-ci') || 'Sin Documento';
+            document.getElementById('papelera-personal-email').textContent = btn.attr('data-email') || '';
+            document.getElementById('form-mover-papelera-personal').action = btn.attr('data-url') || '';
+
+            const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalMoverPapeleraPersonal'));
+            modal.show();
+        });
+
+        $(document).on('click', '.btn-restaurar-personal', function() {
+            const btn = $(this);
+            document.getElementById('restaurar-personal-nombre').textContent = btn.attr('data-nombre') || '';
+            document.getElementById('restaurar-personal-rol').textContent = btn.attr('data-rol') || '';
+            document.getElementById('restaurar-personal-ci').textContent = btn.attr('data-ci') || 'Sin Documento';
+            document.getElementById('restaurar-personal-email').textContent = btn.attr('data-email') || '';
+            document.getElementById('form-restaurar-personal').action = btn.attr('data-url') || '';
+
+            const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalRestaurarPersonal'));
+            modal.show();
         });
     });
 </script>

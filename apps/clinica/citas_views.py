@@ -10,6 +10,7 @@ except ImportError:
     qrcode = None
 
 from django.shortcuts import render, redirect, get_object_or_404
+from django.urls import reverse
 from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_POST
 from django.contrib import messages
@@ -31,7 +32,7 @@ from .models import (
     CentroMedico, Consultorio, HorarioMedico, HorarioNoDisponible,
     TicketConfig, CitaMedica, Especialidad, MedicoEspecialidad
 )
-from .helpers import obtener_sede_activa
+from .helpers import obtener_sede_activa, obtener_host_qr, obtener_url_qr, generar_ticket_png
 
 
 def formatear_dias_semana_cns(dias_list):
@@ -110,7 +111,7 @@ def obtener_paciente_activo(request):
         paciente_id = request.session.get('agenda_paciente_id')
 
     if paciente_id:
-        p_user = CustomUser.objects.filter(id=paciente_id, role=CustomUser.Roles.PACIENTE, is_active=True, eliminado=False).select_related('persona').first()
+        p_user = CustomUser.objects.filter(id=paciente_id, role=CustomUser.Roles.PACIENTE, eliminado=False).select_related('persona').first()
         if p_user:
             p_obj = getattr(p_user, 'persona', None)
             paciente_dict = {
@@ -612,7 +613,7 @@ def api_buscar_pacientes(request):
     if len(q) < 2:
         return JsonResponse({'ok': True, 'pacientes': []})
 
-    qs = CustomUser.objects.filter(role=CustomUser.Roles.PACIENTE, is_active=True, eliminado=False).select_related('persona')
+    qs = CustomUser.objects.filter(role=CustomUser.Roles.PACIENTE, eliminado=False).select_related('persona')
     
     # Filtrar por documento, nombres o apellidos
     qs = qs.filter(
@@ -1375,13 +1376,9 @@ def cita_ticket_view(request, codigo_cita):
     config_ticket = TicketConfig.get_solo()
     sede = cita.consultorio.centro_medico if (cita.consultorio and cita.consultorio.centro_medico) else obtener_sede_activa(request)
 
-    # Generar URL del QR
-    scheme = getattr(request, 'scheme', 'http')
-    try:
-        host = request.get_host()
-    except Exception:
-        host = 'localhost:8000'
-    qr_url = f"{scheme}://{host}/clinica/citas/verificar/{cita.codigo_cita}/"
+    # Generar URL del QR (soporta devtunnels.ms, proxies, dominios públicos y fallback a IP local LAN)
+    path_verif = reverse('cita_verificar_qr_view', kwargs={'codigo_cita': cita.codigo_cita})
+    qr_url = obtener_url_qr(request, path_verif)
 
     # Generar imagen QR en Base64
     qr_base64 = ""
@@ -1411,6 +1408,36 @@ def cita_ticket_view(request, codigo_cita):
         'hoy_str': timezone.localtime(timezone.now()).strftime('%d/%m/%Y %H:%M')
     }
     return render(request, 'clinica/citas/ticket_impresion.html', context)
+
+
+def cita_ticket_png_view(request, codigo_cita):
+    """
+    Descarga directamente la imagen PNG del ticket de atención médica térmica.
+    Permite guardarlo en el teléfono, imprimirlo o compartirlo por WhatsApp.
+    """
+    cita = get_object_or_404(
+        CitaMedica.objects.select_related('paciente__persona', 'medico__persona', 'consultorio', 'consultorio__centro_medico'),
+        codigo_cita=codigo_cita
+    )
+
+    user = request.user
+    if user.is_authenticated and getattr(user, 'role', None) == CustomUser.Roles.PACIENTE and cita.paciente_id != user.id:
+        messages.error(request, 'No tiene autorización para descargar este comprobante.')
+        return redirect('dashboard')
+
+    config_ticket = TicketConfig.get_solo()
+    sede = cita.consultorio.centro_medico if (cita.consultorio and cita.consultorio.centro_medico) else obtener_sede_activa(request)
+    
+    path_verif = reverse('cita_verificar_qr_view', kwargs={'codigo_cita': cita.codigo_cita})
+    qr_url = obtener_url_qr(request, path_verif)
+
+    png_buffer = generar_ticket_png(cita, config_ticket=config_ticket, sede=sede, qr_url=qr_url, request=request)
+    
+    filename = f"Ficha_Medica_{cita.numero_ficha:02d}_{cita.codigo_cita}.png"
+    response = HttpResponse(png_buffer.getvalue(), content_type='image/png')
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    response['Content-Length'] = len(png_buffer.getvalue())
+    return response
 
 
 # ==============================================================================
@@ -1455,14 +1482,59 @@ def cita_verificar_qr_view(request, codigo_cita):
             return redirect('cita_verificar_qr_view', codigo_cita=cita.codigo_cita)
 
     config_ticket = TicketConfig.get_solo()
+    sede = cita.consultorio.centro_medico if (cita.consultorio and cita.consultorio.centro_medico) else obtener_sede_activa(request)
     hoy = timezone.localdate()
     es_hoy = (cita.fecha == hoy)
+    dias_restantes = (cita.fecha - hoy).days
+
+    paciente_nombre = cita.paciente.persona.get_nombre_completo() if (hasattr(cita.paciente, 'persona') and cita.paciente.persona) else cita.paciente.email
+    paciente_iniciales = "".join([part[0].upper() for part in paciente_nombre.split()[:2]]) or "PA"
+
+    # Datos institucionales para guiar al paciente
+    sede_nombre = getattr(sede, 'nombre', None) or config_ticket.titulo or 'Centro Médico Escóbar'
+    sede_direccion = getattr(sede, 'direccion', None) or ''
+    sede_telefono = getattr(sede, 'telefono', None) or getattr(config_ticket, 'telefono', '')
+    sede_nit = getattr(sede, 'nit', None) or ''
+    
+    # Enlace a Google Maps para navegación GPS directa
+    from urllib.parse import quote_plus, urlencode
+    maps_url = f"https://www.google.com/maps/search/?api=1&query={quote_plus(sede_direccion)}" if sede_direccion else None
+
+    # Enlace directo para añadir a Google Calendar desde el móvil
+    google_cal_url = None
+    try:
+        start_dt = datetime.combine(cita.fecha, cita.hora_inicio)
+        end_dt = datetime.combine(cita.fecha, cita.hora_fin)
+        dr_nombre = cita.medico.persona.get_nombre_completo() if (hasattr(cita.medico, 'persona') and cita.medico.persona) else str(cita.medico)
+        consultorio_nombre = f"{cita.consultorio.nombre} (Piso {cita.consultorio.piso})" if cita.consultorio else "Centro Médico"
+        
+        cal_params = {
+            'action': 'TEMPLATE',
+            'text': f"Ficha Médica #{cita.numero_ficha:02d} - {cita.tipo_atencion} - {sede_nombre}",
+            'dates': f"{start_dt.strftime('%Y%m%dT%H%M%S')}/{end_dt.strftime('%Y%m%dT%H%M%S')}",
+            'details': f"Cita Médica con Dr. {dr_nombre}.\nEspecialidad: {cita.tipo_atencion}.\nConsultorio: {consultorio_nombre}.\nDirección: {sede_direccion}.\nCódigo de cita: {cita.codigo_cita}.",
+            'location': f"{sede_nombre}, {consultorio_nombre}, {sede_direccion}",
+        }
+        google_cal_url = f"https://calendar.google.com/calendar/render?{urlencode(cal_params)}"
+    except Exception:
+        google_cal_url = None
 
     context = {
         'cita': cita,
         'config': config_ticket,
+        'sede': sede,
+        'sede_nombre': sede_nombre,
+        'sede_direccion': sede_direccion,
+        'sede_telefono': sede_telefono,
+        'sede_nit': sede_nit,
+        'maps_url': maps_url,
         'es_personal': es_personal,
-        'es_hoy': es_hoy
+        'es_hoy': es_hoy,
+        'dias_restantes': dias_restantes,
+        'paciente_nombre': paciente_nombre,
+        'paciente_iniciales': paciente_iniciales,
+        'google_cal_url': google_cal_url,
+        'hoy_str': timezone.localtime(timezone.now()).strftime('%d/%m/%Y %H:%M')
     }
     return render(request, 'clinica/citas/verificar_qr.html', context)
 

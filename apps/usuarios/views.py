@@ -12,9 +12,14 @@ from django.utils import timezone
 from django.db import transaction
 from django.db.models import Count, Q
 
-from .models import Persona, CustomUser, ContactoEmergencia
+from .models import Persona, CustomUser, ContactoEmergencia, generar_email_provisional_paciente
 from .forms import PersonalClinicaForm
 from .decorators import requiere_roles
+from .email_service import (
+    email_verification_token_generator,
+    enviar_correo_verificacion,
+    es_correo_real_verificable,
+)
 from apps.clinica.helpers import obtener_sede_activa
 from apps.auditoria.services import registrar_log_auditoria
 from apps.auditoria.models import LogAuditoria
@@ -300,34 +305,44 @@ def registrar_paciente(request):
         form = PacienteClinicaForm(request.POST, request.FILES, instance=persona_obj)
         if form.is_valid():
             try:
+                email_cambio = False
+                estaba_verificado = False
                 with transaction.atomic():
-                    email = form.cleaned_data.get('email')
+                    email = (form.cleaned_data.get('email') or '').strip().lower()
                     password = form.cleaned_data.get('password')
                     telefono = form.cleaned_data.get('telefono_principal')
+                    ci_val = form.cleaned_data.get('numero_documento') or ''
 
                     if edit_mode:
+                        email_anterior = (user_obj.email or '').lower().strip()
+                        estaba_verificado = bool(user_obj.email_verificado)
                         if email:
-                            user_obj.email = email
+                            email_nuevo = email
+                        elif not email_anterior.endswith('@centroescobar.com'):
+                            email_nuevo = generar_email_provisional_paciente(ci_val, exclude_user_id=user_obj.pk)
+                        else:
+                            email_nuevo = email_anterior
+
+                        email_cambio = (email_nuevo != email_anterior)
+                        if email_cambio:
+                            user_obj.email = email_nuevo
+                            user_obj.email_verificado = False
+                            user_obj.fecha_verificacion_email = None
+                        elif user_obj.role == CustomUser.Roles.PACIENTE and email_nuevo.endswith('@centroescobar.com') and user_obj.email_verificado:
+                            user_obj.email_verificado = False
+                            user_obj.fecha_verificacion_email = None
+
                         if telefono:
                             user_obj.phone = telefono
                         if password:
                             user_obj.set_password(password)
                         user_obj.save()
                     else:
-                        ci_val = form.cleaned_data.get('numero_documento') or ''
                         default_pwd = password or ci_val or '12345'
                         if not email:
-                            import re
-                            import uuid
-                            ci_clean = re.sub(r'[^0-9a-zA-Z]', '', str(ci_val)).lower()
-                            if ci_clean:
-                                base_email = f"paciente{ci_clean}@centroescobar.com"
-                                if not CustomUser.objects.filter(email=base_email).exists():
-                                    email = base_email
-                                else:
-                                    email = f"paciente{ci_clean}_{uuid.uuid4().hex[:4]}@centroescobar.com"
+                            email = generar_email_provisional_paciente(ci_val)
                         user_obj = CustomUser.objects.create_user(
-                            email=email or None,
+                            email=email,
                             password=default_pwd,
                             role=CustomUser.Roles.PACIENTE,
                             phone=telefono,
@@ -359,28 +374,52 @@ def registrar_paciente(request):
                     elif edit_mode and hasattr(persona, 'contacto_emergencia'):
                         persona.contacto_emergencia.delete()
 
-                    # Si tiene correo electrónico real, enviar enlace de verificación
-                    if email and '@' in email and not email.endswith('@centroescobar.com') and not edit_mode:
-                        from .email_service import enviar_correo_verificacion
-                        enviar_correo_verificacion(request, user_obj)
-
                     # Auditoría
                     accion_log = LogAuditoria.Acciones.MODIFICACION if edit_mode else LogAuditoria.Acciones.CREACION
+                    metadatos_log = {'paciente_id': user_obj.id, 'ci': persona.numero_documento}
+                    if edit_mode and email_cambio:
+                        metadatos_log['email_modificado'] = True
+                        metadatos_log['verificacion_revocada'] = estaba_verificado
                     registrar_log_auditoria(
                         request,
                         accion=accion_log,
                         modulo='Usuarios - Registro de Pacientes',
                         descripcion=f"{'Modificó' if edit_mode else 'Registró'} al paciente {persona.get_nombre_completo()} (Doc: {persona.get_documento_formateado()})",
-                        metadatos={'paciente_id': user_obj.id, 'ci': persona.numero_documento}
+                        metadatos=metadatos_log
                     )
 
+                # Si tiene correo electrónico real nuevo o modificado, enviar enlace de verificación fuera de la transacción
+                correo_enviado = False
+                debe_enviar_verificacion = (not edit_mode or email_cambio) and es_correo_real_verificable(user_obj.email)
+                if debe_enviar_verificacion:
+                    correo_enviado, _ = enviar_correo_verificacion(request, user_obj)
+
+                if edit_mode and email_cambio:
+                    if debe_enviar_verificacion and correo_enviado:
+                        prefijo = "Por seguridad, se retiró la verificación anterior y se envió" if estaba_verificado else "Se envió"
+                        messages.success(
+                            request,
+                            f"Paciente '{persona.get_nombre_completo()}' modificado con éxito. {prefijo} un nuevo enlace de confirmación a {user_obj.email}."
+                        )
+                    elif debe_enviar_verificacion:
+                        prefijo = "Por seguridad, se retiró la verificación anterior y el" if estaba_verificado else "El"
+                        messages.success(
+                            request,
+                            f"Paciente '{persona.get_nombre_completo()}' modificado con éxito. {prefijo} nuevo correo quedó pendiente de verificación (no se pudo enviar el enlace en este momento)."
+                        )
+                    else:
+                        messages.success(
+                            request,
+                            f"Paciente '{persona.get_nombre_completo()}' modificado con éxito. El correo quedó marcado como no verificado."
+                        )
+                else:
                     messages.success(request, f"Paciente '{persona.get_nombre_completo()}' {'modificado' if edit_mode else 'registrado'} con éxito.")
 
-                    next_url = request.GET.get('next') or request.POST.get('next')
-                    if next_url == 'agenda':
-                        return redirect(f"{reverse('agenda_hub')}?paciente_id={user_obj.id}")
+                next_url = request.GET.get('next') or request.POST.get('next')
+                if next_url == 'agenda':
+                    return redirect(f"{reverse('agenda_hub')}?paciente_id={user_obj.id}")
 
-                    return redirect('gestion_pacientes')
+                return redirect('gestion_pacientes')
             except Exception as e:
                 messages.error(request, f"Error al procesar el registro del paciente: {str(e)}")
         else:
@@ -462,13 +501,21 @@ def registrar_personal(request):
         form = PersonalClinicaForm(request.POST, request.FILES, instance=persona_obj)
         if form.is_valid():
             try:
+                email_cambio = False
+                estaba_verificado = False
                 with transaction.atomic():
-                    email = form.cleaned_data['email']
+                    email = (form.cleaned_data['email'] or '').strip().lower()
                     password = form.cleaned_data.get('password')
                     role = form.cleaned_data['role']
                     telefono = form.cleaned_data.get('telefono_principal')
                     if edit_mode:
+                        email_anterior = (user_obj.email or '').lower().strip()
+                        estaba_verificado = bool(user_obj.email_verificado)
+                        email_cambio = (email != email_anterior)
                         user_obj.email = email
+                        if email_cambio:
+                            user_obj.email_verificado = False
+                            user_obj.fecha_verificacion_email = None
                         user_obj.role = role
                         if telefono:
                             user_obj.phone = telefono
@@ -508,6 +555,8 @@ def registrar_personal(request):
                         persona.contacto_emergencia.delete()
 
                     msg_log = f"Personal '{persona.get_nombre_completo()}' ({user_obj.get_role_display()}) {'modificado' if edit_mode else 'registrado'} con éxito."
+                    if edit_mode and email_cambio and estaba_verificado:
+                        msg_log += " Por seguridad, se retiró la verificación del correo modificado y deberá verificarse nuevamente."
                     messages.success(request, msg_log)
                     return redirect('gestion_usuarios')
             except Exception as e:
@@ -1037,15 +1086,14 @@ def verificar_correo_paciente(request, uidb64, token):
     Valida el token criptográfico enviado al correo del paciente para confirmar su dirección de email.
     """
     from django.utils.http import urlsafe_base64_decode
-    from django.contrib.auth.tokens import default_token_generator
-    
+
     try:
         uid = urlsafe_base64_decode(uidb64).decode()
         user = CustomUser.objects.get(pk=uid)
     except (TypeError, ValueError, OverflowError, CustomUser.DoesNotExist):
         user = None
 
-    if user and default_token_generator.check_token(user, token):
+    if user and not user.eliminado and email_verification_token_generator.check_token(user, token):
         user.email_verificado = True
         user.fecha_verificacion_email = timezone.now()
         user.save(update_fields=['email_verificado', 'fecha_verificacion_email'])

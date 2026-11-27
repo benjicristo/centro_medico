@@ -72,6 +72,15 @@
                     <a href="mailto:{{ persona.user.email }}" class="flex items-center gap-1.5 hover:text-primary transition-colors">
                         <i class="fa-solid fa-envelope text-primary"></i> {{ persona.user.email }}
                     </a>
+                    {% if persona.user.email_verificado %}
+                        <span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20" title="Correo verificado">
+                            <i class="fa-solid fa-circle-check"></i> Verificado
+                        </span>
+                    {% else %}
+                        <span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20" title="Correo no verificado">
+                            <i class="fa-solid fa-clock"></i> No verificado
+                        </span>
+                    {% endif %}
                     {% if persona.telefono_principal %}
                         <span class="text-slate-300 dark:text-slate-700 hidden sm:inline">•</span>
                         <a href="tel:{{ persona.telefono_principal }}" class="flex items-center gap-1.5 hover:text-primary transition-colors">

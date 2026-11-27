@@ -1,8 +1,13 @@
-from django.test import TestCase
+from django.test import TestCase, override_settings
+from django.core import mail
 from django.db import IntegrityError
 from django.urls import reverse
+from django.utils import timezone
 from apps.usuarios.models import CustomUser, Persona
 from apps.usuarios.forms import PersonalClinicaForm, PacienteClinicaForm
+from apps.usuarios.email_service import email_verification_token_generator
+from django.utils.http import urlsafe_base64_encode
+from django.utils.encoding import force_bytes
 
 class CustomUserModelTest(TestCase):
     def test_create_user_with_email(self):
@@ -264,4 +269,232 @@ class UsuarioSoftDeleteWorkflowTest(TestCase):
         form = PacienteClinicaForm(data=form_data)
         self.assertFalse(form.is_valid())
         self.assertIn('Ya existe un registro con este dato en la Papelera', str(form.errors['numero_documento']))
+
+    def test_trash_modal_rendered_instead_of_native_confirm_in_gestion_and_pacientes(self):
+        """Las vistas de personal y pacientes deben usar modales Bootstrap y no confirm() nativo."""
+        staff_user = CustomUser.objects.create_user(
+            email='staff_pausado@centroescobar.com',
+            password='password123',
+            role=CustomUser.Roles.MEDICO,
+            is_active=False
+        )
+        Persona.objects.create(
+            user=staff_user,
+            nombres='Carlos',
+            apellido_paterno='Gomez',
+            numero_documento='7654321'
+        )
+
+        resp_gestion = self.client.get(reverse('gestion_usuarios') + '?sede=todas')
+        self.assertEqual(resp_gestion.status_code, 200)
+        self.assertContains(resp_gestion, 'id="modalMoverPapeleraPersonal"')
+        self.assertContains(resp_gestion, 'btn-mover-papelera-personal')
+        self.assertNotContains(resp_gestion, "confirm('")
+
+        resp_pacientes = self.client.get(reverse('gestion_pacientes') + '?sede=todas')
+        self.assertEqual(resp_pacientes.status_code, 200)
+        self.assertContains(resp_pacientes, 'id="modalConfirmarPapeleraPaciente"')
+        self.assertNotContains(resp_pacientes, "confirm('")
+
+        resp_gestion_papelera = self.client.get(reverse('gestion_usuarios') + '?estado=papelera')
+        self.assertEqual(resp_gestion_papelera.status_code, 200)
+        self.assertContains(resp_gestion_papelera, 'id="modalRestaurarPersonal"')
+
+        resp_pacientes_papelera = self.client.get(reverse('gestion_pacientes') + '?estado=papelera')
+        self.assertEqual(resp_pacientes_papelera.status_code, 200)
+        self.assertContains(resp_pacientes_papelera, 'id="modalRestaurarPaciente"')
+
+
+class EmailVerificationResetTest(TestCase):
+    def setUp(self):
+        self.admin = CustomUser.objects.create_user(
+            email='admin_verif@centroescobar.com',
+            password='password123',
+            role=CustomUser.Roles.ADMIN
+        )
+        self.paciente_user = CustomUser.objects.create_user(
+            email='benjicristo99@gmail.com',
+            password='password123',
+            role=CustomUser.Roles.PACIENTE,
+            is_active=True,
+            email_verificado=True,
+            fecha_verificacion_email=timezone.now()
+        )
+        self.paciente_persona = Persona.objects.create(
+            user=self.paciente_user,
+            nombres='Cristofer',
+            apellido_paterno='Mamani',
+            tipo_documento='CI',
+            numero_documento='77889900',
+            genero='M',
+            fecha_nacimiento='1999-09-27'
+        )
+        self.medico_user = CustomUser.objects.create_user(
+            email='medico_verif@gmail.com',
+            password='password123',
+            role=CustomUser.Roles.MEDICO,
+            is_active=True,
+            email_verificado=True,
+            fecha_verificacion_email=timezone.now()
+        )
+        self.medico_persona = Persona.objects.create(
+            user=self.medico_user,
+            nombres='Carlos',
+            apellido_paterno='Mendoza',
+            tipo_documento='CI',
+            numero_documento='8473920',
+            genero='M',
+            fecha_nacimiento='1985-06-12',
+            departamento_residencia='LP'
+        )
+        self.client.login(email='admin_verif@centroescobar.com', password='password123')
+
+    def test_model_save_resets_verification_when_email_changes(self):
+        self.paciente_user.email = 'benjicristo999@gmail.com'
+        self.paciente_user.save()
+        self.paciente_user.refresh_from_db()
+        self.assertFalse(self.paciente_user.email_verificado)
+        self.assertIsNone(self.paciente_user.fecha_verificacion_email)
+
+        # Revertir al correo anterior tampoco restaura la verificación automáticamente
+        self.paciente_user.email = 'benjicristo99@gmail.com'
+        self.paciente_user.save(update_fields=['email'])
+        self.paciente_user.refresh_from_db()
+        self.assertFalse(self.paciente_user.email_verificado)
+        self.assertIsNone(self.paciente_user.fecha_verificacion_email)
+
+    def test_model_save_preserves_verification_when_email_unchanged(self):
+        fecha_orig = self.paciente_user.fecha_verificacion_email
+        self.paciente_user.email = 'BENJICRISTO99@gmail.com'
+        self.paciente_user.phone = '71122334'
+        self.paciente_user.save()
+        self.paciente_user.refresh_from_db()
+        self.assertTrue(self.paciente_user.email_verificado)
+        self.assertEqual(self.paciente_user.fecha_verificacion_email, fecha_orig)
+
+    @override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
+    def test_edit_patient_email_resets_verification_and_requires_reverification_on_revert(self):
+        url_edit = reverse('registrar_paciente') + f'?edit={self.paciente_persona.pk}'
+
+        # 1. Editar sin cambiar el correo mantiene el estado verificado y no reenvía enlace
+        resp_same = self.client.post(url_edit, {
+            'edit_id': self.paciente_persona.pk,
+            'nombres': 'Cristofer',
+            'apellido_paterno': 'Mamani',
+            'tipo_documento': 'CI',
+            'numero_documento': '77889900',
+            'genero': 'M',
+            'fecha_nacimiento': '1999-09-27',
+            'email': 'benjicristo99@gmail.com',
+            'telefono_principal': '71122334',
+            'password': '77889900',
+            'confirm_password': '77889900',
+        })
+        self.assertRedirects(resp_same, reverse('gestion_pacientes'))
+        self.paciente_user.refresh_from_db()
+        self.assertTrue(self.paciente_user.email_verificado)
+        self.assertEqual(len(mail.outbox), 0)
+
+        # 2. Editar correo verificado (benjicristo99 -> benjicristo999) quita la verificación y envía enlace nuevo
+        resp_change = self.client.post(url_edit, {
+            'edit_id': self.paciente_persona.pk,
+            'nombres': 'Cristofer',
+            'apellido_paterno': 'Mamani',
+            'tipo_documento': 'CI',
+            'numero_documento': '77889900',
+            'genero': 'M',
+            'fecha_nacimiento': '1999-09-27',
+            'email': 'benjicristo999@gmail.com',
+            'password': '77889900',
+            'confirm_password': '77889900',
+        })
+        self.assertRedirects(resp_change, reverse('gestion_pacientes'))
+        self.paciente_user.refresh_from_db()
+        self.assertEqual(self.paciente_user.email, 'benjicristo999@gmail.com')
+        self.assertFalse(self.paciente_user.email_verificado)
+        self.assertIsNone(self.paciente_user.fecha_verificacion_email)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ['benjicristo999@gmail.com'])
+
+        # 3. Verificar benjicristo999 con su token válido y comprobar un solo uso
+        uid = urlsafe_base64_encode(force_bytes(self.paciente_user.pk))
+        token_999 = email_verification_token_generator.make_token(self.paciente_user)
+        verify_url_999 = reverse('verificar_correo_paciente', kwargs={'uidb64': uid, 'token': token_999})
+        resp_verify = self.client.get(verify_url_999)
+        self.assertTemplateUsed(resp_verify, 'usuarios/verificacion_exitosa.html')
+        self.paciente_user.refresh_from_db()
+        self.assertTrue(self.paciente_user.email_verificado)
+        self.assertIsNotNone(self.paciente_user.fecha_verificacion_email)
+
+        # El mismo enlace ya consumido no puede reutilizarse
+        resp_reuse = self.client.get(verify_url_999)
+        self.assertTemplateUsed(resp_reuse, 'usuarios/verificacion_fallida.html')
+
+        # 4. Volver a ingresar el correo anterior (benjicristo99@gmail.com) debe pedir verificación de nuevo
+        mail.outbox.clear()
+        resp_revert = self.client.post(url_edit, {
+            'edit_id': self.paciente_persona.pk,
+            'nombres': 'Cristofer',
+            'apellido_paterno': 'Mamani',
+            'tipo_documento': 'CI',
+            'numero_documento': '77889900',
+            'genero': 'M',
+            'fecha_nacimiento': '1999-09-27',
+            'email': 'benjicristo99@gmail.com',
+            'password': '77889900',
+            'confirm_password': '77889900',
+        })
+        self.assertRedirects(resp_revert, reverse('gestion_pacientes'))
+        self.paciente_user.refresh_from_db()
+        self.assertEqual(self.paciente_user.email, 'benjicristo99@gmail.com')
+        self.assertFalse(self.paciente_user.email_verificado)
+        self.assertIsNone(self.paciente_user.fecha_verificacion_email)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ['benjicristo99@gmail.com'])
+
+        # El token anterior de benjicristo999 ya no sirve para benjicristo99
+        resp_old_token = self.client.get(verify_url_999)
+        self.assertTemplateUsed(resp_old_token, 'usuarios/verificacion_fallida.html')
+
+    @override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
+    def test_edit_patient_clear_email_assigns_provisional_and_unverifies(self):
+        url_edit = reverse('registrar_paciente') + f'?edit={self.paciente_persona.pk}'
+        resp = self.client.post(url_edit, {
+            'edit_id': self.paciente_persona.pk,
+            'nombres': 'Cristofer',
+            'apellido_paterno': 'Mamani',
+            'tipo_documento': 'CI',
+            'numero_documento': '77889900',
+            'genero': 'M',
+            'fecha_nacimiento': '1999-09-27',
+            'email': '',
+            'password': '77889900',
+            'confirm_password': '77889900',
+        })
+        self.assertRedirects(resp, reverse('gestion_pacientes'))
+        self.paciente_user.refresh_from_db()
+        self.assertTrue(self.paciente_user.email.endswith('@centroescobar.com'))
+        self.assertFalse(self.paciente_user.email_verificado)
+        self.assertIsNone(self.paciente_user.fecha_verificacion_email)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_edit_staff_email_resets_verification(self):
+        url_edit = reverse('registrar_personal') + f'?edit={self.medico_persona.pk}'
+        resp = self.client.post(url_edit, {
+            'edit_id': self.medico_persona.pk,
+            'nombres': 'Carlos',
+            'apellido_paterno': 'Mendoza',
+            'tipo_documento': 'CI',
+            'numero_documento': '8473920',
+            'genero': 'M',
+            'fecha_nacimiento': '1985-06-12',
+            'departamento_residencia': 'LP',
+            'role': CustomUser.Roles.MEDICO,
+            'email': 'medico_nuevo_verif@gmail.com',
+        })
+        self.assertRedirects(resp, reverse('gestion_usuarios'))
+        self.medico_user.refresh_from_db()
+        self.assertEqual(self.medico_user.email, 'medico_nuevo_verif@gmail.com')
+        self.assertFalse(self.medico_user.email_verificado)
+        self.assertIsNone(self.medico_user.fecha_verificacion_email)
 

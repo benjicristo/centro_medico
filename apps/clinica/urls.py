@@ -56,6 +56,7 @@ urlpatterns = [
     path('clinica/citas/programadas/', citas_views.citas_programadas, name='citas_programadas_alias'),
     path('clinica/citas/historial/', citas_views.citas_historial, name='citas_historial_alias'),
     path('clinica/citas/ticket/<str:codigo_cita>/', citas_views.cita_ticket_view, name='cita_ticket_view'),
+    path('clinica/citas/ticket/<str:codigo_cita>/png/', citas_views.cita_ticket_png_view, name='cita_ticket_png'),
     path('clinica/citas/verificar/<str:codigo_cita>/', citas_views.cita_verificar_qr_view, name='cita_verificar_qr_view'),
     path('clinica/pacientes/directorio/', citas_views.directorio_pacientes, name='directorio_pacientes'),
 

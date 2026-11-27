@@ -1,37 +1,56 @@
+{% load static %}
 <!DOCTYPE html>
-<html lang="es" data-theme="teal" data-mode="light" class="h-full">
+<html lang="es" data-theme="{{ request.COOKIES.cm_theme|default:'teal' }}" data-mode="light" class="h-full">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pase Digital Ficha Médica #{{ cita.numero_ficha|stringformat:"02d" }} - Centro Médico</title>
-    {% load static %}
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ficha #{{ cita.numero_ficha|stringformat:"02d" }} · {{ config.titulo|default:"Centro Médico Escóbar" }}</title>
     <link rel="icon" type="image/png" href="{% static 'img/icono.png' %}">
+    
+    <!-- Script: Garantiza Modo Claro Luminoso (Ticket Blanco Oficial) -->
+    <script>
+        (function() {
+            document.documentElement.setAttribute('data-mode', 'light');
+            function getCookie(name) {
+                const value = `; ${document.cookie}`;
+                const parts = value.split(`; ${name}=`);
+                if (parts.length === 2) return decodeURIComponent(parts.pop().split(';').shift());
+                return null;
+            }
+            const savedColor = localStorage.getItem('cm-theme') || getCookie('cm-theme') || getCookie('cm_theme') || 'teal';
+            document.documentElement.setAttribute('data-theme', savedColor);
+        })();
+    </script>
+
     <script src="{% static 'vendor/tailwind/tailwind.min.js' %}"></script>
     <link rel="stylesheet" href="{% static 'vendor/bootstrap/css/bootstrap.min.css' %}">
     <link rel="stylesheet" href="{% static 'vendor/fontawesome/css/all.min.css' %}">
     <link rel="stylesheet" href="{% static 'css/fonts.css' %}">
-    <link rel="stylesheet" href="{% static 'css/themes.css' %}?v=3.1.0">
-    <link rel="stylesheet" href="{% static 'css/base.css' %}?v=3.2.0">
+    <link rel="stylesheet" href="{% static 'css/themes.css' %}?v=3.8.0">
+    <link rel="stylesheet" href="{% static 'css/base.css' %}?v=3.8.0">
 </head>
-<body class="min-h-screen bg-slate-100 flex items-center justify-center p-3 sm:p-6 font-sans">
-    
-    <div class="max-w-md w-full bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden space-y-0">
+<body class="min-h-screen bg-slate-100/90 flex items-center justify-center p-3 font-sans selection:bg-teal-500 selection:text-white">
+
+    <!-- TARJETA LUMINOSA DE ATENCIÓN MÉDICA CON GUÍA COMPLETA PARA EL PACIENTE -->
+    <div class="w-full max-w-sm sm:max-w-md bg-card rounded-[28px] shadow-2xl shadow-slate-300/60 border border-card overflow-hidden transition-all duration-300">
         
-        <!-- Header -->
-        <div class="p-6 bg-gradient-to-br from-teal-700 to-teal-900 text-white text-center space-y-1">
-            <span class="text-[10px] font-bold uppercase tracking-widest bg-white/20 px-3 py-1 rounded-full inline-block">
+        <!-- 1. Cabecera Institucional Oficial -->
+        <div class="px-5 py-4 bg-primary text-white text-center shadow-sm">
+            <span class="text-[9px] font-black uppercase tracking-widest text-white/85 block">
                 Pase de Atención Médica Digital
             </span>
-            <h1 class="text-xl font-black uppercase tracking-wide m-0 pt-1">
+            <h1 class="text-base sm:text-lg font-black uppercase tracking-wide m-0 text-white leading-tight mt-0.5">
                 {{ config.titulo|default:"CENTRO MÉDICO ESCÓBAR" }}
             </h1>
-            <p class="text-xs text-teal-200 font-medium m-0">Código: <span class="font-mono font-bold">{{ cita.codigo_cita }}</span></p>
+            <p class="text-[11px] text-white/90 font-mono font-bold m-0 mt-1">
+                Código: <span class="bg-black/15 px-2 py-0.5 rounded-md tracking-wider">{{ cita.codigo_cita }}</span>
+            </p>
         </div>
 
         {% if messages %}
-        <div class="p-4 space-y-2">
+        <div class="p-3 bg-emerald-50 border-b border-emerald-100 space-y-1">
             {% for message in messages %}
-                <div class="p-3 rounded-2xl text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-2">
+                <div class="p-2 rounded-xl text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center gap-2">
                     <i class="fa-solid fa-circle-check text-emerald-600"></i>
                     <span>{{ message }}</span>
                 </div>
@@ -39,110 +58,199 @@
         </div>
         {% endif %}
 
-        <!-- Número de Ficha y Estado en Vivo -->
-        <div class="p-6 text-center space-y-4 border-b border-dashed border-slate-200">
-            <div>
-                <span class="text-[11px] font-extrabold uppercase tracking-widest text-slate-400 block">NÚMERO DE FICHA</span>
-                <span class="text-5xl font-black text-slate-900 tracking-tight block mt-1"># {{ cita.numero_ficha|stringformat:"02d" }}</span>
+        <!-- 2. Hero: Número de Ficha y Estado en Tiempo Real -->
+        <div class="px-5 pt-4 pb-3.5 text-center border-b border-dashed border-card">
+            <span class="text-[10px] font-extrabold uppercase tracking-widest text-muted-custom block">
+                NÚMERO DE FICHA
+            </span>
+            <div class="text-5xl font-black text-title-custom tracking-tight my-1">
+                # {{ cita.numero_ficha|stringformat:"02d" }}
             </div>
 
-            <!-- Badge de Estado en Vivo -->
-            <div>
+            <!-- Badge de Estado -->
+            <div class="mt-1.5">
                 {% if cita.estado == 'PROGRAMADA' %}
-                    <span class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-black bg-blue-100 text-blue-800 border border-blue-200 shadow-sm">
-                        <i class="fa-solid fa-clock"></i> CITA PROGRAMADA
+                    <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-black bg-sky-50 text-sky-700 border border-sky-200 shadow-sm">
+                        <i class="fa-solid fa-clock text-sky-600"></i> CITA PROGRAMADA
                     </span>
                 {% elif cita.estado == 'EN_ESPERA' %}
-                    <span class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-black bg-emerald-100 text-emerald-800 border border-emerald-300 shadow-sm animate-pulse">
-                        <i class="fa-solid fa-person-walking-arrow-right"></i> EN SALA DE ESPERA
+                    <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-black bg-emerald-50 text-emerald-700 border border-emerald-300 shadow-sm animate-pulse">
+                        <i class="fa-solid fa-circle-dot text-emerald-600"></i> EN SALA DE ESPERA
                     </span>
                 {% elif cita.estado == 'EN_ATENCION' %}
-                    <span class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-black bg-purple-100 text-purple-800 border border-purple-300 shadow-sm">
-                        <i class="fa-solid fa-stethoscope"></i> EN ATENCIÓN MÉDICA
+                    <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-black bg-purple-50 text-purple-700 border border-purple-200 shadow-sm">
+                        <i class="fa-solid fa-stethoscope text-purple-600"></i> EN ATENCIÓN MÉDICA
                     </span>
                 {% elif cita.estado == 'ATENDIDA' %}
-                    <span class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-black bg-slate-200 text-slate-700">
-                        <i class="fa-solid fa-check-double"></i> ATENCIÓN CONCLUIDA
+                    <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-black bg-slate-100 text-slate-700 border border-slate-200">
+                        <i class="fa-solid fa-check-double text-slate-600"></i> ATENCIÓN CONCLUIDA
                     </span>
                 {% elif cita.estado == 'CANCELADA' %}
-                    <span class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-black bg-rose-100 text-rose-800">
-                        <i class="fa-solid fa-ban"></i> CITA CANCELADA
+                    <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-black bg-rose-50 text-rose-700 border border-rose-200 shadow-sm">
+                        <i class="fa-solid fa-ban text-rose-600"></i> CITA CANCELADA
                     </span>
                 {% endif %}
             </div>
         </div>
 
-        <!-- Detalles de la Cita Médica -->
-        <div class="p-6 space-y-3 text-xs">
-            <div class="flex justify-between border-b pb-2 border-slate-100">
-                <span class="text-slate-500 font-semibold">Paciente:</span>
-                <span class="font-bold text-slate-900 text-right">{{ cita.paciente.persona.get_nombre_completo|default:cita.paciente.email }}</span>
+        <!-- 3. Lista de Datos Clave Clínicos -->
+        <div class="px-5 py-3 space-y-2 text-xs">
+            
+            <!-- Paciente -->
+            <div class="flex items-center justify-between gap-2 border-b border-card pb-1.5">
+                <span class="text-subtitle-custom font-semibold shrink-0">1. Paciente:</span>
+                <span class="font-black text-title-custom text-right truncate text-sm">
+                    {{ paciente_nombre }}
+                </span>
             </div>
-            <div class="flex justify-between border-b pb-2 border-slate-100">
-                <span class="text-slate-500 font-semibold">Documento:</span>
-                <span class="font-bold text-slate-900">{{ cita.paciente.persona.get_documento_formateado|default:"-" }}</span>
+
+            <!-- Documento -->
+            <div class="flex items-center justify-between gap-2 border-b border-card pb-1.5">
+                <span class="text-subtitle-custom font-semibold shrink-0">2. C.I. / Doc:</span>
+                <span class="font-bold text-title-custom font-mono">
+                    {{ cita.paciente.persona.get_documento_formateado|default:"-" }}
+                </span>
             </div>
-            <div class="flex justify-between border-b pb-2 border-slate-100">
-                <span class="text-slate-500 font-semibold">Servicio / Especialidad:</span>
-                <span class="font-bold text-teal-800 uppercase">{{ cita.tipo_atencion }}</span>
+
+            <!-- Servicio / Especialidad -->
+            <div class="flex items-center justify-between gap-2 border-b border-card pb-1.5">
+                <span class="text-subtitle-custom font-semibold shrink-0">3. Servicio:</span>
+                <span class="font-black text-primary uppercase text-right tracking-wide">
+                    {{ cita.tipo_atencion }}
+                </span>
             </div>
-            <div class="flex justify-between border-b pb-2 border-slate-100">
-                <span class="text-slate-500 font-semibold">Médico:</span>
-                <span class="font-bold text-slate-900">Dr. {{ cita.medico.persona.get_nombre_completo|default:cita.medico.email }}</span>
+
+            <!-- Médico -->
+            <div class="flex items-center justify-between gap-2 border-b border-card pb-1.5">
+                <span class="text-subtitle-custom font-semibold shrink-0">4. Médico:</span>
+                <span class="font-bold text-title-custom text-right truncate">
+                    Dr. {{ cita.medico.persona.get_nombre_completo|default:cita.medico.email }}
+                </span>
             </div>
+
+            <!-- Consultorio y Piso (Destacado) -->
             {% if cita.consultorio %}
-            <div class="flex justify-between border-b pb-2 border-slate-100 bg-teal-50/50 p-2 rounded-xl">
-                <span class="text-teal-900 font-semibold">Ubicación:</span>
-                <span class="font-black text-teal-800">{{ cita.consultorio.nombre }} (Piso {{ cita.consultorio.piso }})</span>
+            <div class="flex items-center justify-between gap-2 bg-primary-rgba px-3 py-1.5 rounded-xl border border-primary/20">
+                <span class="text-title-custom font-bold shrink-0">5. Consultorio:</span>
+                <span class="font-black text-primary text-right">
+                    {{ cita.consultorio.nombre }} (Piso {{ cita.consultorio.piso }})
+                </span>
             </div>
             {% endif %}
-            <div class="flex justify-between border-b pb-2 border-slate-100">
-                <span class="text-slate-500 font-semibold">Fecha de Atención:</span>
-                <span class="font-bold text-slate-900">{{ cita.fecha|date:"d/m/Y" }}</span>
+
+            <!-- Fecha de Atención -->
+            <div class="flex items-center justify-between gap-2 border-b border-card pb-1.5 pt-0.5">
+                <span class="text-subtitle-custom font-semibold shrink-0">6. Fecha Atención:</span>
+                <span class="font-bold text-title-custom">
+                    {{ cita.fecha|date:"d/m/Y" }}
+                </span>
             </div>
-            <div class="flex justify-between border-b pb-2 border-slate-100">
-                <span class="text-slate-500 font-semibold">Horario Asignado:</span>
-                <span class="font-black text-slate-900 text-sm">{{ cita.hora_inicio|time:"H:i" }} a {{ cita.hora_fin|time:"H:i" }}</span>
+
+            <!-- Horario Asignado -->
+            <div class="flex items-center justify-between gap-2 border-b border-card pb-1.5">
+                <span class="text-subtitle-custom font-semibold shrink-0">7. Horario:</span>
+                <span class="font-black text-title-custom text-sm">
+                    {{ cita.hora_inicio|time:"H:i" }} - {{ cita.hora_fin|time:"H:i" }}
+                </span>
             </div>
+
+            <!-- Sede Asignada -->
+            {% if sede_nombre %}
+            <div class="flex items-center justify-between gap-2 border-b border-card pb-1.5">
+                <span class="text-subtitle-custom font-semibold shrink-0">8. Sede Clínica:</span>
+                <span class="font-bold text-title-custom text-right truncate">
+                    {{ sede_nombre }}
+                </span>
+            </div>
+            {% endif %}
+
+            <!-- Dirección Física para Orientación del Paciente -->
+            {% if sede_direccion %}
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-card space-y-1">
+                <div class="flex items-start gap-1.5 text-subtitle-custom">
+                    <i class="fa-solid fa-location-dot text-primary text-xs mt-0.5 shrink-0"></i>
+                    <span class="text-[11px] font-semibold leading-tight text-title-custom">{{ sede_direccion }}</span>
+                </div>
+                {% if sede_telefono %}
+                <div class="flex items-center gap-1.5 text-[11px] text-muted-custom pt-0.5">
+                    <i class="fa-solid fa-phone text-primary text-[10px]"></i>
+                    <span>Telf: <a href="tel:{{ sede_telefono }}" class="text-primary font-bold hover:underline">{{ sede_telefono }}</a></span>
+                </div>
+                {% endif %}
+            </div>
+            {% endif %}
+
+            <!-- Check-in si ya se realizó -->
             {% if cita.fecha_confirmacion_llegada %}
-            <div class="flex justify-between pt-1 text-[11px] text-emerald-700 font-bold">
+            <div class="flex items-center justify-between text-[11px] text-emerald-800 font-bold bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl">
                 <span>Check-in en Recepción:</span>
                 <span>{{ cita.fecha_confirmacion_llegada|date:"d/m/Y H:i" }}</span>
             </div>
             {% endif %}
+
         </div>
 
-        <!-- ACCIÓN PARA EL PERSONAL DE RECEPCIÓN / MÉDICO (Check-in con 1 clic) -->
+        <!-- 4. Botones de Acción: Descargar PNG & Cómo Llegar GPS -->
+        <div class="px-5 py-3 bg-card-secondary border-t border-card space-y-2">
+            <div class="grid grid-cols-2 gap-2">
+                
+                <!-- Botón de Descarga PNG del Ticket -->
+                <a href="{% url 'cita_ticket_png' cita.codigo_cita %}" download class="btn btn-outline-primary py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition-all">
+                    <i class="fa-solid fa-file-image text-primary"></i> Descargar PNG
+                </a>
+
+                <!-- Botón de Navegación GPS (Google Maps) -->
+                {% if maps_url %}
+                <a href="{{ maps_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm text-subtitle-custom hover:text-primary active:scale-95 transition-all">
+                    <i class="fa-solid fa-map-location-dot text-primary"></i> Cómo Llegar
+                </a>
+                {% else %}
+                <button type="button" onclick="copiarCodigo('{{ cita.codigo_cita }}')" class="btn btn-outline-secondary py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm text-subtitle-custom">
+                    <i class="fa-regular fa-copy text-primary"></i> Copiar Código
+                </button>
+                {% endif %}
+
+            </div>
+        </div>
+
+        <!-- 5. Acción de Recepción (para Personal de Salud) -->
         {% if es_personal and cita.estado == 'PROGRAMADA' %}
-        <div class="p-6 bg-slate-50 border-t border-slate-200 text-center space-y-3">
-            <span class="text-[10px] uppercase font-bold text-slate-500 block">Acción de Control en Recepción</span>
+        <div class="p-4 bg-card-secondary border-t border-card text-center">
             <form method="POST">
                 {% csrf_token %}
                 <input type="hidden" name="accion" value="confirmar_llegada">
-                <button type="submit" class="btn btn-primary w-full py-3.5 rounded-2xl text-xs font-bold uppercase tracking-wider shadow-lg shadow-teal-700/20 flex items-center justify-center gap-2">
-                    <i class="fa-solid fa-user-check text-base"></i> Confirmar Llegada a Sala de Espera
+                <button type="submit" class="btn btn-primary w-full py-2.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-md flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-user-check"></i> Confirmar Llegada a Sala
                 </button>
             </form>
-            <p class="text-[11px] text-slate-500 m-0">Al confirmar, el médico verá en tiempo real que el paciente se encuentra aguardando en sala.</p>
         </div>
         {% elif not es_personal %}
-        <!-- Indicaciones para el Paciente -->
-        <div class="p-5 bg-slate-50 border-t border-slate-200 text-center space-y-2">
-            <p class="text-xs text-slate-600 m-0 font-medium">
-                {{ config.mensaje_pie|linebreaksbr }}
+        <!-- Instrucción al Paciente -->
+        <div class="px-5 py-3 bg-card-secondary border-t border-card text-center">
+            <p class="text-[11px] text-subtitle-custom m-0 font-medium leading-relaxed">
+                {{ config.mensaje_pie|default:"Favor presentarse 15 minutos antes de su horario. Presente este comprobante en recepción al llegar."|linebreaksbr }}
             </p>
         </div>
         {% endif %}
 
-        <!-- Footer -->
-        <div class="p-4 bg-slate-900 text-white text-center text-[10px] space-y-1">
-            <p class="m-0 text-slate-400">Centro Médico Escóbar · Sistema de Salud Digital</p>
+        <!-- 6. Footer con Hora de Emisión -->
+        <div class="py-2.5 px-4 bg-card border-t border-card text-center text-[10px] text-muted-custom space-y-0.5">
+            <p class="m-0 font-medium">Centro Médico Escóbar · Ficha de Atención Médica</p>
             {% if request.user.is_authenticated %}
-                <a href="{% url 'dashboard' %}" class="text-teal-400 font-bold hover:underline">Volver a mi Panel Principal</a>
+                <a href="{% url 'dashboard' %}" class="text-primary font-bold hover:underline">Ir al Panel Principal</a>
             {% endif %}
         </div>
 
     </div>
+
+    <!-- Script de copiado rápido -->
+    <script>
+        function copiarCodigo(texto) {
+            navigator.clipboard.writeText(texto).then(() => {
+                alert('¡Código copiado al portapapeles: ' + texto);
+            }).catch(() => {});
+        }
+    </script>
 
 </body>
 </html>

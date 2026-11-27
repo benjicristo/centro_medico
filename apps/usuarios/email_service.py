@@ -5,16 +5,52 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils.http import urlsafe_base64_encode
 from django.utils.encoding import force_bytes
-from django.contrib.auth.tokens import default_token_generator
+from django.contrib.auth.tokens import PasswordResetTokenGenerator
 
 logger = logging.getLogger(__name__)
+
+
+class EmailVerificationTokenGenerator(PasswordResetTokenGenerator):
+    """
+    Generador de tokens criptográficos para verificación de correo electrónico.
+    Vincula el token al correo actual y al estado/fecha de verificación para
+    invalidar enlaces antiguos cuando el correo cambia o ya fue verificado.
+    """
+    key_salt = "apps.usuarios.email_service.EmailVerificationTokenGenerator"
+
+    def _make_hash_value(self, user, timestamp):
+        login_timestamp = (
+            ""
+            if user.last_login is None
+            else user.last_login.replace(microsecond=0, tzinfo=None)
+        )
+        verif_timestamp = (
+            ""
+            if user.fecha_verificacion_email is None
+            else user.fecha_verificacion_email.replace(microsecond=0, tzinfo=None)
+        )
+        email_field = user.get_email_field_name()
+        email = (getattr(user, email_field, "") or "").lower().strip()
+        return f"{user.pk}{user.password}{login_timestamp}{timestamp}{email}{bool(user.email_verificado)}{verif_timestamp}"
+
+
+email_verification_token_generator = EmailVerificationTokenGenerator()
+
+
+def es_correo_real_verificable(email):
+    """
+    Determina si el correo corresponde a una dirección externa real (no provisional).
+    """
+    email_norm = (email or '').lower().strip()
+    return bool(email_norm and '@' in email_norm and not email_norm.endswith('@centroescobar.com'))
+
 
 def generar_enlace_verificacion(request, user):
     """
     Genera el enlace firmado y único para verificar el correo electrónico del paciente.
     """
     uid = urlsafe_base64_encode(force_bytes(user.pk))
-    token = default_token_generator.make_token(user)
+    token = email_verification_token_generator.make_token(user)
     path = reverse('verificar_correo_paciente', kwargs={'uidb64': uid, 'token': token})
     if request:
         return request.build_absolute_uri(path)
@@ -83,11 +119,9 @@ def enviar_ticket_cita_email(request, cita):
 
         asunto = f"Ficha Médica #{cita.numero_ficha:02d} - {cita.fecha.strftime('%d/%m/%Y')} {cita.hora_inicio.strftime('%H:%M')} | Centro Médico"
 
+        from apps.clinica.helpers import obtener_url_qr
         path_qr = reverse('cita_verificar_qr_view', kwargs={'codigo_cita': cita.codigo_cita})
-        if request:
-            url_verificacion_qr = request.build_absolute_uri(path_qr)
-        else:
-            url_verificacion_qr = f"http://localhost:8000{path_qr}"
+        url_verificacion_qr = obtener_url_qr(request, path_qr)
 
         contexto = {
             'cita': cita,
