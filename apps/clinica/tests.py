@@ -1,7 +1,10 @@
 from datetime import time, date, timedelta
 from django.test import TestCase
 from django.db import IntegrityError
-from .models import CentroMedico, Consultorio, TipoConsultorio, HorarioMedico, HorarioNoDisponible
+from .models import (
+    CentroMedico, CentroMedicoTelefono, Consultorio, TipoConsultorio,
+    HorarioMedico, HorarioNoDisponible, ReportHeaderConfig, TicketConfig
+)
 from .forms import HorarioMedicoForm, HorarioNoDisponibleForm, ConsultorioForm, CentroMedicoForm
 
 class ClinicaModelsTest(TestCase):
@@ -10,10 +13,10 @@ class ClinicaModelsTest(TestCase):
             nombre='Centro Médico Principal',
             nit='123456789',
             direccion='Av. Arce #123',
-            telefono='2222222',
             email='principal@medico.com',
             es_principal=True
         )
+        CentroMedicoTelefono.objects.create(centro_medico=self.centro_principal, numero='2222222', es_principal=True)
         self.tipo_general = TipoConsultorio.objects.create(
             centro_medico=self.centro_principal,
             nombre='Consulta General'
@@ -56,9 +59,9 @@ class ClinicaModelsTest(TestCase):
         # Crear otro centro medico
         centro_secundario = CentroMedico.objects.create(
             nombre='Sede Sur',
-            direccion='Calle 15 Calacoto',
-            telefono='2777777'
+            direccion='Calle 15 Calacoto'
         )
+        CentroMedicoTelefono.objects.create(centro_medico=centro_secundario, numero='2777777', es_principal=True)
         tipo_secundario = TipoConsultorio.objects.create(
             centro_medico=centro_secundario,
             nombre='Consulta General'
@@ -103,7 +106,6 @@ class ClinicaViewsTest(TestCase):
             nombre='Centro Médico Principal',
             nit='123456789',
             direccion='Av. Arce #123',
-            telefono='2222222',
             email='principal@medico.com',
             numero_pisos=3,
             total_salas=15,
@@ -112,7 +114,6 @@ class ClinicaViewsTest(TestCase):
         self.centro_secundario = CentroMedico.objects.create(
             nombre='Sede Sur',
             direccion='Calle 15 Calacoto',
-            telefono='2777777',
             es_principal=False
         )
         self.tipo_general = TipoConsultorio.objects.create(
@@ -538,11 +539,12 @@ class HorariosMedicosTest(TestCase):
         res_403 = self.client.post(url_guardar, data_ajena, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
         self.assertEqual(res_403.status_code, 403)
 
-        # Eliminar el turno creado
+        # Desactivar el turno creado (desactivación lógica en lugar de borrado físico)
         url_eliminar = reverse('horario_eliminar', args=[horario_creado.id])
         res_del = self.client.post(url_eliminar, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
         self.assertEqual(res_del.status_code, 200)
-        self.assertFalse(HorarioMedico.objects.filter(id=horario_creado.id).exists())
+        horario_creado.refresh_from_db()
+        self.assertFalse(horario_creado.activo)
 
     def test_horario_no_disponible_guardar_and_eliminar_ajax(self):
         self.client.login(email='admin_horario@test.com', password='pass123Password')
@@ -755,7 +757,6 @@ class EstructuraFisicaClinicaTest(TestCase):
             nombre='Clínica San Gabriel',
             nit='987654321',
             direccion='Av. Busch #500',
-            telefono='2244668',
             email='contacto@sangabriel.com',
             numero_pisos=2,
             total_salas=3,
@@ -829,7 +830,6 @@ class ClinicaSoftDeleteWorkflowTest(TestCase):
         self.sede = CentroMedico.objects.create(
             nombre='Sede Pruebas SoftDelete',
             direccion='Av. Pruebas 123',
-            telefono='2223334',
             numero_pisos=2,
             total_salas=5,
             activo=True
@@ -898,7 +898,6 @@ class ClinicaSoftDeleteWorkflowTest(TestCase):
         sub_sede = CentroMedico.objects.create(
             nombre='Sub-Sede Norte',
             direccion='Calle Norte 1',
-            telefono='2345678',
             activo=True
         )
         url_eliminar = reverse('clinica_sede_eliminar', kwargs={'pk': sub_sede.pk})
@@ -991,7 +990,6 @@ class Phase1AgendaSecurityAndAtomicityTest(TestCase):
         self.sede = CentroMedico.objects.create(
             nombre='Sede Fase1',
             direccion='Av. Test 1',
-            telefono='2222222',
             es_principal=True,
             activo=True
         )
@@ -1139,6 +1137,81 @@ class Phase1AgendaSecurityAndAtomicityTest(TestCase):
         # Verificar que el turno del lunes NO se modificó a las 15:00 (cero commits parciales)
         self.horario.refresh_from_db()
         self.assertEqual(self.horario.hora_fin, time(12, 0))
+
+
+class Phase2NormalizationAndORMTest(TestCase):
+    def setUp(self):
+        self.sede1 = CentroMedico.objects.create(nombre='Sede Uno', direccion='Av 1', es_principal=True, activo=True)
+        self.sede2 = CentroMedico.objects.create(nombre='Sede Dos', direccion='Av 2', es_principal=False, activo=True)
+        self.tipo1 = TipoConsultorio.objects.create(centro_medico=self.sede1, nombre='General 1', activo=True)
+        self.tipo2 = TipoConsultorio.objects.create(centro_medico=self.sede2, nombre='General 2', activo=True)
+        self.cons1 = Consultorio.objects.create(centro_medico=self.sede1, nombre='C101', piso=0, tipo=self.tipo1, activo=True)
+        self.cons2 = Consultorio.objects.create(centro_medico=self.sede2, nombre='C201', piso=0, tipo=self.tipo2, activo=True)
+        self.medico = User.objects.create_user(email='med_p2@test.com', password='password123', role='MEDICO', is_active=True)
+        self.paciente = User.objects.create_user(email='pac_p2@test.com', password='password123', role='PACIENTE', is_active=True)
+
+    def test_centromedico_form_normalizes_telefonos(self):
+        form = CentroMedicoForm(data={
+            'nombre': 'Sede Nueva FN1',
+            'direccion': 'Calle Test #10',
+            'telefono': '77703729; 2224455',
+            'email': 'fn1@test.com',
+            'numero_pisos': 1,
+            'total_salas': 5,
+            'activo': True,
+        })
+        self.assertTrue(form.is_valid(), form.errors)
+        sede = form.save()
+        self.assertEqual(sede.telefonos.count(), 2)
+        self.assertEqual(sede.telefonos.first().numero, '77703729')
+        self.assertTrue(sede.telefonos.first().es_principal)
+        self.assertEqual(sede.telefono, '77703729; 2224455')
+
+    def test_multisite_report_and_ticket_configs(self):
+        r1 = ReportHeaderConfig.get_solo(sede=self.sede1)
+        r2 = ReportHeaderConfig.get_solo(sede=self.sede2)
+        self.assertNotEqual(r1.pk, r2.pk)
+        self.assertEqual(r1.centro_medico, self.sede1)
+        self.assertEqual(r2.centro_medico, self.sede2)
+
+        t1 = TicketConfig.get_solo(sede=self.sede1)
+        t2 = TicketConfig.get_solo(sede=self.sede2)
+        self.assertNotEqual(t1.pk, t2.pk)
+
+    def test_citamedica_clean_validates_fn3_sede_and_protect(self):
+        from django.core.exceptions import ValidationError
+        from django.db.models import ProtectedError
+
+        hoy = timezone.localdate()
+        cita_invalida = CitaMedica(
+            codigo_cita='FCH-FN3-ERR',
+            numero_ficha=1,
+            paciente=self.paciente,
+            medico=self.medico,
+            centro_medico=self.sede2,
+            consultorio=self.cons1,
+            fecha=hoy,
+            hora_inicio=time(9, 0),
+            hora_fin=time(9, 30),
+        )
+        with self.assertRaises(ValidationError):
+            cita_invalida.clean()
+
+        cita_valida = CitaMedica.objects.create(
+            codigo_cita='FCH-FN3-OK',
+            numero_ficha=1,
+            paciente=self.paciente,
+            medico=self.medico,
+            centro_medico=self.sede1,
+            consultorio=self.cons1,
+            fecha=hoy,
+            hora_inicio=time(9, 0),
+            hora_fin=time(9, 30),
+        )
+        with self.assertRaises(ProtectedError):
+            self.cons1.delete()
+        self.assertTrue(CitaMedica.objects.filter(pk=cita_valida.pk).exists())
+
 
 
 

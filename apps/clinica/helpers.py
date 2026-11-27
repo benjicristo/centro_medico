@@ -13,11 +13,14 @@ def obtener_sede_activa(request):
     try:
         active_sede_id = (request.session.get('active_sede_id') or request.session.get('sede_activa_id')) if request and hasattr(request, 'session') else None
         if active_sede_id:
-            sede = CentroMedico.objects.filter(id=int(active_sede_id), activo=True, eliminado=False).first()
+            sede = CentroMedico.objects.filter(id=int(active_sede_id), activo=True, eliminado=False).prefetch_related('telefonos').first()
 
         if not sede:
             # Fallback: Sede marcada como principal o la primera sede activa registrada (no eliminada)
-            sede = CentroMedico.objects.filter(es_principal=True, activo=True, eliminado=False).first() or CentroMedico.objects.filter(activo=True, eliminado=False).first()
+            sede = (
+                CentroMedico.objects.filter(es_principal=True, activo=True, eliminado=False).prefetch_related('telefonos').first()
+                or CentroMedico.objects.filter(activo=True, eliminado=False).prefetch_related('telefonos').first()
+            )
             if sede and request and hasattr(request, 'session'):
                 request.session['active_sede_id'] = sede.id
     except Exception:
@@ -117,12 +120,12 @@ def generar_ticket_png(cita, config_ticket=None, sede=None, qr_url=None, request
     from PIL import Image, ImageDraw, ImageFont
     import qrcode
 
+    if sede is None:
+        sede = cita.consultorio.centro_medico if (cita.consultorio and cita.consultorio.centro_medico) else (cita.centro_medico or obtener_sede_activa(request))
+
     if config_ticket is None:
         from .models import TicketConfig
-        config_ticket = TicketConfig.get_solo()
-
-    if sede is None:
-        sede = cita.consultorio.centro_medico if (cita.consultorio and cita.consultorio.centro_medico) else obtener_sede_activa(request)
+        config_ticket = TicketConfig.get_solo(sede=sede)
 
     if qr_url is None:
         from django.urls import reverse

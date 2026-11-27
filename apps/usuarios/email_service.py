@@ -111,7 +111,8 @@ def enviar_ticket_cita_email(request, cita):
 
     try:
         from apps.clinica.models import TicketConfig
-        config_ticket = TicketConfig.get_solo()
+        sede_cita = (cita.consultorio.centro_medico if cita.consultorio else None) or cita.centro_medico
+        config_ticket = TicketConfig.get_solo(sede=sede_cita)
 
         nombre_paciente = paciente_user.email
         if hasattr(paciente_user, 'persona') and paciente_user.persona:

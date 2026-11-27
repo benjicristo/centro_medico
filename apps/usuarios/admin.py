@@ -6,7 +6,7 @@ from .models import CustomUser, Persona, ContactoEmergencia
 class CustomUserCreationForm(UserCreationForm):
     class Meta:
         model = CustomUser
-        fields = ('email', 'role', 'phone')
+        fields = ('email', 'role')
 
 class CustomUserChangeForm(UserChangeForm):
     class Meta:
@@ -18,21 +18,21 @@ class CustomUserAdmin(BaseUserAdmin):
     form = CustomUserChangeForm
     add_form = CustomUserCreationForm
     
-    list_display = ('email', 'role', 'phone', 'is_active', 'is_staff')
+    list_display = ('email', 'role', 'is_active', 'is_staff')
     list_filter = ('role', 'is_active', 'is_staff')
     fieldsets = (
         (None, {'fields': ('email', 'password')}),
-        ('Información Personal', {'fields': ('phone', 'role')}),
+        ('Información Personal', {'fields': ('role',)}),
         ('Permisos', {'fields': ('is_active', 'is_staff', 'is_superuser', 'groups', 'user_permissions')}),
         ('Fechas Importantes', {'fields': ('last_login', 'date_joined')}),
     )
     add_fieldsets = (
         (None, {
             'classes': ('wide',),
-            'fields': ('email', 'password', 'role', 'phone', 'is_active', 'is_staff', 'is_superuser'),
+            'fields': ('email', 'password', 'role', 'is_active', 'is_staff', 'is_superuser'),
         }),
     )
-    search_fields = ('email', 'phone')
+    search_fields = ('email',)
     ordering = ('email',)
     filter_horizontal = ('groups', 'user_permissions')
 

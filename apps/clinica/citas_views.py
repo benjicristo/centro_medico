@@ -3,6 +3,7 @@ import uuid
 import hmac
 import io
 import base64
+from collections import defaultdict
 from datetime import datetime, date, time, timedelta
 
 try:
@@ -18,7 +19,7 @@ from django.contrib import messages
 from django.http import JsonResponse, HttpResponse
 from django.utils import timezone
 from django.db import transaction
-from django.db.models import Q, Count, Max
+from django.db.models import Q, Count, Max, Prefetch
 from django.db.models.functions import Coalesce
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from django.conf import settings
@@ -86,7 +87,7 @@ def obtener_paciente_activo(request):
             'id': user.id,
             'nombre_completo': p_obj.get_nombre_completo() if p_obj else user.email,
             'ci': p_obj.get_documento_formateado() if p_obj else 'Sin documento',
-            'telefono': p_obj.telefono_principal if p_obj else (user.phone or ''),
+            'telefono': p_obj.telefono_principal if p_obj else '',
             'email': user.email,
             'email_verificado': user.email_verificado,
             'tipo_titular': 'TITULAR'
@@ -119,7 +120,7 @@ def obtener_paciente_activo(request):
                 'id': p_user.id,
                 'nombre_completo': p_obj.get_nombre_completo() if p_obj else p_user.email,
                 'ci': p_obj.get_documento_formateado() if p_obj else 'Sin documento',
-                'telefono': p_obj.telefono_principal if p_obj else (p_user.phone or ''),
+                'telefono': p_obj.telefono_principal if p_obj else '',
                 'email': p_user.email,
                 'email_verificado': p_user.email_verificado,
                 'tipo_titular': 'VENTANILLA'
@@ -217,7 +218,7 @@ def agenda_hub(request):
                 'id': p.id,
                 'nombre_completo': persona.get_nombre_completo() if persona else p.email,
                 'ci': persona.get_documento_formateado() if persona else 'Sin documento',
-                'telefono': persona.telefono_principal if persona else (p.phone or ''),
+                'telefono': persona.telefono_principal if persona else '',
                 'email': p.email,
                 'total_citas': p.total_citas,
             })
@@ -267,7 +268,14 @@ def agenda_servicios(request):
         return redirect('agenda_hub')
 
     # 1. Servicio Base: Consulta General
-    esp_general = Especialidad.objects.filter(slug='consulta-general', eliminado=False).prefetch_related('medicos__persona').first()
+    medicos_activos_prefetch = Prefetch(
+        'medicos',
+        queryset=CustomUser.objects.filter(
+            role=CustomUser.Roles.MEDICO, is_active=True, eliminado=False
+        ).select_related('persona'),
+        to_attr='medicos_activos',
+    )
+    esp_general = Especialidad.objects.filter(slug='consulta-general', eliminado=False).prefetch_related(medicos_activos_prefetch).first()
     if not esp_general:
         esp_general, _ = Especialidad.objects.get_or_create(
             slug='consulta-general',
@@ -282,29 +290,54 @@ def agenda_servicios(request):
                 'centro_medico': sede_actual
             }
         )
+        esp_general.medicos_activos = list(
+            esp_general.medicos.filter(role=CustomUser.Roles.MEDICO, is_active=True, eliminado=False).select_related('persona')
+        )
 
-    # Horarios de Consulta General estrictamente en la sede actual
-    horarios_gen_qs = HorarioMedico.objects.filter(activo=True, medico__eliminado=False).filter(
-        Q(especialidad=esp_general) | Q(tipo_atencion__icontains='general') | Q(tipo_atencion__icontains='externa')
-    )
+    # Precargar todos los horarios activos de la sede en una sola consulta ORM para evitar N+1
+    horarios_sede_qs = HorarioMedico.objects.filter(
+        activo=True, medico__is_active=True, medico__eliminado=False
+    ).select_related('consultorio', 'especialidad', 'medico__persona')
     if sede_actual:
-        horarios_gen_qs = horarios_gen_qs.filter(consultorio__centro_medico=sede_actual)
+        horarios_sede_qs = horarios_sede_qs.filter(consultorio__centro_medico=sede_actual)
+    horarios_sede = list(horarios_sede_qs)
 
-    # Médicos asignados a Consulta General en esta sede (por horarios en la sede o persona asignada)
-    medicos_gen_ids = list(horarios_gen_qs.values_list('medico_id', flat=True).distinct())
-    medicos_general_base = esp_general.medicos.filter(is_active=True, eliminado=False)
+    horarios_por_medico = defaultdict(list)
+    for h in horarios_sede:
+        horarios_por_medico[h.medico_id].append(h)
+
+    # Horarios de Consulta General filtrados en memoria
+    horarios_gen = [
+        h for h in horarios_sede
+        if h.especialidad_id == esp_general.id
+        or 'general' in (h.tipo_atencion or '').lower()
+        or 'externa' in (h.tipo_atencion or '').lower()
+    ]
+    medicos_gen_ids = {h.medico_id for h in horarios_gen}
+
+    medicos_general_base = list(getattr(esp_general, 'medicos_activos', []))
     if sede_actual:
-        medicos_general = list(medicos_general_base.filter(
-            Q(persona__centro_medico=sede_actual) | Q(id__in=medicos_gen_ids)
-        ).distinct().select_related('persona'))
+        medicos_general = [
+            m for m in medicos_general_base
+            if (getattr(getattr(m, 'persona', None), 'centro_medico_id', None) == sede_actual.id)
+            or (m.id in medicos_gen_ids)
+        ]
         if not medicos_general and medicos_gen_ids:
-            medicos_general = list(CustomUser.objects.filter(id__in=medicos_gen_ids, is_active=True, eliminado=False).select_related('persona'))
+            vistos = set()
+            for h in horarios_gen:
+                if h.medico_id not in vistos:
+                    vistos.add(h.medico_id)
+                    medicos_general.append(h.medico)
     else:
-        medicos_general = list(medicos_general_base.select_related('persona'))
+        medicos_general = medicos_general_base
 
-    dias_gen = list(horarios_gen_qs.values_list('dia_semana', flat=True).distinct())
+    dias_gen = [h.dia_semana for h in horarios_gen]
     dias_gen_str = formatear_dias_semana_cns(dias_gen) if dias_gen else "Sin atención en esta sede"
-    consultorios_gen = sorted(list(set(c.strip() for c in horarios_gen_qs.filter(consultorio__isnull=False, consultorio__eliminado=False).order_by().values_list('consultorio__nombre', flat=True) if c and c.strip())))
+    consultorios_gen = sorted({
+        h.consultorio.nombre.strip()
+        for h in horarios_gen
+        if h.consultorio and not h.consultorio.eliminado and (h.consultorio.nombre or '').strip()
+    })
     consultorio_gen_str = ", ".join(consultorios_gen) if consultorios_gen else ("Consultorio " + (sede_actual.nombre if sede_actual else "General"))
 
     servicios_lista = []
@@ -322,48 +355,63 @@ def agenda_servicios(request):
             'color': esp_general.color or '#059669',
             'medicos': medicos_general,
             'medicos_count': len(medicos_general),
-            'tiene_horarios': bool(horarios_gen_qs.exists()),
+            'tiene_horarios': bool(horarios_gen),
             'dias_str': dias_gen_str,
             'consultorio_str': consultorio_gen_str,
             'es_consulta_general': True
         })
 
-    # 2. Catálogo de Especialidades Médicas (mostrando especialidades con médicos asignados)
-    especialidades_qs = Especialidad.objects.filter(activo=True, eliminado=False).exclude(slug='consulta-general').prefetch_related('medicos__persona').order_by('nombre')
+    # 2. Catálogo de Especialidades Médicas (precargado, cero consultas dentro del bucle)
+    especialidades_qs = (
+        Especialidad.objects.filter(activo=True, eliminado=False)
+        .exclude(slug='consulta-general')
+        .prefetch_related(medicos_activos_prefetch)
+        .order_by('nombre')
+    )
     if sede_actual:
         especialidades_qs = especialidades_qs.filter(Q(centro_medico=sede_actual) | Q(centro_medico__isnull=True))
 
     for esp in especialidades_qs:
-        meds_base = esp.medicos.filter(is_active=True, eliminado=False)
-        if not meds_base.exists():
+        meds_base = list(getattr(esp, 'medicos_activos', []))
+        if not meds_base:
             continue
 
-        # Horarios del centro médico en esta sede para los médicos de esta especialidad
-        h_meds = HorarioMedico.objects.filter(medico__in=meds_base, activo=True)
-        if sede_actual:
-            h_meds = h_meds.filter(consultorio__centro_medico=sede_actual)
+        meds_base_ids = {m.id for m in meds_base}
+        h_meds = [h for mid in meds_base_ids for h in horarios_por_medico.get(mid, [])]
 
-        # Priorizar horarios específicos de la especialidad si existen, sino usar la disponibilidad activa de sus médicos en la sede
-        h_esp = h_meds.filter(Q(especialidad=esp) | Q(tipo_atencion__iexact=esp.nombre))
-        h_activos = h_esp if h_esp.exists() else h_meds
+        esp_nombre_lower = (esp.nombre or '').strip().lower()
+        h_esp = [
+            h for h in h_meds
+            if h.especialidad_id == esp.id or (h.tipo_atencion or '').strip().lower() == esp_nombre_lower
+        ]
+        h_activos = h_esp if h_esp else h_meds
 
-        med_ids_activos = list(h_activos.values_list('medico_id', flat=True).distinct())
+        med_ids_activos = {h.medico_id for h in h_activos}
         if sede_actual:
-            meds = list(meds_base.filter(
-                Q(persona__centro_medico=sede_actual) | Q(id__in=med_ids_activos)
-            ).distinct().select_related('persona'))
+            meds = [
+                m for m in meds_base
+                if (getattr(getattr(m, 'persona', None), 'centro_medico_id', None) == sede_actual.id)
+                or (m.id in med_ids_activos)
+            ]
             if not meds and med_ids_activos:
-                meds = list(CustomUser.objects.filter(id__in=med_ids_activos, is_active=True, eliminado=False).select_related('persona'))
+                vistos = set()
+                for h in h_activos:
+                    if h.medico_id not in vistos:
+                        vistos.add(h.medico_id)
+                        meds.append(h.medico)
         else:
-            meds = list(meds_base.select_related('persona'))
+            meds = meds_base
 
-        # Si no tiene médicos asignados a esta sede, omitir
         if not meds:
             continue
 
-        tiene_disponibilidad = h_activos.exists()
-        dias_esp = list(h_activos.values_list('dia_semana', flat=True).distinct()) if tiene_disponibilidad else []
-        consultorios_esp = sorted(list(set(c.strip() for c in h_activos.filter(consultorio__isnull=False, consultorio__eliminado=False).order_by().values_list('consultorio__nombre', flat=True) if c and c.strip()))) if tiene_disponibilidad else []
+        tiene_disponibilidad = bool(h_activos)
+        dias_esp = [h.dia_semana for h in h_activos] if tiene_disponibilidad else []
+        consultorios_esp = sorted({
+            h.consultorio.nombre.strip()
+            for h in h_activos
+            if h.consultorio and not h.consultorio.eliminado and (h.consultorio.nombre or '').strip()
+        }) if tiene_disponibilidad else []
 
         if consultorios_esp:
             consultorio_esp_str = ", ".join(consultorios_esp)
@@ -484,28 +532,37 @@ def agenda_reserva(request, servicio='consulta-general'):
     if not medicos_qs.exists() and 'medicos_ids_servicio' in locals() and medicos_ids_servicio:
         medicos_qs = CustomUser.objects.filter(id__in=medicos_ids_servicio, role=CustomUser.Roles.MEDICO, is_active=True).select_related('persona')
 
-    # Construir lista de médicos con su horario exacto en ESTE servicio
+    # Construir lista de médicos precargando horarios para evitar consultas N+1
+    horarios_todos_list = list(horarios_qs.select_related('consultorio').order_by('dia_semana', 'hora_inicio'))
+    horarios_serv_list = list(h_servicio.select_related('consultorio').order_by('dia_semana', 'hora_inicio'))
+
+    horarios_todos_por_med = defaultdict(list)
+    for hm in horarios_todos_list:
+        horarios_todos_por_med[hm.medico_id].append(hm)
+
+    horarios_serv_por_med = defaultdict(list)
+    for hm in horarios_serv_list:
+        horarios_serv_por_med[hm.medico_id].append(hm)
+
     medicos_lista = []
     for m in medicos_qs:
         p = getattr(m, 'persona', None)
         nombre_med = p.get_nombre_completo() if p else m.email
         foto_med = p.foto_perfil.url if (p and p.foto_perfil) else None
 
-        # Horarios del médico: priorizar específicos de la especialidad; si no tiene, usar los horarios activos del médico en la sede
-        h_med = h_servicio.filter(medico=m).select_related('consultorio')
-        if not h_med.exists():
-            h_med = horarios_qs.filter(medico=m).select_related('consultorio')
-        primer_h = h_med.filter(consultorio__isnull=False).first() or h_med.first()
+        h_med = horarios_serv_por_med.get(m.id) or horarios_todos_por_med.get(m.id, [])
+        primer_h = next((hm for hm in h_med if hm.consultorio_id), h_med[0] if h_med else None)
         consultorio_txt = primer_h.consultorio_display if primer_h else (f"Consultorio ({sede_actual.nombre})" if sede_actual else 'CONSULTORIO 101')
 
-        dias = list(h_med.values_list('dia_semana', flat=True).distinct())
+        dias = [hm.dia_semana for hm in h_med]
         dias_str = formatear_dias_semana_cns(dias) if dias else "Sin turnos en esta sede"
 
-        franjas_set = set()
-        for hm in h_med:
-            if hm.hora_inicio and hm.hora_fin:
-                franjas_set.add(f"{hm.hora_inicio.strftime('%H:%M')} - {hm.hora_fin.strftime('%H:%M')}")
-        franjas_ordenadas = sorted(list(franjas_set))
+        franjas_set = {
+            f"{hm.hora_inicio.strftime('%H:%M')} - {hm.hora_fin.strftime('%H:%M')}"
+            for hm in h_med
+            if hm.hora_inicio and hm.hora_fin
+        }
+        franjas_ordenadas = sorted(franjas_set)
         franjas_str = " y ".join(franjas_ordenadas) if franjas_ordenadas else 'Horario no definido'
         horario_completo = f"{franjas_str} ({dias_str})" if dias else dias_str
 
@@ -529,16 +586,10 @@ def agenda_reserva(request, servicio='consulta-general'):
     if not medico_seleccionado and medicos_lista:
         medico_seleccionado = medicos_lista[0]
 
-    # Agendas activas configuradas para el médico seleccionado en la sede activa
+    # Agendas activas configuradas para el médico seleccionado en la sede activa (desde caché en memoria)
     agendas_medico = []
     if medico_seleccionado:
-        h_all_med = HorarioMedico.objects.filter(
-            medico_id=medico_seleccionado['id'],
-            activo=True
-        ).select_related('consultorio')
-        if sede_actual:
-            h_all_med = h_all_med.filter(consultorio__centro_medico=sede_actual)
-        h_all_med = h_all_med.order_by('dia_semana', 'hora_inicio')
+        h_all_med = horarios_todos_por_med.get(medico_seleccionado['id'], [])
 
         agendas_map = {}
         for h in h_all_med:
@@ -575,7 +626,7 @@ def agenda_reserva(request, servicio='consulta-general'):
                     'tipo_titular': 'REPROGRAMACIÓN'
                 }
 
-    ticket_cfg = TicketConfig.get_solo()
+    ticket_cfg = TicketConfig.get_solo(sede=sede_actual)
     hoy = timezone.localdate()
 
     context = {
@@ -635,7 +686,7 @@ def api_buscar_pacientes(request):
         p = getattr(u, 'persona', None)
         nombre = p.get_nombre_completo() if p else u.email
         ci_str = p.get_documento_formateado() if p else 'Sin documento'
-        tel_str = p.telefono_principal if p else (u.phone or '')
+        tel_str = p.telefono_principal if p else ''
         pacientes.append({
             'id': u.id,
             'nombre_completo': nombre,
@@ -656,123 +707,26 @@ def api_buscar_pacientes(request):
 def api_registrar_paciente_rapido(request):
     """
     API JSON para registrar un nuevo paciente al instante desde la ventanilla de recepción.
-    Crea el usuario PACIENTE y su registro de Persona.
-    Si se ingresa correo, envía invitación/verificación automáticamente.
+    Delega en el servicio unificado `registrar_o_actualizar_paciente`.
     """
+    from apps.usuarios.services import PacienteRegistroError, registrar_o_actualizar_paciente
+
     try:
         body = json.loads(request.body.decode('utf-8'))
     except Exception:
         body = request.POST
 
-    nombres = (body.get('nombres') or '').strip()
-    apellido_paterno = (body.get('apellido_paterno') or '').strip()
-    apellido_materno = (body.get('apellido_materno') or '').strip()
-    numero_doc = (body.get('numero_documento') or '').strip()
-    tipo_doc = (body.get('tipo_documento') or 'CI').strip()
-    expedido = (body.get('expedido_pais') or '').strip()
-    complemento = (body.get('complemento_doc') or '').strip()
-    telefono = (body.get('telefono') or '').strip()
-    email_ingresado = (body.get('email') or '').strip().lower()
-    genero = (body.get('genero') or 'M').strip()
-    fecha_nac_str = (body.get('fecha_nacimiento') or '').strip()
-
-    if not nombres:
-        return JsonResponse({'ok': False, 'mensaje': 'El nombre del paciente es obligatorio.'}, status=400)
-    if not numero_doc:
-        return JsonResponse({'ok': False, 'mensaje': 'El número de documento de identidad es obligatorio.'}, status=400)
-
-    # Validar si ya existe una persona con ese número de documento
-    persona_existente = Persona.objects.filter(numero_documento=numero_doc).select_related('user').first()
-    if persona_existente:
-        u = persona_existente.user
-        if u and u.eliminado:
-            return JsonResponse({
-                'ok': False,
-                'mensaje': 'Ya existe un registro con este dato en la Papelera. Puede restaurarlo desde el módulo correspondiente.'
-            }, status=400)
-        return JsonResponse({
-            'ok': False,
-            'mensaje': f'Ya existe un paciente registrado con el documento {numero_doc}: {persona_existente.get_nombre_completo()}.',
-            'paciente_existente': {
-                'id': u.id,
-                'nombre_completo': persona_existente.get_nombre_completo(),
-                'ci': persona_existente.get_documento_formateado(),
-                'telefono': persona_existente.telefono_principal or u.phone or '',
-                'email': u.email
-            }
-        }, status=400)
-
-    # Validar email si fue proporcionado
-    if email_ingresado:
-        usuario_existente = CustomUser.objects.filter(email=email_ingresado).first()
-        if usuario_existente:
-            if usuario_existente.eliminado:
-                return JsonResponse({
-                    'ok': False,
-                    'mensaje': 'Ya existe un registro con este dato en la Papelera. Puede restaurarlo desde el módulo correspondiente.'
-                }, status=400)
-            return JsonResponse({'ok': False, 'mensaje': f'El correo {email_ingresado} ya pertenece a otro usuario.'}, status=400)
-
-    fecha_nac = None
-    if fecha_nac_str:
-        try:
-            fecha_nac = datetime.strptime(fecha_nac_str, '%Y-%m-%d').date()
-        except ValueError:
-            pass
-
-    sede_actual = obtener_sede_activa(request)
-
-    nuevo_user = None
-    persona = None
-
     try:
-        with transaction.atomic():
-            # Generar email por defecto con CI si no se ingresó correo manual
-            ci_limpio = "".join(filter(str.isalnum, numero_doc)).lower()
-            email_final = email_ingresado if email_ingresado else f"paciente_{ci_limpio}@centroescobar.com"
-
-            # Crear CustomUser
-            nuevo_user = CustomUser(
-                email=email_final,
-                role=CustomUser.Roles.PACIENTE,
-                phone=telefono or None,
-                is_active=True
-            )
-            nuevo_user.set_unusable_password()
-            nuevo_user.save()
-
-            # Crear Persona
-            persona = Persona.objects.create(
-                user=nuevo_user,
-                nombres=nombres,
-                apellido_paterno=apellido_paterno or None,
-                apellido_materno=apellido_materno or None,
-                tipo_documento=tipo_doc,
-                numero_documento=numero_doc,
-                expedido_pais=expedido or None,
-                complemento_doc=complemento or None,
-                fecha_nacimiento=fecha_nac,
-                genero=genero,
-                telefono_principal=telefono or None,
-                centro_medico=sede_actual
-            )
-
-            # Auditoría
-            registrar_log_auditoria(
-                request,
-                accion=LogAuditoria.Acciones.CREACION,
-                modulo='Recepción - Registro Rápido de Paciente',
-                descripcion=f'Registró al paciente {persona.get_nombre_completo()} (Doc: {persona.get_documento_formateado()})',
-                metadatos={'paciente_id': nuevo_user.id, 'ci': numero_doc}
-            )
-
-        # Envío de correo de verificación FUERA del bloque atómico para no bloquear la BD por latencia SMTP
-        if email_ingresado and '@' in email_ingresado and not email_ingresado.endswith('@centroescobar.com'):
-            try:
-                enviar_correo_verificacion(request, nuevo_user)
-            except Exception:
-                pass
-
+        resultado = registrar_o_actualizar_paciente(
+            body,
+            sede_activa=obtener_sede_activa(request),
+            request=request,
+            modulo_auditoria='Recepción - Registro Rápido de Paciente',
+            manage_emergencia=False,
+            usar_unusable_si_sin_password=True,
+        )
+        nuevo_user = resultado['user']
+        persona = resultado['persona']
         return JsonResponse({
             'ok': True,
             'mensaje': f'Paciente {persona.get_nombre_completo()} registrado con éxito.',
@@ -786,6 +740,11 @@ def api_registrar_paciente_rapido(request):
                 'email_verificado': nuevo_user.email_verificado
             }
         })
+    except PacienteRegistroError as e:
+        payload = {'ok': False, 'mensaje': e.mensaje}
+        if e.paciente_existente:
+            payload['paciente_existente'] = e.paciente_existente
+        return JsonResponse(payload, status=e.status_code)
     except Exception as e:
         return JsonResponse({'ok': False, 'mensaje': f'Error al registrar paciente: {str(e)}'}, status=500)
 
@@ -1459,8 +1418,8 @@ def cita_ticket_view(request, codigo_cita):
         messages.error(request, 'No tiene autorización para visualizar este comprobante.')
         return redirect('dashboard')
 
-    config_ticket = TicketConfig.get_solo()
-    sede = cita.consultorio.centro_medico if (cita.consultorio and cita.consultorio.centro_medico) else obtener_sede_activa(request)
+    sede = cita.consultorio.centro_medico if (cita.consultorio and cita.consultorio.centro_medico) else (cita.centro_medico or obtener_sede_activa(request))
+    config_ticket = TicketConfig.get_solo(sede=sede)
 
     # Generar URL del QR (soporta devtunnels.ms, proxies, dominios públicos y fallback a IP local LAN)
     path_verif = reverse('cita_verificar_qr_view', kwargs={'codigo_cita': cita.codigo_cita})
@@ -1521,8 +1480,8 @@ def cita_ticket_png_view(request, codigo_cita):
         messages.error(request, 'No tiene autorización para descargar este comprobante.')
         return redirect('dashboard')
 
-    config_ticket = TicketConfig.get_solo()
-    sede = cita.consultorio.centro_medico if (cita.consultorio and cita.consultorio.centro_medico) else obtener_sede_activa(request)
+    sede = cita.consultorio.centro_medico if (cita.consultorio and cita.consultorio.centro_medico) else (cita.centro_medico or obtener_sede_activa(request))
+    config_ticket = TicketConfig.get_solo(sede=sede)
     
     path_verif = reverse('cita_verificar_qr_view', kwargs={'codigo_cita': cita.codigo_cita})
     qr_url = obtener_url_qr(request, path_verif, token=cita.qr_codigo_seguro)
@@ -1584,8 +1543,8 @@ def cita_verificar_qr_view(request, codigo_cita):
             messages.success(request, f'¡Llegada confirmada! El paciente de la Ficha #{cita.numero_ficha:02d} está ahora en Sala de Espera.')
             return redirect(url_qr_segura)
 
-    config_ticket = TicketConfig.get_solo()
-    sede = cita.consultorio.centro_medico if (cita.consultorio and cita.consultorio.centro_medico) else obtener_sede_activa(request)
+    sede = cita.consultorio.centro_medico if (cita.consultorio and cita.consultorio.centro_medico) else (cita.centro_medico or obtener_sede_activa(request))
+    config_ticket = TicketConfig.get_solo(sede=sede)
     hoy = timezone.localdate()
     es_hoy = (cita.fecha == hoy)
     dias_restantes = (cita.fecha - hoy).days

@@ -1,5 +1,6 @@
 import re
 import uuid
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin, BaseUserManager
 from django.utils import timezone
@@ -57,7 +58,6 @@ class CustomUser(AbstractBaseUser, PermissionsMixin):
 
     id = models.BigAutoField(primary_key=True, db_column='idUsuario')
     email = models.EmailField('Correo electrónico', unique=True, db_column='email')
-    phone = models.CharField('Celular/Contacto', max_length=20, blank=True, null=True, db_column='telefono')
     role = models.CharField('Rol del Sistema', max_length=20, choices=Roles.choices, default=Roles.PACIENTE, db_column='rol')
     
     is_active = models.BooleanField('Activo', default=True, db_column='esActivo')
@@ -77,6 +77,14 @@ class CustomUser(AbstractBaseUser, PermissionsMixin):
         db_table = 'tblUsuario'
         verbose_name = 'Usuario'
         verbose_name_plural = 'Usuarios'
+        indexes = [
+            models.Index(fields=['role', 'eliminado', 'is_active'], name='idx_user_rol_elim_act'),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.role != self.Roles.PACIENTE and not (self.email or '').strip():
+            raise ValidationError({'email': 'El correo electrónico es obligatorio para personal y administradores.'})
 
     def save(self, *args, **kwargs):
         update_fields = kwargs.get('update_fields')
@@ -154,6 +162,24 @@ class Persona(models.Model):
         db_table = 'tblPersona'
         verbose_name = 'Persona / Personal'
         verbose_name_plural = 'Personas / Personal'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['tipo_documento', 'numero_documento', 'complemento_doc'],
+                name='uq_persona_documento',
+            ),
+        ]
+        indexes = [
+            models.Index(fields=['numero_documento'], name='idx_persona_num_doc'),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.fecha_nacimiento and self.fecha_nacimiento > timezone.localdate():
+            raise ValidationError({'fecha_nacimiento': 'La fecha de nacimiento no puede ser una fecha futura.'})
+        if self.numero_documento:
+            doc = self.numero_documento.strip()
+            if not re.match(r'^[0-9A-Za-z\-]+$', doc):
+                raise ValidationError({'numero_documento': 'El número de documento contiene caracteres no válidos.'})
 
     def save(self, *args, **kwargs):
         if self.foto_perfil and hasattr(self.foto_perfil, 'file'):
@@ -244,7 +270,7 @@ class Persona(models.Model):
         total = 0
         if self.nombres: total += 10
         if self.numero_documento: total += 10
-        if self.telefono_principal or (self.user and self.user.phone): total += 10
+        if self.telefono_principal: total += 10
         if self.direccion_residencia: total += 10
         if self.centro_medico_id: total += 20
         if self.fecha_aceptacion_confidencialidad or self.firma_digital: total += 20

@@ -94,9 +94,9 @@
 
                         <!-- 3. Teléfono -->
                         <td class="py-3 px-4 whitespace-nowrap">
-                            {% if p.telefono_principal or p.user.phone %}
+                            {% if p.telefono_principal %}
                                 <span class="text-xs font-semibold text-subtitle-custom block whitespace-nowrap">
-                                    <i class="fa-solid fa-phone text-primary text-[10px] mr-1"></i> {{ p.telefono_principal|default:p.user.phone }}
+                                    <i class="fa-solid fa-phone text-primary text-[10px] mr-1"></i> {{ p.telefono_principal }}
                                 </span>
                             {% else %}
                                 <span class="text-[11px] text-muted-custom italic">Sin teléfono</span>

@@ -7,7 +7,7 @@ def clinica_info(request):
     para cambiar entre ellas.
     """
     try:
-        todas_las_sedes = list(CentroMedico.objects.filter(activo=True, eliminado=False))
+        todas_las_sedes = list(CentroMedico.objects.filter(activo=True, eliminado=False).prefetch_related('telefonos'))
         
         # Intentar obtener la sede seleccionada en la sesión
         active_sede_id = request.session.get('active_sede_id')
@@ -30,8 +30,8 @@ def clinica_info(request):
         clinica = None
         todas_las_sedes = []
     
-    # Obtener configuración global de reportes
-    report_config = ReportHeaderConfig.get_solo()
+    # Obtener configuración de reportes de la sede activa (multi-sede)
+    report_config = ReportHeaderConfig.get_solo(sede=clinica)
     
     return {
         'clinica_actual': clinica,

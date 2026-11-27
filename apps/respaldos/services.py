@@ -9,7 +9,7 @@ from .models import RegistroBackup
 from apps.auditoria.services import registrar_log_auditoria
 from apps.usuarios.models import CustomUser, Persona, ContactoEmergencia
 from apps.clinica.models import (
-    CentroMedico, Consultorio, TipoConsultorio, ReportHeaderConfig,
+    CentroMedico, CentroMedicoTelefono, Consultorio, TipoConsultorio, ReportHeaderConfig,
     TicketConfig, Especialidad, MedicoEspecialidad,
     HorarioMedico, HorarioNoDisponible, CitaMedica
 )
@@ -35,6 +35,7 @@ def obtener_queryset_por_alcance(alcance):
         modelos.extend(serializers.serialize('python', ContactoEmergencia.objects.all()))
     elif alcance == 'CLINICA':
         modelos.extend(serializers.serialize('python', CentroMedico.objects.all()))
+        modelos.extend(serializers.serialize('python', CentroMedicoTelefono.objects.all()))
         modelos.extend(serializers.serialize('python', ReportHeaderConfig.objects.all()))
         modelos.extend(serializers.serialize('python', TicketConfig.objects.all()))
         modelos.extend(serializers.serialize('python', TipoConsultorio.objects.all()))
@@ -47,6 +48,7 @@ def obtener_queryset_por_alcance(alcance):
     else:  # FULL (Sistema Completo)
         # 1. Sedes y configuraciones institucionales
         modelos.extend(serializers.serialize('python', CentroMedico.objects.all()))
+        modelos.extend(serializers.serialize('python', CentroMedicoTelefono.objects.all()))
         modelos.extend(serializers.serialize('python', ReportHeaderConfig.objects.all()))
         modelos.extend(serializers.serialize('python', TicketConfig.objects.all()))
         modelos.extend(serializers.serialize('python', TipoConsultorio.objects.all()))
@@ -128,6 +130,7 @@ ALLOWED_MODELS = {
     'usuarios.persona',
     'usuarios.contactoemergencia',
     'clinica.centromedico',
+    'clinica.centromedicotelefono',
     'clinica.reportheaderconfig',
     'clinica.ticketconfig',
     'clinica.tipoconsultorio',
@@ -197,18 +200,19 @@ def restaurar_backup(archivo, request=None, user=None):
     # Prioridad de inserción (Padre -> Hijo) para evitar Foreign Key Violations
     MODEL_PRIORITY = {
         'clinica.centromedico': 1,
-        'clinica.reportheaderconfig': 2,
-        'clinica.ticketconfig': 3,
-        'clinica.tipoconsultorio': 4,
-        'clinica.consultorio': 5,
-        'clinica.especialidad': 6,
-        'usuarios.customuser': 7,
-        'usuarios.persona': 8,
-        'usuarios.contactoemergencia': 9,
-        'clinica.medicoespecialidad': 10,
-        'clinica.horariomedico': 11,
-        'clinica.horarionodisponible': 12,
-        'clinica.citamedica': 13,
+        'clinica.centromedicotelefono': 2,
+        'clinica.reportheaderconfig': 3,
+        'clinica.ticketconfig': 4,
+        'clinica.tipoconsultorio': 5,
+        'clinica.consultorio': 6,
+        'clinica.especialidad': 7,
+        'usuarios.customuser': 8,
+        'usuarios.persona': 9,
+        'usuarios.contactoemergencia': 10,
+        'clinica.medicoespecialidad': 11,
+        'clinica.horariomedico': 12,
+        'clinica.horarionodisponible': 13,
+        'clinica.citamedica': 14,
     }
 
     # Prioridad de eliminación (Hijo -> Padre) para limpiar antes de restaurar sin Foreign Key Violations
@@ -224,8 +228,9 @@ def restaurar_backup(archivo, request=None, user=None):
         'clinica.especialidad': 9,
         'clinica.ticketconfig': 10,
         'clinica.reportheaderconfig': 11,
-        'usuarios.customuser': 12,
-        'clinica.centromedico': 13,
+        'clinica.centromedicotelefono': 12,
+        'usuarios.customuser': 13,
+        'clinica.centromedico': 14,
     }
 
     def get_priority(deserialized_obj):

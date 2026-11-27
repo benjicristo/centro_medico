@@ -1,6 +1,6 @@
 from django.contrib import admin
 from .models import (
-    CentroMedico, Consultorio, ReportHeaderConfig, TipoConsultorio,
+    CentroMedico, CentroMedicoTelefono, Consultorio, ReportHeaderConfig, TipoConsultorio,
     HorarioMedico, HorarioNoDisponible, Especialidad, MedicoEspecialidad,
     TicketConfig, CitaMedica
 )
@@ -28,12 +28,18 @@ class MedicoEspecialidadAdmin(admin.ModelAdmin):
     list_filter = ('especialidad', 'activo')
     search_fields = ('medico__email', 'medico__persona__nombres', 'especialidad__nombre')
 
+class CentroMedicoTelefonoInline(admin.TabularInline):
+    model = CentroMedicoTelefono
+    extra = 1
+
+
 @admin.register(CentroMedico)
 class CentroMedicoAdmin(admin.ModelAdmin):
     list_display = ('nombre', 'nit', 'telefono', 'email', 'es_principal', 'activo')
     list_filter = ('es_principal', 'activo')
-    search_fields = ('nombre', 'nit', 'telefono', 'email')
+    search_fields = ('nombre', 'nit', 'telefonos__numero', 'email')
     ordering = ('nombre',)
+    inlines = [CentroMedicoTelefonoInline]
 
 @admin.register(TipoConsultorio)
 class TipoConsultorioAdmin(admin.ModelAdmin):

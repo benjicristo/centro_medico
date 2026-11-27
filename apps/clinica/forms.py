@@ -2,7 +2,7 @@ import re
 from django import forms
 from django.core.exceptions import ValidationError
 from .models import (
-    CentroMedico, Consultorio, ReportHeaderConfig, TipoConsultorio,
+    CentroMedico, CentroMedicoTelefono, Consultorio, ReportHeaderConfig, TipoConsultorio,
     HorarioMedico, HorarioNoDisponible, TicketConfig, CitaMedica,
     Especialidad, MedicoEspecialidad
 )
@@ -12,9 +12,15 @@ import io
 from django.core.files.base import ContentFile
 
 class CentroMedicoForm(forms.ModelForm):
+    telefono = forms.CharField(
+        label='Teléfonos de Contacto',
+        widget=forms.HiddenInput(),
+        required=True,
+    )
+
     class Meta:
         model = CentroMedico
-        fields = ['nombre', 'nit', 'direccion', 'telefono', 'email', 'logo', 'latitud', 'longitud', 'numero_pisos', 'total_salas', 'es_principal', 'activo']
+        fields = ['nombre', 'nit', 'direccion', 'email', 'logo', 'latitud', 'longitud', 'numero_pisos', 'total_salas', 'es_principal', 'activo']
         widgets = {
             'nombre': forms.TextInput(attrs={
                 'class': 'form-input w-full px-4 py-3 rounded-xl',
@@ -32,7 +38,6 @@ class CentroMedicoForm(forms.ModelForm):
                 'placeholder': 'Ej. Av. Hernando Siles #123',
                 'required': 'true'
             }),
-            'telefono': forms.HiddenInput(),
             'email': forms.EmailInput(attrs={
                 'class': 'form-input w-full px-4 py-3 rounded-xl',
                 'placeholder': 'Ej. contacto@centroescobar.com',
@@ -55,6 +60,11 @@ class CentroMedicoForm(forms.ModelForm):
                 'required': 'true'
             }),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance and self.instance.pk and 'telefono' not in self.data:
+            self.initial['telefono'] = "; ".join(self.instance.telefonos.values_list('numero', flat=True))
 
     def clean_nombre(self):
         nombre = (self.cleaned_data.get('nombre') or '').strip()
@@ -192,6 +202,17 @@ class CentroMedicoForm(forms.ModelForm):
                 
         if commit:
             instance.save()
+            numeros = [n.strip() for n in (self.cleaned_data.get('telefono') or '').split(';') if n.strip()]
+            instance.telefonos.all().delete()
+            CentroMedicoTelefono.objects.bulk_create([
+                CentroMedicoTelefono(
+                    centro_medico=instance,
+                    numero=num,
+                    tipo=CentroMedicoTelefono.Tipos.PRINCIPAL if idx == 0 else CentroMedicoTelefono.Tipos.SECUNDARIO,
+                    es_principal=(idx == 0),
+                )
+                for idx, num in enumerate(numeros)
+            ])
             # Si el edificio se configura como solo Planta Baja o se reduce el número de pisos,
             # reasigna automáticamente cualquier consultorio en pisos superiores al piso máximo permitido (0 = PB)
             max_nivel_permitido = max(0, instance.numero_pisos - 1)
@@ -216,7 +237,13 @@ class ReportHeaderConfigForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         if 'centro_medico' in self.fields:
-            self.fields['centro_medico'].queryset = CentroMedico.objects.filter(eliminado=False)
+            from django.db.models import Q
+            qs = CentroMedico.objects.filter(eliminado=False)
+            if self.instance and self.instance.pk and self.instance.centro_medico_id:
+                qs = qs.filter(Q(report_config__isnull=True) | Q(pk=self.instance.centro_medico_id))
+            else:
+                qs = qs.filter(report_config__isnull=True)
+            self.fields['centro_medico'].queryset = qs
 
     def clean_titulo(self):
         titulo = self.cleaned_data.get('titulo')
@@ -258,7 +285,13 @@ class TicketConfigForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         if 'centro_medico' in self.fields:
-            self.fields['centro_medico'].queryset = CentroMedico.objects.filter(eliminado=False)
+            from django.db.models import Q
+            qs = CentroMedico.objects.filter(eliminado=False)
+            if self.instance and self.instance.pk and self.instance.centro_medico_id:
+                qs = qs.filter(Q(ticket_config__isnull=True) | Q(pk=self.instance.centro_medico_id))
+            else:
+                qs = qs.filter(ticket_config__isnull=True)
+            self.fields['centro_medico'].queryset = qs
 
     def clean_titulo(self):
         titulo = self.cleaned_data.get('titulo')

@@ -3,7 +3,10 @@ from datetime import time
 from django.utils import timezone
 from django.test import TestCase
 from apps.usuarios.models import CustomUser, Persona, ContactoEmergencia
-from apps.clinica.models import CentroMedico, TipoConsultorio, Consultorio, ReportHeaderConfig, HorarioMedico
+from apps.clinica.models import (
+    CentroMedico, CentroMedicoTelefono, TipoConsultorio, Consultorio,
+    ReportHeaderConfig, HorarioMedico
+)
 from apps.respaldos.models import RegistroBackup
 from apps.respaldos.services import generar_backup, restaurar_backup
 
@@ -14,11 +17,15 @@ class BackupServicesTest(TestCase):
             nombre='Clínica Central Test',
             nit='10203040',
             direccion='Av. Busch #500',
-            telefono='2222222',
             email='central@test.com',
             es_principal=True
         )
-        self.report_config = ReportHeaderConfig.get_solo()
+        CentroMedicoTelefono.objects.create(
+            centro_medico=self.centro,
+            numero='2222222',
+            es_principal=True
+        )
+        self.report_config = ReportHeaderConfig.get_solo(sede=self.centro)
         self.report_config.centro_medico = self.centro
         self.report_config.titulo = 'CLÍNICA CENTRAL TEST'
         self.report_config.save()

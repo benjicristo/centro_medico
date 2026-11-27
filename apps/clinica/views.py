@@ -102,13 +102,16 @@ def clinica_sedes(request):
     is_admin = (request.user.is_superuser or request.user.role == CustomUser.Roles.ADMIN)
 
     if estado == 'papelera' and is_admin:
-        sedes_eliminadas = CentroMedico.objects.filter(eliminado=True).order_by('-fecha_eliminacion')
+        sedes_eliminadas = CentroMedico.objects.filter(eliminado=True).prefetch_related('telefonos').order_by('-fecha_eliminacion')
         principal = None
         sub_sedes = []
     else:
         sedes_eliminadas = []
-        principal = CentroMedico.objects.filter(es_principal=True, eliminado=False).first() or CentroMedico.objects.filter(eliminado=False).first()
-        sub_sedes = CentroMedico.objects.filter(es_principal=False, eliminado=False)
+        principal = (
+            CentroMedico.objects.filter(es_principal=True, eliminado=False).prefetch_related('telefonos').first()
+            or CentroMedico.objects.filter(eliminado=False).prefetch_related('telefonos').first()
+        )
+        sub_sedes = CentroMedico.objects.filter(es_principal=False, eliminado=False).prefetch_related('telefonos')
         if principal:
             sub_sedes = sub_sedes.exclude(pk=principal.pk)
 
@@ -756,7 +759,7 @@ def horario_guardar(request):
 @require_POST
 def horario_eliminar(request, pk):
     """
-    Elimina un turno semanal de atención médica.
+    Desactiva lógicamente un turno semanal de atención médica (preserva integridad histórica con CitaMedica).
     """
     if request.method != 'POST':
         return JsonResponse({'ok': False, 'mensaje': 'Método no permitido.'}, status=405)
@@ -780,12 +783,13 @@ def horario_eliminar(request, pk):
         'tipo_atencion': horario.tipo_atencion,
         'consultorio': horario.consultorio.nombre if horario.consultorio else None
     }
-    horario.delete()
+    horario.activo = False
+    horario.save(update_fields=['activo'])
 
-    descripcion = f"Eliminó horario de atención de Dr. {nombre_medico} el día {dia_str} ({rango_str})"
-    registrar_log_auditoria(request, accion=LogAuditoria.Acciones.ELIMINACION, modulo='Clínica - Horarios Médicos', descripcion=descripcion, metadatos=metadatos)
+    descripcion = f"Desactivó horario de atención de Dr. {nombre_medico} el día {dia_str} ({rango_str})"
+    registrar_log_auditoria(request, accion=LogAuditoria.Acciones.DESACTIVACION, modulo='Clínica - Horarios Médicos', descripcion=descripcion, metadatos=metadatos)
 
-    return JsonResponse({'ok': True, 'mensaje': 'Turno de horario eliminado correctamente.'})
+    return JsonResponse({'ok': True, 'mensaje': 'Turno de horario desactivado correctamente.'})
 
 
 @login_required
@@ -1032,7 +1036,15 @@ def horarios_semanales_guardar_lote(request):
                 h_existente.save()
 
             if descartados_ids:
-                HorarioMedico.objects.filter(id__in=descartados_ids).delete()
+                con_historial = set(
+                    CitaMedica.objects.filter(horario_medico_id__in=descartados_ids)
+                    .values_list('horario_medico_id', flat=True)
+                )
+                sin_historial = [hid for hid in descartados_ids if hid not in con_historial]
+                if con_historial:
+                    HorarioMedico.objects.filter(id__in=con_historial).update(activo=False)
+                if sin_historial:
+                    HorarioMedico.objects.filter(id__in=sin_historial).delete()
 
             if turnos_a_crear_nuevos:
                 HorarioMedico.objects.bulk_create(turnos_a_crear_nuevos)
@@ -1117,7 +1129,14 @@ def horario_agenda_eliminar(request):
         }, status=400)
 
     with transaction.atomic():
-        eliminados, _ = HorarioMedico.objects.filter(id__in=turnos_ids).delete()
+        con_historial = set(
+            CitaMedica.objects.filter(horario_medico_id__in=turnos_ids)
+            .values_list('horario_medico_id', flat=True)
+        )
+        sin_historial = [tid for tid in turnos_ids if tid not in con_historial]
+        desactivados = HorarioMedico.objects.filter(id__in=con_historial).update(activo=False) if con_historial else 0
+        borrados, _ = HorarioMedico.objects.filter(id__in=sin_historial).delete() if sin_historial else (0, {})
+        eliminados = desactivados + borrados
         nombre_medico = medico.persona.get_nombre_completo() if hasattr(medico, 'persona') else medico.email
         descripcion = f"Eliminó la agenda '{tipo_atencion}' de Dr. {nombre_medico} ({eliminados} turnos eliminados)."
         metadatos = {
@@ -1639,13 +1658,12 @@ def editar_reporte_config(request):
     Retorna:
         HttpResponse: Render del template 'clinica/reporte_config.html'.
     """
-    config = ReportHeaderConfig.get_solo()
-    
-    if not config.centro_medico:
-        sede = obtener_sede_activa(request)
-        if sede:
-            config.centro_medico = sede
-            config.save()
+    sede = obtener_sede_activa(request)
+    config = ReportHeaderConfig.get_solo(sede=sede)
+
+    if not config.centro_medico and sede:
+        config.centro_medico = sede
+        config.save()
             
     if request.method == 'POST':
         form = ReportHeaderConfigForm(request.POST, request.FILES, instance=config)
@@ -1678,13 +1696,12 @@ def editar_ticket_config(request):
     """
     Configura el diseño, encabezado, campos visibles y textos promocionales del Ticket Térmico POS (80mm/58mm).
     """
-    config = TicketConfig.get_solo()
-    
-    if not config.centro_medico:
-        sede = obtener_sede_activa(request)
-        if sede:
-            config.centro_medico = sede
-            config.save()
+    sede = obtener_sede_activa(request)
+    config = TicketConfig.get_solo(sede=sede)
+
+    if not config.centro_medico and sede:
+        config.centro_medico = sede
+        config.save()
             
     if request.method == 'POST':
         form = TicketConfigForm(request.POST, instance=config)

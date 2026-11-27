@@ -1,5 +1,7 @@
 import re
+from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models import Q, F
 from django.conf import settings
 
 # Modelo para registrar los centros médicos y sedes
@@ -8,7 +10,6 @@ class CentroMedico(models.Model):
     nombre = models.CharField('Nombre del Centro Médico', max_length=150, unique=True, db_column='nombre')
     nit = models.CharField('NIT / Código Fiscal', max_length=50, blank=True, null=True, db_column='nit')
     direccion = models.TextField('Dirección Física', db_column='direccion')
-    telefono = models.CharField('Teléfono de Contacto', max_length=50, db_column='telefono')
     email = models.EmailField('Correo Electrónico', blank=True, null=True, db_column='email')
     logo = models.ImageField('Logotipo corporativo', upload_to='logos_clinicas/', blank=True, null=True, db_column='logo')
     latitud = models.FloatField('Latitud (Coordenada)', blank=True, null=True, db_column='latitud')
@@ -26,19 +27,58 @@ class CentroMedico(models.Model):
         verbose_name_plural = 'Centros Médicos'
         ordering = ['nombre']
 
+    @property
+    def telefono(self):
+        """
+        Retorna los teléfonos normalizados de la sede concatenados para compatibilidad de lectura.
+        """
+        tels = list(self.telefonos.all())
+        return "; ".join(t.numero for t in tels if t.numero)
+
     def __str__(self):
         return self.nombre
 
 
-# Modelo para configurar los encabezados de los reportes impresos (Sin duplicación de datos de Centro Médico)
-class ReportHeaderConfig(models.Model):
-    id = models.BigAutoField(primary_key=True, db_column='idReporteConfiguracion')
+# Modelo normalizado (1FN) para los teléfonos de cada centro médico / sede
+class CentroMedicoTelefono(models.Model):
+    class Tipos(models.TextChoices):
+        PRINCIPAL = 'PRINCIPAL', 'Principal'
+        URGENCIAS = 'URGENCIAS', 'Urgencias'
+        WHATSAPP = 'WHATSAPP', 'WhatsApp'
+        FIJO = 'FIJO', 'Fijo'
+        SECUNDARIO = 'SECUNDARIO', 'Secundario'
+
+    id = models.BigAutoField(primary_key=True, db_column='idCentroMedicoTelefono')
     centro_medico = models.ForeignKey(
         CentroMedico,
-        on_delete=models.SET_NULL,
+        on_delete=models.CASCADE,
+        related_name='telefonos',
+        verbose_name='Centro Médico',
+        db_column='idCentroMedico',
+    )
+    numero = models.CharField('Número de Teléfono', max_length=25, db_column='numero')
+    tipo = models.CharField('Tipo de Teléfono', max_length=20, choices=Tipos.choices, default=Tipos.PRINCIPAL, db_column='tipo')
+    es_principal = models.BooleanField('¿Es principal?', default=False, db_column='esPrincipal')
+
+    class Meta:
+        db_table = 'tblCentroMedicoTelefono'
+        verbose_name = 'Teléfono de Centro Médico'
+        verbose_name_plural = 'Teléfonos de Centros Médicos'
+        ordering = ['-es_principal', 'id']
+
+    def __str__(self):
+        return f"{self.numero} ({self.get_tipo_display()})"
+
+
+# Modelo para configurar los encabezados de los reportes impresos por sede
+class ReportHeaderConfig(models.Model):
+    id = models.BigAutoField(primary_key=True, db_column='idReporteConfiguracion')
+    centro_medico = models.OneToOneField(
+        CentroMedico,
+        on_delete=models.CASCADE,
         null=True,
         blank=True,
-        related_name='report_configs',
+        related_name='report_config',
         verbose_name='Centro Médico Asociado',
         db_column='idCentroMedico'
     )
@@ -58,8 +98,14 @@ class ReportHeaderConfig(models.Model):
         return f"Configuración de Reporte: {self.titulo}"
 
     @classmethod
-    def get_solo(cls):
-        obj, created = cls.objects.get_or_create(id=1)
+    def get_solo(cls, sede=None):
+        if sede is not None:
+            obj, _ = cls.objects.select_related('centro_medico').get_or_create(centro_medico=sede)
+            return obj
+        obj = cls.objects.select_related('centro_medico').filter(centro_medico__isnull=True).first()
+        if obj:
+            return obj
+        obj, _ = cls.objects.select_related('centro_medico').get_or_create(id=1)
         return obj
 
 
@@ -87,7 +133,7 @@ class TipoConsultorio(models.Model):
 # Modelo para registrar los consultorios médicos y salas físicas
 class Consultorio(models.Model):
     id = models.BigAutoField(primary_key=True, db_column='idConsultorio')
-    centro_medico = models.ForeignKey(CentroMedico, on_delete=models.CASCADE, related_name='consultorios', db_column='idCentroMedico')
+    centro_medico = models.ForeignKey(CentroMedico, on_delete=models.PROTECT, related_name='consultorios', db_column='idCentroMedico')
     nombre = models.CharField('Nombre / Número de Sala', max_length=100, db_column='nombre')
     piso = models.IntegerField('Piso / Planta', default=1, db_column='piso')
     tipo = models.ForeignKey(TipoConsultorio, on_delete=models.PROTECT, related_name='consultorios', db_column='idTipoConsultorio', verbose_name='Tipo de Consultorio / Sala')
@@ -101,6 +147,13 @@ class Consultorio(models.Model):
         verbose_name_plural = 'Consultorios / Salas'
         unique_together = ('centro_medico', 'nombre')
         ordering = ['centro_medico', 'piso', 'nombre']
+
+    def clean(self):
+        super().clean()
+        if self.piso is not None and self.piso < 0:
+            raise ValidationError({'piso': 'El número de piso no puede ser negativo.'})
+        if self.tipo_id and self.centro_medico_id and self.tipo.centro_medico_id != self.centro_medico_id:
+            raise ValidationError({'tipo': 'El tipo de consultorio seleccionado no pertenece a esta sede.'})
 
     def __str__(self):
         return f"{self.nombre} - Piso {self.piso} ({self.centro_medico.nombre})"
@@ -209,7 +262,7 @@ class HorarioMedico(models.Model):
     id = models.BigAutoField(primary_key=True, db_column='idHorarioMedico')
     medico = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name='horarios_atencion',
         limit_choices_to={'role': 'MEDICO'},
         verbose_name='Médico Asignado',
@@ -250,6 +303,32 @@ class HorarioMedico(models.Model):
         indexes = [
             models.Index(fields=['medico', 'dia_semana', 'activo'], name='idx_horario_medico_dia'),
         ]
+        constraints = [
+            models.CheckConstraint(
+                check=Q(hora_inicio__lt=F('hora_fin')),
+                name='chk_horario_rango_valido',
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.duracion_consulta is not None and (self.duracion_consulta < 5 or self.duracion_consulta > 240):
+            raise ValidationError({'duracion_consulta': 'La duración de la consulta debe estar entre 5 y 240 minutos.'})
+        if self.hora_inicio and self.hora_fin:
+            if self.hora_inicio >= self.hora_fin:
+                raise ValidationError('La hora de inicio debe ser estrictamente anterior a la hora de finalización.')
+            if self.medico_id and self.dia_semana is not None and self.activo:
+                overlap_qs = HorarioMedico.objects.filter(
+                    medico_id=self.medico_id,
+                    dia_semana=self.dia_semana,
+                    activo=True,
+                    hora_inicio__lt=self.hora_fin,
+                    hora_fin__gt=self.hora_inicio,
+                )
+                if self.pk:
+                    overlap_qs = overlap_qs.exclude(pk=self.pk)
+                if overlap_qs.exists():
+                    raise ValidationError('Existe un solapamiento con otro horario activo del mismo médico en ese día.')
 
     def __str__(self):
         return f"{self.medico} - {self.get_dia_semana_display()} ({self.hora_inicio} - {self.hora_fin})"
@@ -342,7 +421,7 @@ class HorarioNoDisponible(models.Model):
         return f"{self.medico} - No disponible: {self.fecha}{rango}"
 
 
-# Modelo para configurar los tickets térmicos de atención médica (Patrón Singleton)
+# Modelo para configurar los tickets térmicos de atención médica por sede
 class TicketConfig(models.Model):
     ANCHO_CHOICES = [
         ('80mm', '80 mm (Estándar Térmico POS)'),
@@ -350,12 +429,12 @@ class TicketConfig(models.Model):
     ]
 
     id = models.BigAutoField(primary_key=True, db_column='idTicketConfiguracion')
-    centro_medico = models.ForeignKey(
+    centro_medico = models.OneToOneField(
         CentroMedico,
-        on_delete=models.SET_NULL,
+        on_delete=models.CASCADE,
         null=True,
         blank=True,
-        related_name='ticket_configs',
+        related_name='ticket_config',
         verbose_name='Centro Médico Asociado',
         db_column='idCentroMedico'
     )
@@ -383,8 +462,14 @@ class TicketConfig(models.Model):
         return f"Configuración de Ticket Térmico: {self.titulo}"
 
     @classmethod
-    def get_solo(cls):
-        obj, created = cls.objects.get_or_create(id=1)
+    def get_solo(cls, sede=None):
+        if sede is not None:
+            obj, _ = cls.objects.select_related('centro_medico').get_or_create(centro_medico=sede)
+            return obj
+        obj = cls.objects.select_related('centro_medico').filter(centro_medico__isnull=True).first()
+        if obj:
+            return obj
+        obj, _ = cls.objects.select_related('centro_medico').get_or_create(id=1)
         return obj
 
 
@@ -430,7 +515,7 @@ class CitaMedica(models.Model):
     )
     consultorio = models.ForeignKey(
         Consultorio,
-        on_delete=models.SET_NULL,
+        on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name='citas',
@@ -439,7 +524,7 @@ class CitaMedica(models.Model):
     )
     horario_medico = models.ForeignKey(
         HorarioMedico,
-        on_delete=models.SET_NULL,
+        on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name='citas_generadas',
@@ -452,7 +537,7 @@ class CitaMedica(models.Model):
     hora_fin = models.TimeField('Hora Fin de Consulta', db_column='horaFin')
     especialidad = models.ForeignKey(
         'Especialidad',
-        on_delete=models.SET_NULL,
+        on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name='citas_medicas',
@@ -489,7 +574,19 @@ class CitaMedica(models.Model):
             models.Index(fields=['medico', 'fecha', 'estado'], name='idx_cita_med_fecha_est'),
             models.Index(fields=['paciente', 'fecha'], name='idx_cita_pac_fecha'),
             models.Index(fields=['codigo_cita'], name='idx_cita_codigo'),
+            models.Index(fields=['fecha', 'estado'], name='idx_cita_fecha_estado'),
+            models.Index(fields=['qr_codigo_seguro'], name='idx_cita_qr_token'),
         ]
+
+    def clean(self):
+        super().clean()
+        if self.hora_inicio and self.hora_fin and self.hora_inicio >= self.hora_fin:
+            raise ValidationError('La hora de inicio de la cita debe ser anterior a la hora de finalización.')
+        if self.consultorio_id and self.centro_medico_id:
+            if self.consultorio.centro_medico_id != self.centro_medico_id:
+                raise ValidationError({'centro_medico': 'El centro médico de la cita debe coincidir con la sede del consultorio asignado.'})
+        elif self.consultorio_id and not self.centro_medico_id:
+            self.centro_medico = self.consultorio.centro_medico
 
     def __str__(self):
         return f"Ficha #{self.numero_ficha:02d} - {self.paciente} ({self.fecha} {self.hora_inicio.strftime('%H:%M')})"

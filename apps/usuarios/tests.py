@@ -40,8 +40,7 @@ class CustomUserModelTest(TestCase):
 
     def test_patient_provisional_email_generation(self):
         patient = CustomUser.objects.create(
-            role=CustomUser.Roles.PACIENTE,
-            phone='66666666'
+            role=CustomUser.Roles.PACIENTE
         )
         self.assertTrue(patient.email.startswith('paciente_'))
         self.assertTrue(patient.email.endswith('@centroescobar.com'))
@@ -49,13 +48,11 @@ class CustomUserModelTest(TestCase):
 
     def test_non_patient_without_email_raises_integrity_error(self):
         CustomUser.objects.create(
-            role=CustomUser.Roles.MEDICO,
-            phone='70000001'
+            role=CustomUser.Roles.MEDICO
         )
         with self.assertRaises(IntegrityError):
             CustomUser.objects.create(
-                role=CustomUser.Roles.MEDICO,
-                phone='70000002'
+                role=CustomUser.Roles.MEDICO
             )
 
 
@@ -368,7 +365,7 @@ class EmailVerificationResetTest(TestCase):
     def test_model_save_preserves_verification_when_email_unchanged(self):
         fecha_orig = self.paciente_user.fecha_verificacion_email
         self.paciente_user.email = 'BENJICRISTO99@gmail.com'
-        self.paciente_user.phone = '71122334'
+        self.paciente_user.is_active = True
         self.paciente_user.save()
         self.paciente_user.refresh_from_db()
         self.assertTrue(self.paciente_user.email_verificado)
@@ -545,5 +542,42 @@ class Phase1SecurityTests(TestCase):
         self.client.login(email='sec_admin@centroescobar.com', password='password123')
         res = self.client.get(reverse('cambiar_sede', kwargs={'sede_id': 9999}) + '?next=https://evil.example.com')
         self.assertRedirects(res, reverse('dashboard'), fetch_redirect_response=False)
+
+    def test_unified_patient_service_and_unique_doc_constraint(self):
+        from apps.usuarios.services import registrar_o_actualizar_paciente, PacienteRegistroError
+
+        res = registrar_o_actualizar_paciente(
+            {
+                'nombres': 'Laura',
+                'apellido_paterno': 'Quispe',
+                'tipo_documento': 'CI',
+                'numero_documento': '55443322',
+                'complemento_doc': '1A',
+                'telefono': '76543210',
+                'genero': 'F',
+            },
+            usar_unusable_si_sin_password=True,
+        )
+        self.assertEqual(res['persona'].telefono_principal, '76543210')
+        self.assertTrue(res['user'].email.endswith('@centroescobar.com'))
+
+        with self.assertRaises(PacienteRegistroError):
+            registrar_o_actualizar_paciente({
+                'nombres': 'Otra',
+                'tipo_documento': 'CI',
+                'numero_documento': '55443322',
+                'complemento_doc': '1A',
+            })
+
+        u2 = CustomUser.objects.create_user(email='dup_doc@test.com', role=CustomUser.Roles.PACIENTE)
+        with self.assertRaises(IntegrityError):
+            Persona.objects.create(
+                user=u2,
+                nombres='Dup',
+                tipo_documento='CI',
+                numero_documento='55443322',
+                complemento_doc='1A',
+            )
+
 
 

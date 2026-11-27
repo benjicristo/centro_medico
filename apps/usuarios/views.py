@@ -320,94 +320,23 @@ def registrar_paciente(request):
         form = PacienteClinicaForm(request.POST, request.FILES, instance=persona_obj)
         if form.is_valid():
             try:
-                email_cambio = False
-                estaba_verificado = False
-                with transaction.atomic():
-                    email = (form.cleaned_data.get('email') or '').strip().lower()
-                    password = form.cleaned_data.get('password')
-                    telefono = form.cleaned_data.get('telefono_principal')
-                    ci_val = form.cleaned_data.get('numero_documento') or ''
+                from .services import PacienteRegistroError, registrar_o_actualizar_paciente
 
-                    if edit_mode:
-                        email_anterior = (user_obj.email or '').lower().strip()
-                        estaba_verificado = bool(user_obj.email_verificado)
-                        if email:
-                            email_nuevo = email
-                        elif not email_anterior.endswith('@centroescobar.com'):
-                            email_nuevo = generar_email_provisional_paciente(ci_val, exclude_user_id=user_obj.pk)
-                        else:
-                            email_nuevo = email_anterior
-
-                        email_cambio = (email_nuevo != email_anterior)
-                        if email_cambio:
-                            user_obj.email = email_nuevo
-                            user_obj.email_verificado = False
-                            user_obj.fecha_verificacion_email = None
-                        elif user_obj.role == CustomUser.Roles.PACIENTE and email_nuevo.endswith('@centroescobar.com') and user_obj.email_verificado:
-                            user_obj.email_verificado = False
-                            user_obj.fecha_verificacion_email = None
-
-                        if telefono:
-                            user_obj.phone = telefono
-                        if password:
-                            user_obj.set_password(password)
-                        user_obj.save()
-                    else:
-                        default_pwd = password or ci_val or '12345'
-                        if not email:
-                            email = generar_email_provisional_paciente(ci_val)
-                        user_obj = CustomUser.objects.create_user(
-                            email=email,
-                            password=default_pwd,
-                            role=CustomUser.Roles.PACIENTE,
-                            phone=telefono,
-                            is_active=True
-                        )
-
-                    persona = form.save(commit=False)
-                    persona.user = user_obj
-                    sede_activa = obtener_sede_activa(request)
-                    if not persona.centro_medico and sede_activa:
-                        persona.centro_medico = sede_activa
-                    elif sede_activa:
-                        persona.centro_medico = sede_activa
-                    persona.save()
-
-                    # Guardar contacto de emergencia si se proporcionó
-                    emerg_nombres = form.cleaned_data.get('emergencia_nombres')
-                    if emerg_nombres:
-                        ContactoEmergencia.objects.update_or_create(
-                            persona=persona,
-                            defaults={
-                                'nombres': emerg_nombres,
-                                'apellido_paterno': form.cleaned_data.get('emergencia_apellido_paterno', ''),
-                                'apellido_materno': form.cleaned_data.get('emergencia_apellido_materno', ''),
-                                'parentesco': form.cleaned_data.get('emergencia_parentesco', ''),
-                                'telefono': form.cleaned_data.get('emergencia_telefono', '')
-                            }
-                        )
-                    elif edit_mode and hasattr(persona, 'contacto_emergencia'):
-                        persona.contacto_emergencia.delete()
-
-                    # Auditoría
-                    accion_log = LogAuditoria.Acciones.MODIFICACION if edit_mode else LogAuditoria.Acciones.CREACION
-                    metadatos_log = {'paciente_id': user_obj.id, 'ci': persona.numero_documento}
-                    if edit_mode and email_cambio:
-                        metadatos_log['email_modificado'] = True
-                        metadatos_log['verificacion_revocada'] = estaba_verificado
-                    registrar_log_auditoria(
-                        request,
-                        accion=accion_log,
-                        modulo='Usuarios - Registro de Pacientes',
-                        descripcion=f"{'Modificó' if edit_mode else 'Registró'} al paciente {persona.get_nombre_completo()} (Doc: {persona.get_documento_formateado()})",
-                        metadatos=metadatos_log
-                    )
-
-                # Si tiene correo electrónico real nuevo o modificado, enviar enlace de verificación fuera de la transacción
-                correo_enviado = False
-                debe_enviar_verificacion = (not edit_mode or email_cambio) and es_correo_real_verificable(user_obj.email)
-                if debe_enviar_verificacion:
-                    correo_enviado, _ = enviar_correo_verificacion(request, user_obj)
+                resultado = registrar_o_actualizar_paciente(
+                    form.cleaned_data,
+                    persona_obj=persona_obj,
+                    foto_perfil=form.cleaned_data.get('foto_perfil') if 'foto_perfil' in request.FILES else None,
+                    sede_activa=obtener_sede_activa(request),
+                    request=request,
+                    modulo_auditoria='Usuarios - Registro de Pacientes',
+                    manage_emergencia=True,
+                )
+                user_obj = resultado['user']
+                persona = resultado['persona']
+                email_cambio = resultado['email_cambio']
+                estaba_verificado = resultado['estaba_verificado']
+                correo_enviado = resultado['correo_enviado']
+                debe_enviar_verificacion = resultado['debe_enviar_verificacion']
 
                 if edit_mode and email_cambio:
                     if debe_enviar_verificacion and correo_enviado:
@@ -435,6 +364,8 @@ def registrar_paciente(request):
                     return redirect(f"{reverse('agenda_hub')}?paciente_id={user_obj.id}")
 
                 return redirect('gestion_pacientes')
+            except PacienteRegistroError as e:
+                messages.error(request, e.mensaje)
             except Exception as e:
                 messages.error(request, f"Error al procesar el registro del paciente: {str(e)}")
         else:
@@ -536,8 +467,6 @@ def registrar_personal(request):
                             user_obj.email_verificado = False
                             user_obj.fecha_verificacion_email = None
                         user_obj.role = role
-                        if telefono:
-                            user_obj.phone = telefono
                         if password:
                             user_obj.set_password(password)
                         user_obj.save()
@@ -546,7 +475,6 @@ def registrar_personal(request):
                             email=email,
                             password=password,
                             role=role,
-                            phone=telefono,
                             is_active=True
                         )
 

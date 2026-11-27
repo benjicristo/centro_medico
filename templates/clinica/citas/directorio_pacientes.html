@@ -67,9 +67,9 @@
                             <span class="text-[10px] text-muted-custom">Sexo: {{ p.persona.get_genero_display|default:"-" }} · Nac: {{ p.persona.fecha_nacimiento|date:"d/m/Y"|default:"-" }}</span>
                         </td>
                         <td class="py-3 px-3 text-muted-custom">
-                            {% if p.persona.telefono_principal or p.phone %}
-                                <a href="tel:{{ p.persona.telefono_principal|default:p.phone }}" class="text-primary font-bold hover:underline">
-                                    <i class="fa-solid fa-phone mr-1"></i> {{ p.persona.telefono_principal|default:p.phone }}
+                            {% if p.persona.telefono_principal %}
+                                <a href="tel:{{ p.persona.telefono_principal }}" class="text-primary font-bold hover:underline">
+                                    <i class="fa-solid fa-phone mr-1"></i> {{ p.persona.telefono_principal }}
                                 </a>
                             {% else %}
                                 <span class="text-slate-400">Sin teléfono</span>
