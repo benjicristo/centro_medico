@@ -29,7 +29,7 @@ def obtener_sede_activa(request):
     return sede
 
 
-def obtener_url_qr(request=None, path='/'):
+def obtener_url_qr(request=None, path='/', token=None):
     """
     Construye la URL pública absoluta óptima para incrustar en los Códigos QR de los tickets de atención.
     1. Si se definió QR_HOST en entorno o settings, lo utiliza con máxima prioridad.
@@ -37,12 +37,17 @@ def obtener_url_qr(request=None, path='/'):
        o si el host no es localhost/127.0.0.1, utiliza el host público y protocolo seguro (https/http) del túnel.
     3. Si la petición proviene directamente de localhost o 127.0.0.1 en la máquina local (sin túnel),
        auto-detecta la IP local LAN de la máquina (ej. 192.168.0.15:8000) para permitir escaneo por Wi-Fi.
+    Si se proporciona `token`, lo adjunta como parámetro de consulta `?t=<token>`.
     """
     import os
     import socket
+    from urllib.parse import urlencode
     from django.conf import settings
 
     path = ('/' + path.lstrip('/')) if path else '/'
+    if token:
+        sep = '&' if '?' in path else '?'
+        path = f"{path}{sep}{urlencode({'t': token})}"
 
     # 1. Host configurado explícitamente en variables de entorno o settings
     env_host = os.getenv('QR_HOST') or getattr(settings, 'QR_HOST', None)
@@ -122,7 +127,7 @@ def generar_ticket_png(cita, config_ticket=None, sede=None, qr_url=None, request
     if qr_url is None:
         from django.urls import reverse
         path_verif = reverse('cita_verificar_qr_view', kwargs={'codigo_cita': cita.codigo_cita})
-        qr_url = obtener_url_qr(request, path_verif)
+        qr_url = obtener_url_qr(request, path_verif, token=cita.qr_codigo_seguro)
 
     width = 540
     img = Image.new('RGB', (width, 1700), color='#FFFFFF')

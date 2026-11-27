@@ -1,5 +1,6 @@
 import json
 import uuid
+import hmac
 import io
 import base64
 from datetime import datetime, date, time, timedelta
@@ -559,15 +560,20 @@ def agenda_reserva(request, servicio='consulta-general'):
     cita_reprogramar = None
     if reprogramar_code:
         cita_reprogramar = CitaMedica.objects.filter(codigo_cita=reprogramar_code).select_related('paciente__persona', 'medico__persona').first()
-        if cita_reprogramar and not is_paciente:
-            p_obj = getattr(cita_reprogramar.paciente, 'persona', None)
-            paciente_fijo = {
-                'id': cita_reprogramar.paciente.id,
-                'nombre_completo': p_obj.get_nombre_completo() if p_obj else cita_reprogramar.paciente.email,
-                'ci': p_obj.get_documento_formateado() if p_obj else 'Sin documento',
-                'telefono': p_obj.telefono_principal if p_obj else '',
-                'tipo_titular': 'REPROGRAMACIÓN'
-            }
+        if cita_reprogramar:
+            if is_paciente and cita_reprogramar.paciente_id != user.id:
+                cita_reprogramar = None
+            elif not is_paciente and not is_admin_recep:
+                cita_reprogramar = None
+            elif not is_paciente and is_admin_recep:
+                p_obj = getattr(cita_reprogramar.paciente, 'persona', None)
+                paciente_fijo = {
+                    'id': cita_reprogramar.paciente.id,
+                    'nombre_completo': p_obj.get_nombre_completo() if p_obj else cita_reprogramar.paciente.email,
+                    'ci': p_obj.get_documento_formateado() if p_obj else 'Sin documento',
+                    'telefono': p_obj.telefono_principal if p_obj else '',
+                    'tipo_titular': 'REPROGRAMACIÓN'
+                }
 
     ticket_cfg = TicketConfig.get_solo()
     hoy = timezone.localdate()
@@ -1174,12 +1180,13 @@ def api_citas_cupos_dia(request):
 # ==============================================================================
 
 @login_required
+@requiere_roles(CustomUser.Roles.ADMIN, CustomUser.Roles.RECEPCIONISTA, CustomUser.Roles.PACIENTE)
 @require_POST
 def api_citas_emitir(request):
     """
     Endpoint JSON para emitir y registrar la cita médica definitiva.
-    Valida contra colisiones en tiempo real bloqueando la fila del médico con select_for_update().
-    Genera número de ficha correlativo seguro, código de cita y envía ticket por email.
+    Valida rol, propiedad al reprogramar, bloqueos (HorarioNoDisponible), horario activo,
+    solapamiento de médico/paciente con select_for_update(), y envía ticket por email.
     """
     try:
         body = json.loads(request.body.decode('utf-8'))
@@ -1204,6 +1211,7 @@ def api_citas_emitir(request):
     horario_id = body.get('horario_id')
     tipo_atencion = (body.get('tipo_atencion') or 'Consulta General').strip()
     motivo_consulta = (body.get('motivo_consulta') or '').strip()
+    reprogramar_codigo = (body.get('reprogramar_codigo') or '').strip()
 
     if not all([medico_id, fecha_str, hora_inicio_str, hora_fin_str]):
         return JsonResponse({'ok': False, 'mensaje': 'Faltan datos obligatorios para la reserva de la ficha médica.'}, status=400)
@@ -1212,9 +1220,12 @@ def api_citas_emitir(request):
         fecha_obj = datetime.strptime(fecha_str, '%Y-%m-%d').date()
         hora_inicio_obj = datetime.strptime(hora_inicio_str, '%H:%M').time()
         hora_fin_obj = datetime.strptime(hora_fin_str, '%H:%M').time()
-        paciente = CustomUser.objects.get(id=paciente_id, role=CustomUser.Roles.PACIENTE, is_active=True)
+        paciente = CustomUser.objects.get(id=paciente_id, role=CustomUser.Roles.PACIENTE, is_active=True, eliminado=False)
     except Exception as e:
         return JsonResponse({'ok': False, 'mensaje': f'Datos inválidos: {str(e)}'}, status=400)
+
+    if hora_inicio_obj >= hora_fin_obj:
+        return JsonResponse({'ok': False, 'mensaje': 'La hora de inicio debe ser anterior a la hora de fin.'}, status=400)
 
     # Validar que no sea fecha en el pasado
     hoy = timezone.localdate()
@@ -1229,24 +1240,93 @@ def api_citas_emitir(request):
     try:
         with transaction.atomic():
             # Bloquear la fila del médico para serializar reservas concurrentes de este profesional
-            medico = CustomUser.objects.select_for_update().get(id=medico_id, role=CustomUser.Roles.MEDICO, is_active=True)
-            horario_base = HorarioMedico.objects.select_for_update().filter(id=horario_id).first() if horario_id else None
-            consultorio_asignado = horario_base.consultorio if horario_base else None
+            medico = CustomUser.objects.select_for_update().get(
+                id=medico_id, role=CustomUser.Roles.MEDICO, is_active=True, eliminado=False
+            )
 
-            # Control de concurrencia: verificar si el cupo fue tomado mientras se abría el modal
-            reprogramar_codigo = body.get('reprogramar_codigo')
+            # Validar que exista un HorarioMedico activo compatible para ese médico, día y rango horario
+            weekday = fecha_obj.weekday()
+            if horario_id:
+                horario_base = HorarioMedico.objects.select_for_update().filter(
+                    id=horario_id,
+                    medico=medico,
+                    dia_semana=weekday,
+                    activo=True,
+                    hora_inicio__lte=hora_inicio_obj,
+                    hora_fin__gte=hora_fin_obj,
+                ).first()
+            else:
+                horario_base = HorarioMedico.objects.select_for_update().filter(
+                    medico=medico,
+                    dia_semana=weekday,
+                    activo=True,
+                    hora_inicio__lte=hora_inicio_obj,
+                    hora_fin__gte=hora_fin_obj,
+                ).first()
+
+            if not horario_base:
+                return JsonResponse({
+                    'ok': False,
+                    'mensaje': 'El horario seleccionado no corresponde a un turno activo del médico para esa fecha.'
+                }, status=400)
+
+            # Validar bloqueos o ausencias del médico (día completo o parcial superpuesto)
+            bloqueo_activo = HorarioNoDisponible.objects.filter(
+                medico=medico,
+                fecha=fecha_obj
+            ).filter(
+                Q(hora_inicio__isnull=True, hora_fin__isnull=True) |
+                Q(hora_inicio__lt=hora_fin_obj, hora_fin__gt=hora_inicio_obj)
+            ).first()
+            if bloqueo_activo:
+                return JsonResponse({
+                    'ok': False,
+                    'mensaje': f'El médico no se encuentra disponible en ese horario ({bloqueo_activo.motivo}).'
+                }, status=409)
+
+            # Si es reprogramación, validar existencia, estado y pertenencia antes de continuar
+            cita_antigua = None
+            if reprogramar_codigo:
+                cita_antigua = CitaMedica.objects.select_for_update().filter(codigo_cita=reprogramar_codigo).first()
+                if not cita_antigua:
+                    return JsonResponse({'ok': False, 'mensaje': 'La cita que intenta reprogramar no existe.'}, status=404)
+                if cita_antigua.paciente_id != paciente.id:
+                    return JsonResponse({'ok': False, 'mensaje': 'No tiene autorización para reprogramar esta cita médica.'}, status=403)
+                if cita_antigua.estado not in [CitaMedica.Estados.PROGRAMADA, CitaMedica.Estados.EN_ESPERA]:
+                    return JsonResponse({'ok': False, 'mensaje': 'La cita seleccionada ya no puede ser reprogramada en su estado actual.'}, status=400)
+
+            consultorio_asignado = horario_base.consultorio
+
+            # Control de concurrencia: verificar solapamiento de horarios en la agenda del médico
             conflicto_qs = CitaMedica.objects.filter(
                 medico=medico,
                 fecha=fecha_obj,
-                hora_inicio=hora_inicio_obj
+                hora_inicio__lt=hora_fin_obj,
+                hora_fin__gt=hora_inicio_obj,
             ).exclude(estado__in=[CitaMedica.Estados.CANCELADA, CitaMedica.Estados.REPROGRAMADA])
-            if reprogramar_codigo:
-                conflicto_qs = conflicto_qs.exclude(codigo_cita=reprogramar_codigo)
+            if cita_antigua:
+                conflicto_qs = conflicto_qs.exclude(pk=cita_antigua.pk)
 
             if conflicto_qs.exists():
                 return JsonResponse({
                     'ok': False,
                     'mensaje': f'El cupo de las {hora_inicio_str} ya fue reservado por otro paciente hace un instante. Por favor elija otro horario disponible.'
+                }, status=409)
+
+            # Evitar doble reserva del mismo paciente en el mismo bloque horario
+            conflicto_paciente_qs = CitaMedica.objects.filter(
+                paciente=paciente,
+                fecha=fecha_obj,
+                hora_inicio__lt=hora_fin_obj,
+                hora_fin__gt=hora_inicio_obj,
+            ).exclude(estado__in=[CitaMedica.Estados.CANCELADA, CitaMedica.Estados.REPROGRAMADA])
+            if cita_antigua:
+                conflicto_paciente_qs = conflicto_paciente_qs.exclude(pk=cita_antigua.pk)
+
+            if conflicto_paciente_qs.exists():
+                return JsonResponse({
+                    'ok': False,
+                    'mensaje': 'El paciente ya cuenta con otra cita programada en el mismo rango horario.'
                 }, status=409)
 
             # Calcular número correlativo de ficha atómicamente con Coalesce(Max)
@@ -1297,20 +1377,17 @@ def api_citas_emitir(request):
             )
 
             # Si es reprogramación de una cita previa, actualizar la anterior
-            reprogramar_codigo = body.get('reprogramar_codigo')
-            if reprogramar_codigo:
-                cita_antigua = CitaMedica.objects.filter(codigo_cita=reprogramar_codigo).first()
-                if cita_antigua:
-                    cita_antigua.estado = CitaMedica.Estados.REPROGRAMADA
-                    cita_antigua.motivo_cancelacion = f'Reprogramada a nueva Ficha #{numero_ficha:02d} ({codigo_cita})'
-                    cita_antigua.save(update_fields=['estado', 'motivo_cancelacion'])
-                    registrar_log_auditoria(
-                        request,
-                        accion=LogAuditoria.Acciones.MODIFICACION,
-                        modulo='Citas Médicas - Reprogramación',
-                        descripcion=f"Reprogramó cita anterior {cita_antigua.codigo_cita} a nueva Ficha #{numero_ficha:02d} ({codigo_cita})",
-                        metadatos={'anterior': cita_antigua.codigo_cita, 'nueva': codigo_cita}
-                    )
+            if cita_antigua:
+                cita_antigua.estado = CitaMedica.Estados.REPROGRAMADA
+                cita_antigua.motivo_cancelacion = f'Reprogramada a nueva Ficha #{numero_ficha:02d} ({codigo_cita})'
+                cita_antigua.save(update_fields=['estado', 'motivo_cancelacion'])
+                registrar_log_auditoria(
+                    request,
+                    accion=LogAuditoria.Acciones.MODIFICACION,
+                    modulo='Citas Médicas - Reprogramación',
+                    descripcion=f"Reprogramó cita anterior {cita_antigua.codigo_cita} a nueva Ficha #{numero_ficha:02d} ({codigo_cita})",
+                    metadatos={'anterior': cita_antigua.codigo_cita, 'nueva': codigo_cita}
+                )
 
             # Registrar auditoría
             nombre_paciente = paciente.persona.get_nombre_completo() if hasattr(paciente, 'persona') and paciente.persona else paciente.email
@@ -1357,6 +1434,12 @@ def api_citas_emitir(request):
 # ==============================================================================
 
 @login_required
+@requiere_roles(
+    CustomUser.Roles.ADMIN,
+    CustomUser.Roles.RECEPCIONISTA,
+    CustomUser.Roles.MEDICO,
+    CustomUser.Roles.PACIENTE,
+)
 def cita_ticket_view(request, codigo_cita):
     """
     Muestra el comprobante de la ficha médica en formato de ticket térmico POS (80mm o 58mm).
@@ -1367,9 +1450,12 @@ def cita_ticket_view(request, codigo_cita):
         codigo_cita=codigo_cita
     )
 
-    # Validar permisos: el paciente solo puede ver sus propios tickets
+    # Validar permisos: admin, recepción, médico asignado o paciente dueño
     user = request.user
-    if user.role == CustomUser.Roles.PACIENTE and cita.paciente_id != user.id:
+    is_admin_recep = user.is_superuser or user.role in [CustomUser.Roles.ADMIN, CustomUser.Roles.RECEPCIONISTA]
+    es_dueno = (user.role == CustomUser.Roles.PACIENTE and cita.paciente_id == user.id)
+    es_medico_cita = (user.role == CustomUser.Roles.MEDICO and cita.medico_id == user.id)
+    if not (is_admin_recep or es_dueno or es_medico_cita):
         messages.error(request, 'No tiene autorización para visualizar este comprobante.')
         return redirect('dashboard')
 
@@ -1378,7 +1464,7 @@ def cita_ticket_view(request, codigo_cita):
 
     # Generar URL del QR (soporta devtunnels.ms, proxies, dominios públicos y fallback a IP local LAN)
     path_verif = reverse('cita_verificar_qr_view', kwargs={'codigo_cita': cita.codigo_cita})
-    qr_url = obtener_url_qr(request, path_verif)
+    qr_url = obtener_url_qr(request, path_verif, token=cita.qr_codigo_seguro)
 
     # Generar imagen QR en Base64
     qr_base64 = ""
@@ -1410,6 +1496,13 @@ def cita_ticket_view(request, codigo_cita):
     return render(request, 'clinica/citas/ticket_impresion.html', context)
 
 
+@login_required
+@requiere_roles(
+    CustomUser.Roles.ADMIN,
+    CustomUser.Roles.RECEPCIONISTA,
+    CustomUser.Roles.MEDICO,
+    CustomUser.Roles.PACIENTE,
+)
 def cita_ticket_png_view(request, codigo_cita):
     """
     Descarga directamente la imagen PNG del ticket de atención médica térmica.
@@ -1421,7 +1514,10 @@ def cita_ticket_png_view(request, codigo_cita):
     )
 
     user = request.user
-    if user.is_authenticated and getattr(user, 'role', None) == CustomUser.Roles.PACIENTE and cita.paciente_id != user.id:
+    is_admin_recep = user.is_superuser or user.role in [CustomUser.Roles.ADMIN, CustomUser.Roles.RECEPCIONISTA]
+    es_dueno = (user.role == CustomUser.Roles.PACIENTE and cita.paciente_id == user.id)
+    es_medico_cita = (user.role == CustomUser.Roles.MEDICO and cita.medico_id == user.id)
+    if not (is_admin_recep or es_dueno or es_medico_cita):
         messages.error(request, 'No tiene autorización para descargar este comprobante.')
         return redirect('dashboard')
 
@@ -1429,7 +1525,7 @@ def cita_ticket_png_view(request, codigo_cita):
     sede = cita.consultorio.centro_medico if (cita.consultorio and cita.consultorio.centro_medico) else obtener_sede_activa(request)
     
     path_verif = reverse('cita_verificar_qr_view', kwargs={'codigo_cita': cita.codigo_cita})
-    qr_url = obtener_url_qr(request, path_verif)
+    qr_url = obtener_url_qr(request, path_verif, token=cita.qr_codigo_seguro)
 
     png_buffer = generar_ticket_png(cita, config_ticket=config_ticket, sede=sede, qr_url=qr_url, request=request)
     
@@ -1447,6 +1543,7 @@ def cita_ticket_png_view(request, codigo_cita):
 def cita_verificar_qr_view(request, codigo_cita):
     """
     Página de verificación que se abre al escanear el Código QR del ticket.
+    Exige y valida el token seguro `?t=<qr_codigo_seguro>` con `hmac.compare_digest`.
     - Si la abre el paciente desde su teléfono: Muestra su pase digital, consultorio y cuenta regresiva.
     - Si la abre una recepcionista logueada: Muestra botón para 'Confirmar Llegada a Sala de Espera' con 1 clic.
     """
@@ -1454,6 +1551,11 @@ def cita_verificar_qr_view(request, codigo_cita):
         CitaMedica.objects.select_related('paciente__persona', 'medico__persona', 'consultorio', 'consultorio__centro_medico'),
         codigo_cita=codigo_cita
     )
+
+    token_recibido = (request.GET.get('t') or '').strip()
+    token_esperado = (cita.qr_codigo_seguro or '').strip()
+    if not token_recibido or not token_esperado or not hmac.compare_digest(token_recibido, token_esperado):
+        return HttpResponse('Token de verificación QR inválido o faltante.', status=403)
 
     es_personal = False
     if request.user.is_authenticated:
@@ -1463,9 +1565,10 @@ def cita_verificar_qr_view(request, codigo_cita):
     if request.method == 'POST' and es_personal:
         accion = request.POST.get('accion')
         if accion == 'confirmar_llegada':
+            url_qr_segura = f"{reverse('cita_verificar_qr_view', kwargs={'codigo_cita': cita.codigo_cita})}?t={token_esperado}"
             if cita.estado != CitaMedica.Estados.PROGRAMADA:
                 messages.warning(request, f'La cita no puede pasar a sala de espera porque se encuentra en estado {cita.get_estado_display()}.')
-                return redirect('cita_verificar_qr_view', codigo_cita=cita.codigo_cita)
+                return redirect(url_qr_segura)
 
             cita.estado = CitaMedica.Estados.EN_ESPERA
             cita.fecha_confirmacion_llegada = timezone.now()
@@ -1479,7 +1582,7 @@ def cita_verificar_qr_view(request, codigo_cita):
                 metadatos={'codigo_cita': cita.codigo_cita, 'hora_llegada': cita.fecha_confirmacion_llegada.isoformat()}
             )
             messages.success(request, f'¡Llegada confirmada! El paciente de la Ficha #{cita.numero_ficha:02d} está ahora en Sala de Espera.')
-            return redirect('cita_verificar_qr_view', codigo_cita=cita.codigo_cita)
+            return redirect(url_qr_segura)
 
     config_ticket = TicketConfig.get_solo()
     sede = cita.consultorio.centro_medico if (cita.consultorio and cita.consultorio.centro_medico) else obtener_sede_activa(request)
@@ -1544,6 +1647,12 @@ def cita_verificar_qr_view(request, codigo_cita):
 # ==============================================================================
 
 @login_required
+@requiere_roles(
+    CustomUser.Roles.ADMIN,
+    CustomUser.Roles.RECEPCIONISTA,
+    CustomUser.Roles.MEDICO,
+    CustomUser.Roles.PACIENTE,
+)
 def citas_programadas(request):
     """
     Listado de citas médicas pendientes y en sala de espera.
@@ -1646,6 +1755,12 @@ def citas_programadas(request):
 
 
 @login_required
+@requiere_roles(
+    CustomUser.Roles.ADMIN,
+    CustomUser.Roles.RECEPCIONISTA,
+    CustomUser.Roles.MEDICO,
+    CustomUser.Roles.PACIENTE,
+)
 def citas_historial(request):
     """
     Historial de citas médicas ya concluidas, canceladas o no asistidas.
@@ -1757,6 +1872,12 @@ def citas_historial(request):
 
 
 @login_required
+@requiere_roles(
+    CustomUser.Roles.ADMIN,
+    CustomUser.Roles.RECEPCIONISTA,
+    CustomUser.Roles.MEDICO,
+    CustomUser.Roles.PACIENTE,
+)
 @require_POST
 def api_cita_cancelar(request, codigo_cita):
     """
@@ -1771,8 +1892,11 @@ def api_cita_cancelar(request, codigo_cita):
 
     cita = get_object_or_404(CitaMedica, codigo_cita=codigo_cita)
     user = request.user
+    is_admin_recep = user.is_superuser or user.role in [CustomUser.Roles.ADMIN, CustomUser.Roles.RECEPCIONISTA]
+    es_dueno = (user.role == CustomUser.Roles.PACIENTE and cita.paciente_id == user.id)
+    es_medico_cita = (user.role == CustomUser.Roles.MEDICO and cita.medico_id == user.id)
 
-    if user.role == CustomUser.Roles.PACIENTE and cita.paciente_id != user.id:
+    if not (is_admin_recep or es_dueno or es_medico_cita):
         return JsonResponse({'ok': False, 'mensaje': 'No tiene autorización para cancelar esta cita.'}, status=403)
 
     if cita.estado in [CitaMedica.Estados.ATENDIDA, CitaMedica.Estados.CANCELADA, CitaMedica.Estados.REPROGRAMADA]:

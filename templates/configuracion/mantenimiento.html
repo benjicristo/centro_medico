@@ -399,9 +399,13 @@
             // ETAPA 4: Purga en Servidor Django (80% -> 100%)
             setModuleState(4, 'active', 'Sincronizando...');
             subtitle.textContent = 'Sincronizando caché con el servidor de Centro Médico Escóbar...';
+            const csrfCookie = document.cookie.split('; ').find(r => r.startsWith('csrftoken='))?.split('=')[1] || '';
             const fetchPromise = fetch('/usuarios/purga-cache/', {
-                method: 'GET',
-                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                method: 'POST',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRFToken': csrfCookie
+                }
             });
             await Promise.all([fetchPromise, animateProgressRange(80, 100, 450)]);
             setModuleState(4, 'done', 'Sincronizado');

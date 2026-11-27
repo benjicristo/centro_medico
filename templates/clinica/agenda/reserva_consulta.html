@@ -647,8 +647,10 @@
     let currentYear = {{ hoy_anio }};
     let currentMonth = {{ hoy_mes }}; // 1 a 12
     let currentDayStr = '{{ hoy_str }}';
+    let currentAgendaFilter = 'todas';
     let availableDaysSet = new Set();
     let slotPendienteConfirmar = null;
+    let turnosAbortController = null;
 
     const mesesNombres = [
         'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -688,7 +690,7 @@
         const primerDia = new Date(currentYear, currentMonth - 1, 1).getDay(); // 0 (Domingo) a 6
         const totalDiasMes = new Date(currentYear, currentMonth, 0).getDate();
         const hoy = new Date();
-        const hoyISO = hoy.toISOString().split('T')[0];
+        const hoyISO = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
 
         let fila = document.createElement('tr');
         
@@ -750,14 +752,17 @@
         }
     }
 
-    function cargarDisponibilidadMes() {
+    function cargarDisponibilidadMes(reloadDay = true) {
         if (!currentMedicoId) return;
 
         const start = `${currentYear}-${String(currentMonth).padStart(2, '0')}-01`;
         const ultimoDia = new Date(currentYear, currentMonth, 0).getDate();
         const end = `${currentYear}-${String(currentMonth).padStart(2, '0')}-${ultimoDia}`;
+        const agendaQuery = currentAgendaFilter && currentAgendaFilter !== 'todas'
+            ? `&agenda=${encodeURIComponent(currentAgendaFilter)}`
+            : '';
 
-        fetch(`/clinica/citas/api/calendario-eventos/?medico_id=${currentMedicoId}&servicio={{ servicio_slug }}&start=${start}&end=${end}`)
+        fetch(`/clinica/citas/api/calendario-eventos/?medico_id=${currentMedicoId}&servicio={{ servicio_slug }}&start=${start}&end=${end}${agendaQuery}`)
             .then(res => res.json())
             .then(events => {
                 availableDaysSet.clear();
@@ -777,7 +782,7 @@
                     }
                 });
 
-                if (currentDayStr) {
+                if (reloadDay && currentDayStr) {
                     cargarTurnosDia(currentDayStr);
                 }
             })
@@ -844,42 +849,56 @@
                     chipsContainer.appendChild(btnAg);
                 });
 
-                // Listener para filtrar por agenda al hacer clic en un chip
-                chipsContainer.querySelectorAll('.agenda-chip').forEach(btn => {
-                    btn.addEventListener('click', function() {
-                        const targetAgenda = this.dataset.agenda;
+                function aplicarFiltroAgendaLocal(targetAgenda) {
+                    let chipEncontrado = null;
+                    chipsContainer.querySelectorAll('.agenda-chip').forEach(b => {
+                        b.classList.remove('active', 'bg-primary', 'text-white', 'shadow-sm', 'ring-1', 'ring-primary');
+                        b.classList.add('bg-card', 'border', 'border-card', 'text-title-custom');
+                        const cnt = b.querySelector('span:last-child');
+                        if (cnt) {
+                            cnt.className = 'px-1.5 py-0.2 rounded-full text-[10px] bg-slate-500/10 text-muted-custom font-extrabold';
+                        }
+                        if (b.dataset.agenda === targetAgenda) {
+                            chipEncontrado = b;
+                        }
+                    });
 
-                        chipsContainer.querySelectorAll('.agenda-chip').forEach(b => {
-                            b.classList.remove('active', 'bg-primary', 'text-white', 'shadow-sm', 'ring-1', 'ring-primary');
-                            b.classList.add('bg-card', 'border', 'border-card', 'text-title-custom');
-                            const cnt = b.querySelector('span:last-child');
-                            if (cnt) {
-                                cnt.className = 'px-1.5 py-0.2 rounded-full text-[10px] bg-slate-500/10 text-muted-custom font-extrabold';
-                            }
-                        });
+                    const activeBtn = chipEncontrado || chipsContainer.querySelector('.agenda-chip[data-agenda="todas"]');
+                    const effectiveAgenda = activeBtn ? activeBtn.dataset.agenda : 'todas';
 
-                        this.classList.add('active', 'bg-primary', 'text-white', 'shadow-sm', 'ring-1', 'ring-primary');
-                        this.classList.remove('bg-card', 'border', 'border-card', 'text-title-custom');
-                        const myCnt = this.querySelector('span:last-child');
+                    if (activeBtn) {
+                        activeBtn.classList.add('active', 'bg-primary', 'text-white', 'shadow-sm', 'ring-1', 'ring-primary');
+                        activeBtn.classList.remove('bg-card', 'border', 'border-card', 'text-title-custom');
+                        const myCnt = activeBtn.querySelector('span:last-child');
                         if (myCnt) {
                             myCnt.className = 'px-1.5 py-0.2 rounded-full text-[10px] bg-white/20 text-white font-black';
                         }
+                    }
 
-                        let dispFiltrados = 0;
-                        let totFiltrados = 0;
+                    let dispFiltrados = 0;
+                    let totFiltrados = 0;
 
-                        grid.querySelectorAll('.bloque-horario-card').forEach(card => {
-                            const cardAgenda = (card.dataset.agenda || '').toLowerCase();
-                            if (targetAgenda === 'todas' || cardAgenda === targetAgenda) {
-                                card.classList.remove('hidden');
-                                dispFiltrados += parseInt(card.dataset.disponibles || '0');
-                                totFiltrados += parseInt(card.dataset.total || '0');
-                            } else {
-                                card.classList.add('hidden');
-                            }
-                        });
+                    grid.querySelectorAll('.bloque-horario-card').forEach(card => {
+                        const cardAgenda = (card.dataset.agenda || '').toLowerCase();
+                        if (effectiveAgenda === 'todas' || cardAgenda === effectiveAgenda) {
+                            card.classList.remove('hidden');
+                            dispFiltrados += parseInt(card.dataset.disponibles || '0');
+                            totFiltrados += parseInt(card.dataset.total || '0');
+                        } else {
+                            card.classList.add('hidden');
+                        }
+                    });
 
-                        conteoBadge.textContent = `${dispFiltrados} disponibles / ${totFiltrados} cupos`;
+                    conteoBadge.textContent = `${dispFiltrados} disponibles / ${totFiltrados} cupos`;
+                }
+
+                // Listener para filtrar por agenda al hacer clic en un chip y sincronizar calendario mensual
+                chipsContainer.querySelectorAll('.agenda-chip').forEach(btn => {
+                    btn.addEventListener('click', function() {
+                        const targetAgenda = this.dataset.agenda;
+                        currentAgendaFilter = targetAgenda;
+                        aplicarFiltroAgendaLocal(targetAgenda);
+                        cargarDisponibilidadMes(false);
                     });
                 });
             } else {
@@ -1019,6 +1038,12 @@
         const conteoBadge = document.getElementById('turnos_conteo_badge');
         const chipsContainer = document.getElementById('agendas_chips_container');
 
+        if (turnosAbortController) {
+            turnosAbortController.abort();
+        }
+        turnosAbortController = new AbortController();
+        const signal = turnosAbortController.signal;
+
         const fParts = fechaStr.split('-');
         const fObj = new Date(parseInt(fParts[0]), parseInt(fParts[1]) - 1, parseInt(fParts[2]));
         const diaSemana = diasSemanaNombres[fObj.getDay()];
@@ -1034,7 +1059,7 @@
         loader.classList.remove('hidden');
         conteoBadge.textContent = '';
 
-        fetch(`/clinica/citas/api/cupos-dia/?medico_id=${currentMedicoId}&servicio={{ servicio_slug }}&fecha=${fechaStr}`)
+        fetch(`/clinica/citas/api/cupos-dia/?medico_id=${currentMedicoId}&servicio={{ servicio_slug }}&fecha=${fechaStr}`, { signal })
             .then(res => res.json())
             .then(data => {
                 loader.classList.add('hidden');
@@ -1043,8 +1068,15 @@
                     return;
                 }
                 renderizarAgendasYBloques(data, fechaStr);
+                if (currentAgendaFilter && currentAgendaFilter !== 'todas') {
+                    const targetChip = document.querySelector(`#agendas_chips_container .agenda-chip[data-agenda="${CSS.escape(currentAgendaFilter)}"]`);
+                    if (targetChip) {
+                        targetChip.click();
+                    }
+                }
             })
             .catch(err => {
+                if (err.name === 'AbortError') return;
                 loader.classList.add('hidden');
                 empty.classList.remove('hidden');
                 console.error(err);

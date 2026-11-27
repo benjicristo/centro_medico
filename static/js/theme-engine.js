@@ -635,9 +635,13 @@ window.purgarCacheYSistema = async function() {
         sessionStorage.clear();
 
         // 4. Notificar al servidor backend para purgar caché de Django
+        const csrfCookie = document.cookie.split('; ').find(r => r.startsWith('csrftoken='))?.split('=')[1] || '';
         await fetch('/usuarios/purga-cache/', {
-            method: 'GET',
-            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            method: 'POST',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRFToken': csrfCookie
+            }
         });
 
         // 5. Forzar actualización del navegador con marca de tiempo

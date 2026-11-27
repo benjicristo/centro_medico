@@ -121,3 +121,13 @@ class BackupServicesTest(TestCase):
         self.assertFalse(medico_restaurado.is_active)
         self.assertIsNotNone(medico_restaurado.fecha_eliminacion)
 
+    def test_restore_rejects_disallowed_model(self):
+        malicious_json = b'[{"model": "sessions.session", "pk": "abc", "fields": {}}]'
+        archivo = io.BytesIO(malicious_json)
+        archivo.name = 'malicioso.json'
+        with self.assertRaises(ValueError):
+            restaurar_backup(archivo, user=self.medico)
+        # La BD permanece intacta
+        self.assertEqual(CentroMedico.objects.count(), 1)
+
+

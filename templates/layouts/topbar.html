@@ -79,10 +79,13 @@
 
                     <!-- Opción 3: Cerrar Sesión -->
                     <li>
-                        <a class="dropdown-item flex items-center gap-2.5 py-2 px-3 text-xs font-bold rounded-xl text-rose-600 hover:bg-rose-500/10 hover:text-rose-600 transition-all" href="/usuarios/logout/">
-                            <i class="fa-solid fa-right-from-bracket text-rose-500 text-sm"></i>
-                            <span>Cerrar Sesión</span>
-                        </a>
+                        <form method="POST" action="{% url 'logout_usuario' %}" class="m-0">
+                            {% csrf_token %}
+                            <button type="submit" class="dropdown-item flex items-center gap-2.5 py-2 px-3 text-xs font-bold rounded-xl text-rose-600 hover:bg-rose-500/10 hover:text-rose-600 transition-all w-full text-left border-0 bg-transparent cursor-pointer">
+                                <i class="fa-solid fa-right-from-bracket text-rose-500 text-sm"></i>
+                                <span>Cerrar Sesión</span>
+                            </button>
+                        </form>
                     </li>
                 </ul>
             </div>

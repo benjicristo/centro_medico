@@ -950,13 +950,49 @@ def horarios_semanales_guardar_lote(request):
                 activo=True
             ))
 
-    # Ejecución atómica y segura
+    # Ejecución atómica y segura con bloqueo de fila del médico para evitar solapamientos concurrentes
     with transaction.atomic():
+        medico = CustomUser.objects.select_for_update().get(id=medico_id_int, role=CustomUser.Roles.MEDICO, is_active=True)
+
+        # Re-validar duplicados y solapamientos dentro de la transacción bloqueada
+        duplicado_tx = HorarioMedico.objects.filter(medico=medico, tipo_atencion__iexact=tipo_atencion)
+        if original_tipo_atencion:
+            duplicado_tx = duplicado_tx.exclude(tipo_atencion__iexact=original_tipo_atencion)
+        if duplicado_tx.exists():
+            return JsonResponse({
+                'ok': False,
+                'mensaje': f'El médico ya cuenta con una agenda llamada "{tipo_atencion}". Elija un nombre diferente (ej. Emergencias, Turno Noche, etc.).'
+            }, status=400)
+
+        otros_tx = HorarioMedico.objects.filter(medico=medico, activo=True)
+        if original_tipo_atencion:
+            otros_tx = otros_tx.exclude(tipo_atencion=original_tipo_atencion)
+        for t_nuevo in turnos_a_crear:
+            conflicto_tx = otros_tx.filter(
+                dia_semana=t_nuevo.dia_semana,
+                hora_inicio__lt=t_nuevo.hora_fin,
+                hora_fin__gt=t_nuevo.hora_inicio
+            ).first()
+            if conflicto_tx:
+                dia_nom = dias_dict.get(t_nuevo.dia_semana, 'este día')
+                return JsonResponse({
+                    'ok': False,
+                    'mensaje': (
+                        f'Conflicto de horario: El {dia_nom} de {t_nuevo.hora_inicio.strftime("%H:%M")} a {t_nuevo.hora_fin.strftime("%H:%M")} '
+                        f'choca con la agenda "{conflicto_tx.tipo_atencion}" '
+                        f'({conflicto_tx.hora_inicio.strftime("%H:%M")} - {conflicto_tx.hora_fin.strftime("%H:%M")}). '
+                        f'Modifique el horario para evitar solapamientos.'
+                    )
+                }, status=400)
+
         # Actualización inteligente en sitio para preservar IDs y llaves foráneas de CitaMedica
         if original_tipo_atencion:
-            horarios_existentes = list(HorarioMedico.objects.filter(medico=medico, tipo_atencion=original_tipo_atencion))
+            horarios_existentes = list(
+                HorarioMedico.objects.select_for_update().filter(medico=medico, tipo_atencion=original_tipo_atencion)
+            )
             mapa_existentes = {(h.dia_semana, h.hora_inicio): h for h in horarios_existentes}
 
+            turnos_a_actualizar = []
             turnos_a_crear_nuevos = []
             turnos_ids_conservados = set()
 
@@ -971,14 +1007,16 @@ def horarios_semanales_guardar_lote(request):
                     h_existente.color = t_nuevo.color
                     h_existente.nota = t_nuevo.nota
                     h_existente.activo = True
-                    h_existente.save()
+                    turnos_a_actualizar.append(h_existente)
                     turnos_ids_conservados.add(h_existente.id)
                 else:
                     turnos_a_crear_nuevos.append(t_nuevo)
 
             descartados = [h for h in horarios_existentes if h.id not in turnos_ids_conservados]
-            if descartados:
-                descartados_ids = [h.id for h in descartados]
+            descartados_ids = [h.id for h in descartados]
+
+            # Validar citas futuras ANTES de ejecutar cualquier .save() o .delete() para evitar commits parciales
+            if descartados_ids:
                 citas_en_descartados = CitaMedica.objects.filter(
                     horario_medico_id__in=descartados_ids,
                     fecha__gte=timezone.localdate(),
@@ -990,6 +1028,10 @@ def horarios_semanales_guardar_lote(request):
                         'mensaje': f'No se puede modificar la agenda porque {citas_en_descartados} turno(s) que intenta eliminar tienen citas médicas programadas futuras asociadas. Reasigne esas citas antes de modificar la agenda.'
                     }, status=400)
 
+            for h_existente in turnos_a_actualizar:
+                h_existente.save()
+
+            if descartados_ids:
                 HorarioMedico.objects.filter(id__in=descartados_ids).delete()
 
             if turnos_a_crear_nuevos:

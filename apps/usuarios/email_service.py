@@ -121,7 +121,7 @@ def enviar_ticket_cita_email(request, cita):
 
         from apps.clinica.helpers import obtener_url_qr
         path_qr = reverse('cita_verificar_qr_view', kwargs={'codigo_cita': cita.codigo_cita})
-        url_verificacion_qr = obtener_url_qr(request, path_qr)
+        url_verificacion_qr = obtener_url_qr(request, path_qr, token=cita.qr_codigo_seguro)
 
         contexto = {
             'cita': cita,

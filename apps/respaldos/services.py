@@ -121,18 +121,38 @@ def generar_backup(alcance='FULL', formato='JSON_PRETTY', user=None, request=Non
     return registro
 
 
+MAX_BACKUP_FILE_BYTES = 20 * 1024 * 1024  # 20 MB
+
+ALLOWED_MODELS = {
+    'usuarios.customuser',
+    'usuarios.persona',
+    'usuarios.contactoemergencia',
+    'clinica.centromedico',
+    'clinica.reportheaderconfig',
+    'clinica.ticketconfig',
+    'clinica.tipoconsultorio',
+    'clinica.consultorio',
+    'clinica.especialidad',
+    'clinica.medicoespecialidad',
+    'clinica.horariomedico',
+    'clinica.horarionodisponible',
+    'clinica.citamedica',
+}
+
+
 def restaurar_backup(archivo, request=None, user=None):
     """
     Ejecuta una restauración de estado limpio (Disaster Recovery) desde un archivo de respaldo .json.
 
-    Garantía de integridad referencial y atomicidad:
-    1. Lee y descompone el JSON importado en objetos Django deserializados.
-    2. Utiliza `DELETE_PRIORITY` (Hijo -> Padre) para purgar en orden inverso las tablas involucradas,
+    Garantía de integridad referencial, lista blanca y atomicidad:
+    1. Valida el tamaño máximo del archivo y que todos los registros pertenezcan a `ALLOWED_MODELS`.
+    2. Lee y descompone el JSON importado en objetos Django deserializados.
+    3. Utiliza `DELETE_PRIORITY` (Hijo -> Padre) para purgar en orden inverso las tablas involucradas,
        previniendo violaciones de IntegrityError por Foreign Keys.
-    3. Ordena la reinserción de los nuevos registros usando `MODEL_PRIORITY` (Padre -> Hijo).
-    4. Envuelve toda la operación dentro de `transaction.atomic()`: si ocurre cualquier falla o excepción,
+    4. Ordena la reinserción de los nuevos registros usando `MODEL_PRIORITY` (Padre -> Hijo).
+    5. Envuelve toda la operación dentro de `transaction.atomic()`: si ocurre cualquier falla o excepción,
        se realiza un rollback completo manteniendo intacta la base de datos.
-    5. Asienta la acción en la bitácora de auditoría (`BACKUP_IMPORT`).
+    6. Asienta la acción en la bitácora de auditoría (`BACKUP_IMPORT`).
 
     Parámetros:
         archivo (File): Archivo JSON subido por el usuario.
@@ -143,10 +163,36 @@ def restaurar_backup(archivo, request=None, user=None):
         int: Número total de registros restaurados exitosamente en la base de datos.
     """
     nombre = getattr(archivo, 'name', 'backup.json')
-    contenido = archivo.read().decode('utf-8')
+    file_size = getattr(archivo, 'size', None)
+    if file_size is not None and file_size > MAX_BACKUP_FILE_BYTES:
+        raise ValueError("El archivo de respaldo excede el tamaño máximo permitido (20 MB).")
+
+    contenido_bytes = archivo.read(MAX_BACKUP_FILE_BYTES + 1)
+    if len(contenido_bytes) > MAX_BACKUP_FILE_BYTES:
+        raise ValueError("El archivo de respaldo excede el tamaño máximo permitido (20 MB).")
+
+    try:
+        contenido = contenido_bytes.decode('utf-8')
+        raw_items = json.loads(contenido)
+    except Exception as exc:
+        raise ValueError(f"El archivo no contiene un JSON UTF-8 válido: {exc}") from exc
+
+    if not isinstance(raw_items, list):
+        raise ValueError("Formato de respaldo inválido: se esperaba una lista JSON de registros.")
+
+    for item in raw_items:
+        if not isinstance(item, dict) or 'model' not in item:
+            raise ValueError("Formato de respaldo inválido: cada elemento debe incluir el campo 'model'.")
+        model_label = str(item.get('model', '')).lower().strip()
+        if model_label not in ALLOWED_MODELS:
+            raise ValueError(f"Modelo no permitido en el archivo de respaldo: '{model_label}'.")
 
     # Deserializar objetos Django directamente sin re-serialización intermedia
     objetos_deserializados = list(serializers.deserialize('json', contenido, ignorenonexistent=True))
+    for deserialized_obj in objetos_deserializados:
+        label = deserialized_obj.object._meta.label_lower
+        if label not in ALLOWED_MODELS:
+            raise ValueError(f"Modelo no permitido tras deserializar: '{label}'.")
 
     # Prioridad de inserción (Padre -> Hijo) para evitar Foreign Key Violations
     MODEL_PRIORITY = {
@@ -163,25 +209,23 @@ def restaurar_backup(archivo, request=None, user=None):
         'clinica.horariomedico': 11,
         'clinica.horarionodisponible': 12,
         'clinica.citamedica': 13,
-        'auditoria.logauditoria': 14,
     }
 
     # Prioridad de eliminación (Hijo -> Padre) para limpiar antes de restaurar sin Foreign Key Violations
     DELETE_PRIORITY = {
-        'auditoria.logauditoria': 1,
-        'clinica.citamedica': 2,
-        'clinica.medicoespecialidad': 3,
-        'clinica.horarionodisponible': 4,
-        'clinica.horariomedico': 5,
-        'usuarios.contactoemergencia': 6,
-        'usuarios.persona': 7,
-        'clinica.consultorio': 8,
-        'clinica.tipoconsultorio': 9,
-        'clinica.especialidad': 10,
-        'clinica.ticketconfig': 11,
-        'clinica.reportheaderconfig': 12,
-        'usuarios.customuser': 13,
-        'clinica.centromedico': 14,
+        'clinica.citamedica': 1,
+        'clinica.medicoespecialidad': 2,
+        'clinica.horarionodisponible': 3,
+        'clinica.horariomedico': 4,
+        'usuarios.contactoemergencia': 5,
+        'usuarios.persona': 6,
+        'clinica.consultorio': 7,
+        'clinica.tipoconsultorio': 8,
+        'clinica.especialidad': 9,
+        'clinica.ticketconfig': 10,
+        'clinica.reportheaderconfig': 11,
+        'usuarios.customuser': 12,
+        'clinica.centromedico': 13,
     }
 
     def get_priority(deserialized_obj):

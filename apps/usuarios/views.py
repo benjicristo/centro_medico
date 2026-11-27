@@ -9,6 +9,7 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_POST
 from django.contrib import messages
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.db import transaction
 from django.db.models import Count, Q
 
@@ -103,9 +104,10 @@ def login_usuario(request):
     return render(request, 'usuarios/login.html')
 
 
+@require_POST
 def logout_usuario(request):
     """
-    Finaliza la sesión del usuario actual de manera segura.
+    Finaliza la sesión del usuario actual de manera segura (solo vía POST).
 
     Flujo de ejecución:
     1. Si el usuario está autenticado, registra el evento de salida en el log de auditoría (`LOGOUT`).
@@ -167,16 +169,24 @@ def cambiar_sede(request, sede_id):
         sede_id (int): Identificador primario del Centro Médico a seleccionar.
 
     Retorna:
-        HttpResponse: Redirección a la página previa (HTTP_REFERER) o al dashboard.
+        HttpResponse: Redirección segura a la página previa o al dashboard.
     """
     from apps.clinica.models import CentroMedico
-    if CentroMedico.objects.filter(id=sede_id, activo=True).exists():
+    if CentroMedico.objects.filter(id=sede_id, activo=True, eliminado=False).exists():
         request.session['active_sede_id'] = sede_id
         messages.success(request, "Se ha cambiado de centro médico correctamente.")
     else:
         messages.error(request, "El centro médico seleccionado no está disponible.")
-    
-    next_url = request.GET.get('next') or request.META.get('HTTP_REFERER') or 'dashboard'
+
+    raw_next = request.GET.get('next') or request.META.get('HTTP_REFERER')
+    if raw_next and url_has_allowed_host_and_scheme(
+        url=raw_next,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        next_url = raw_next
+    else:
+        next_url = 'dashboard'
     return redirect(next_url)
 
 
@@ -297,7 +307,12 @@ def registrar_paciente(request):
 
     edit_id = request.POST.get('edit_id') or request.GET.get('edit')
     if edit_id:
-        persona_obj = get_object_or_404(Persona, pk=edit_id)
+        persona_obj = get_object_or_404(
+            Persona.objects.select_related('user'),
+            pk=edit_id,
+            user__role=CustomUser.Roles.PACIENTE,
+            user__eliminado=False,
+        )
         user_obj = persona_obj.user
         edit_mode = True
 
@@ -493,7 +508,11 @@ def registrar_personal(request):
 
     edit_id = request.POST.get('edit_id') or request.GET.get('edit')
     if edit_id:
-        persona_obj = get_object_or_404(Persona, pk=edit_id)
+        persona_obj = get_object_or_404(
+            Persona.objects.select_related('user'),
+            pk=edit_id,
+            user__eliminado=False,
+        )
         user_obj = persona_obj.user
         edit_mode = True
 
@@ -802,7 +821,15 @@ def toggle_usuario_activo(request, pk):
     if not accion:
         accion = 'pausar' if usr.is_active else 'activar'
 
-    referer = request.META.get('HTTP_REFERER') or 'gestion_pacientes'
+    raw_referer = request.META.get('HTTP_REFERER')
+    if raw_referer and url_has_allowed_host_and_scheme(
+        url=raw_referer,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        referer = raw_referer
+    else:
+        referer = 'gestion_pacientes'
 
     if accion == 'eliminar':
         # 1. Validación de 2 pasos: primero debe estar pausado / desactivado
@@ -1054,16 +1081,19 @@ self.addEventListener('fetch', event => {
 
 
 @login_required
+@requiere_roles(CustomUser.Roles.ADMIN)
+@require_POST
 def purga_cache(request):
     """
     Endpoint JSON para la limpieza forzada de la memoria caché del backend y el navegador.
+    Exclusivo para Administradores mediante petición POST.
 
     Acciones ejecutadas:
     1. Limpia `cache.clear()` de Django en el servidor.
     2. Retorna timestamp para que el cliente desregistre Service Workers y fuerce el recargue completo.
 
     Parámetros:
-        request (HttpRequest): Petición POST/GET autenticada.
+        request (HttpRequest): Petición POST autenticada.
 
     Retorna:
         JsonResponse: Estado de la operación (`ok` / `error`) y timestamp.

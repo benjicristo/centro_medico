@@ -106,7 +106,9 @@ class CustomUserViewsTest(TestCase):
 
     def test_logout(self):
         self.client.login(email='testuser@centroescobar.com', password='password123')
-        response = self.client.get('/usuarios/logout/')
+        response_get = self.client.get('/usuarios/logout/')
+        self.assertEqual(response_get.status_code, 405)
+        response = self.client.post('/usuarios/logout/')
         self.assertRedirects(response, '/usuarios/login/')
 
 
@@ -497,4 +499,51 @@ class EmailVerificationResetTest(TestCase):
         self.assertEqual(self.medico_user.email, 'medico_nuevo_verif@gmail.com')
         self.assertFalse(self.medico_user.email_verificado)
         self.assertIsNone(self.medico_user.fecha_verificacion_email)
+
+
+class Phase1SecurityTests(TestCase):
+    def setUp(self):
+        self.admin = CustomUser.objects.create_user(
+            email='sec_admin@centroescobar.com',
+            password='password123',
+            role=CustomUser.Roles.ADMIN
+        )
+        self.recep = CustomUser.objects.create_user(
+            email='sec_recep@centroescobar.com',
+            password='password123',
+            role=CustomUser.Roles.RECEPCIONISTA
+        )
+        self.paciente = CustomUser.objects.create_user(
+            email='sec_pac@centroescobar.com',
+            password='password123',
+            role=CustomUser.Roles.PACIENTE
+        )
+        self.admin_persona = Persona.objects.create(
+            user=self.admin,
+            nombres='Admin',
+            apellido_paterno='Uno',
+            numero_documento='9000001'
+        )
+
+    def test_recepcionista_cannot_edit_admin_via_registrar_paciente(self):
+        self.client.login(email='sec_recep@centroescobar.com', password='password123')
+        res = self.client.get(reverse('registrar_paciente') + f'?edit={self.admin_persona.pk}')
+        self.assertEqual(res.status_code, 404)
+
+    def test_purga_cache_requires_admin_and_post(self):
+        self.client.login(email='sec_pac@centroescobar.com', password='password123')
+        res_pac = self.client.post(reverse('purga_cache'), HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertEqual(res_pac.status_code, 403)
+
+        self.client.login(email='sec_admin@centroescobar.com', password='password123')
+        res_get = self.client.get(reverse('purga_cache'))
+        self.assertEqual(res_get.status_code, 405)
+        res_post = self.client.post(reverse('purga_cache'), HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertEqual(res_post.status_code, 200)
+
+    def test_cambiar_sede_blocks_open_redirect(self):
+        self.client.login(email='sec_admin@centroescobar.com', password='password123')
+        res = self.client.get(reverse('cambiar_sede', kwargs={'sede_id': 9999}) + '?next=https://evil.example.com')
+        self.assertRedirects(res, reverse('dashboard'), fetch_redirect_response=False)
+
 

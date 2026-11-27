@@ -983,6 +983,165 @@ class ClinicaSoftDeleteWorkflowTest(TestCase):
         self.assertIn('Ya existe un registro con este dato en la Papelera', str(form.errors['nombre']))
 
 
+from django.utils import timezone
+from apps.clinica.models import CitaMedica
+
+class Phase1AgendaSecurityAndAtomicityTest(TestCase):
+    def setUp(self):
+        self.sede = CentroMedico.objects.create(
+            nombre='Sede Fase1',
+            direccion='Av. Test 1',
+            telefono='2222222',
+            es_principal=True,
+            activo=True
+        )
+        self.tipo = TipoConsultorio.objects.create(centro_medico=self.sede, nombre='General', activo=True)
+        self.consultorio = Consultorio.objects.create(
+            centro_medico=self.sede, nombre='Cons 1', piso=0, tipo=self.tipo, activo=True
+        )
+        self.medico = User.objects.create_user(email='med_f1@test.com', password='password123', role='MEDICO', is_active=True)
+        Persona.objects.create(user=self.medico, nombres='Medico', apellido_paterno='Uno', centro_medico=self.sede)
+        self.enfermeria = User.objects.create_user(email='enf_f1@test.com', password='password123', role='ENFERMERIA', is_active=True)
+        self.paciente1 = User.objects.create_user(email='pac1_f1@test.com', password='password123', role='PACIENTE', is_active=True)
+        self.paciente2 = User.objects.create_user(email='pac2_f1@test.com', password='password123', role='PACIENTE', is_active=True)
+
+        # Buscar próxima fecha que caiga en lunes (weekday=0)
+        hoy = timezone.localdate()
+        dias_hasta_lunes = (0 - hoy.weekday()) % 7
+        if dias_hasta_lunes == 0:
+            dias_hasta_lunes = 7
+        self.fecha_lunes = hoy + timedelta(days=dias_hasta_lunes)
+
+        self.horario = HorarioMedico.objects.create(
+            medico=self.medico,
+            consultorio=self.consultorio,
+            dia_semana=0,
+            hora_inicio=time(8, 0),
+            hora_fin=time(12, 0),
+            duracion_consulta=30,
+            tipo_atencion='Consulta General',
+            activo=True
+        )
+
+    def test_emitir_cita_rbac_and_validations(self):
+        import json
+        url_emitir = reverse('api_citas_emitir')
+        payload = {
+            'paciente_id': self.paciente1.id,
+            'medico_id': self.medico.id,
+            'fecha': self.fecha_lunes.strftime('%Y-%m-%d'),
+            'hora_inicio': '08:00',
+            'hora_fin': '08:30',
+            'horario_id': self.horario.id,
+            'tipo_atencion': 'Consulta General',
+        }
+
+        # 1. Enfermería no puede emitir citas
+        self.client.login(email='enf_f1@test.com', password='password123')
+        res_enf = self.client.post(url_emitir, json.dumps(payload), content_type='application/json', HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertEqual(res_enf.status_code, 403)
+
+        # 2. Horario fuera de turno del médico es rechazado
+        self.client.login(email='pac1_f1@test.com', password='password123')
+        bad_payload = dict(payload, hora_inicio='22:00', hora_fin='22:30')
+        res_bad = self.client.post(url_emitir, json.dumps(bad_payload), content_type='application/json')
+        self.assertEqual(res_bad.status_code, 400)
+
+        # 3. Emisión válida para paciente1
+        res_ok = self.client.post(url_emitir, json.dumps(payload), content_type='application/json')
+        self.assertEqual(res_ok.status_code, 200)
+        codigo_p1 = res_ok.json()['codigo_cita']
+
+        # 4. Paciente2 no puede reprogramar la cita de Paciente1 (IDOR)
+        self.client.login(email='pac2_f1@test.com', password='password123')
+        idor_payload = dict(payload, hora_inicio='09:00', hora_fin='09:30', reprogramar_codigo=codigo_p1)
+        res_idor = self.client.post(url_emitir, json.dumps(idor_payload), content_type='application/json')
+        self.assertEqual(res_idor.status_code, 403)
+        self.assertEqual(CitaMedica.objects.get(codigo_cita=codigo_p1).estado, CitaMedica.Estados.PROGRAMADA)
+
+        # 5. Bloqueo HorarioNoDisponible impide emisión
+        HorarioNoDisponible.objects.create(
+            medico=self.medico, fecha=self.fecha_lunes, hora_inicio=time(10, 0), hora_fin=time(11, 0), motivo='Permiso'
+        )
+        blocked_payload = dict(payload, hora_inicio='10:00', hora_fin='10:30')
+        res_blocked = self.client.post(url_emitir, json.dumps(blocked_payload), content_type='application/json')
+        self.assertEqual(res_blocked.status_code, 409)
+
+    def test_ticket_png_and_qr_hmac_protection(self):
+        cita = CitaMedica.objects.create(
+            codigo_cita='FCH-TEST-0001',
+            numero_ficha=1,
+            paciente=self.paciente1,
+            medico=self.medico,
+            centro_medico=self.sede,
+            consultorio=self.consultorio,
+            horario_medico=self.horario,
+            fecha=self.fecha_lunes,
+            hora_inicio=time(8, 0),
+            hora_fin=time(8, 30),
+            qr_codigo_seguro='secrettoken123456',
+        )
+        # Anónimo no puede descargar PNG
+        res_anon = self.client.get(reverse('cita_ticket_png', kwargs={'codigo_cita': cita.codigo_cita}))
+        self.assertEqual(res_anon.status_code, 302)
+
+        # QR sin token o con token inválido retorna 403
+        url_qr = reverse('cita_verificar_qr_view', kwargs={'codigo_cita': cita.codigo_cita})
+        self.assertEqual(self.client.get(url_qr).status_code, 403)
+        self.assertEqual(self.client.get(url_qr + '?t=invalido').status_code, 403)
+        self.assertEqual(self.client.get(url_qr + '?t=secrettoken123456').status_code, 200)
+
+    def test_horarios_guardar_lote_no_partial_commit_on_error(self):
+        import json
+        # Crear un segundo turno el martes que será descartado en el lote mientras modificamos el lunes
+        martes_horario = HorarioMedico.objects.create(
+            medico=self.medico,
+            consultorio=self.consultorio,
+            dia_semana=1,
+            hora_inicio=time(8, 0),
+            hora_fin=time(12, 0),
+            duracion_consulta=30,
+            tipo_atencion='Consulta General',
+            activo=True
+        )
+        # Asociar cita futura al turno del martes
+        CitaMedica.objects.create(
+            codigo_cita='FCH-FUTURA-01',
+            numero_ficha=1,
+            paciente=self.paciente1,
+            medico=self.medico,
+            centro_medico=self.sede,
+            consultorio=self.consultorio,
+            horario_medico=martes_horario,
+            fecha=self.fecha_lunes + timedelta(days=1),
+            hora_inicio=time(8, 0),
+            hora_fin=time(8, 30),
+            estado=CitaMedica.Estados.PROGRAMADA,
+            qr_codigo_seguro='tok123',
+        )
+        self.client.login(email='med_f1@test.com', password='password123')
+        payload = {
+            'medico_id': self.medico.id,
+            'tipo_atencion': 'Consulta General',
+            'original_tipo_atencion': 'Consulta General',
+            'duracion_consulta': 30,
+            'dias': [
+                {'dia_semana': 0, 'activo': True, 'intervalos': [{'hora_inicio': '08:00', 'hora_fin': '15:00'}]},
+                {'dia_semana': 1, 'activo': False, 'intervalos': []},
+            ]
+        }
+        res = self.client.post(
+            reverse('horarios_semanales_guardar_lote'),
+            json.dumps(payload),
+            content_type='application/json'
+        )
+        self.assertEqual(res.status_code, 400)
+        # Verificar que el turno del lunes NO se modificó a las 15:00 (cero commits parciales)
+        self.horario.refresh_from_db()
+        self.assertEqual(self.horario.hora_fin, time(12, 0))
+
+
+
 
 
 
