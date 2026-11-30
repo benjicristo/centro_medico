@@ -22,14 +22,29 @@
             }
             const savedMode = localStorage.getItem('cm-mode') || getCookie('cm-mode') || getCookie('cm_mode') || 'light';
             const savedColor = localStorage.getItem('cm-theme') || getCookie('cm-theme') || getCookie('cm_theme') || 'teal';
-            const savedFontScale = localStorage.getItem('cm-font-scale') || getCookie('cm-font-scale') || '100';
+            const DEVICE_SCALES = { mobile: 87.5, tablet: 93.75, laptop: 100, desktop: 106.25, tv: 118.75 };
+            function detectDevicePreset() {
+                const w = window.innerWidth || document.documentElement.clientWidth || 1280;
+                const isTouch = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || (navigator.maxTouchPoints > 0 && 'ontouchstart' in window);
+                if (w < 640) return 'mobile';
+                if (w < 1024 || (isTouch && w <= 1366)) return 'tablet';
+                if (w < 1440) return 'laptop';
+                if (w <= 1920) return 'desktop';
+                return 'tv';
+            }
+            const isManualDeviceScale = localStorage.getItem('cm-device-manual') === 'true';
+            const savedDevicePreset = isManualDeviceScale
+                ? (localStorage.getItem('cm-device-preset') || detectDevicePreset())
+                : detectDevicePreset();
+            const savedFontScale = isManualDeviceScale
+                ? (localStorage.getItem('cm-font-scale') || getCookie('cm-font-scale') || String(DEVICE_SCALES[savedDevicePreset] || 100))
+                : String(DEVICE_SCALES[savedDevicePreset] || 100);
             const savedCustomColor = localStorage.getItem('cm-custom-color') || getCookie('cm-custom-color') || '#0f766e';
             const savedDirection = localStorage.getItem('cm-direction') || getCookie('cm-direction') || 'ltr';
             let savedSidebarType = localStorage.getItem('cm-sidebar-type') || getCookie('cm-sidebar-type') || 'full';
             if (savedSidebarType !== 'boxed') savedSidebarType = 'full';
             const savedSidebarActiveStyle = localStorage.getItem('cm-sidebar-active-style') || getCookie('cm-sidebar-active-style') || 'pill';
             const savedNavbarStyle = localStorage.getItem('cm-navbar-style') || getCookie('cm-navbar-style') || 'sticky';
-            const savedDevicePreset = localStorage.getItem('cm-device-preset') || 'laptop';
             const savedSidebarColor = localStorage.getItem('cm-sidebar-color') || getCookie('cm-sidebar-color') || 'default';
             
             let effectiveMode = savedMode;

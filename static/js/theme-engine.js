@@ -347,15 +347,30 @@ document.addEventListener('DOMContentLoaded', () => {
     const fontScaleBadge = document.getElementById('font-scale-value-badge');
     const pageFontBadge = document.getElementById('page-font-badge');
 
-    const applyFontScale = (scalePercent) => {
+    const DEVICE_SCALES = { 'mobile': 87.5, 'tablet': 93.75, 'laptop': 100, 'desktop': 106.25, 'tv': 118.75 };
+
+    const detectDevicePreset = () => {
+        const w = window.innerWidth || document.documentElement.clientWidth || 1280;
+        const isTouch = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || (navigator.maxTouchPoints > 0 && 'ontouchstart' in window);
+        if (w < 640) return 'mobile';
+        if (w < 1024 || (isTouch && w <= 1366)) return 'tablet';
+        if (w < 1440) return 'laptop';
+        if (w <= 1920) return 'desktop';
+        return 'tv';
+    };
+
+    const applyFontScale = (scalePercent, isManual = false) => {
         let num = parseFloat(scalePercent);
         if (isNaN(num)) num = 100;
         if (num < 80) num = 80;
         if (num > 130) num = 130;
 
-        document.cookie = `cm-font-scale=${num}; path=/; max-age=31536000; SameSite=Lax`;
         document.documentElement.style.setProperty('--app-font-scale', (num / 100).toFixed(4));
-        localStorage.setItem('cm-font-scale', num.toString());
+        if (isManual) {
+            document.cookie = `cm-font-scale=${num}; path=/; max-age=31536000; SameSite=Lax`;
+            localStorage.setItem('cm-font-scale', num.toString());
+            localStorage.setItem('cm-device-manual', 'true');
+        }
 
         const label = `${Math.round(num)}%`;
         if (fontScaleBadge) fontScaleBadge.textContent = label;
@@ -370,10 +385,12 @@ document.addEventListener('DOMContentLoaded', () => {
         syncLiveSimulator();
     };
 
-    const applyDevicePreset = (preset) => {
-        const scales = { 'mobile': 87.5, 'tablet': 93.75, 'laptop': 100, 'desktop': 106.25, 'tv': 118.75 };
-        if (scales[preset]) {
-            localStorage.setItem('cm-device-preset', preset);
+    const applyDevicePreset = (preset, isManual = false) => {
+        if (DEVICE_SCALES[preset]) {
+            if (isManual) {
+                localStorage.setItem('cm-device-preset', preset);
+                localStorage.setItem('cm-device-manual', 'true');
+            }
             document.documentElement.setAttribute('data-device-preset', preset);
             document.querySelectorAll('.device-card-btn').forEach(btn => {
                 const isMatch = btn.getAttribute('data-device') === preset;
@@ -381,14 +398,20 @@ document.addEventListener('DOMContentLoaded', () => {
                 btn.classList.toggle('bg-primary/10', isMatch);
                 btn.classList.toggle('active', isMatch);
             });
-            applyFontScale(scales[preset]);
+            applyFontScale(DEVICE_SCALES[preset], isManual);
         }
     };
 
-    if (fontSizeDecreaseBtn) fontSizeDecreaseBtn.addEventListener('click', () => applyFontScale(parseFloat(localStorage.getItem('cm-font-scale') || '100') - 5));
-    if (fontSizeIncreaseBtn) fontSizeIncreaseBtn.addEventListener('click', () => applyFontScale(parseFloat(localStorage.getItem('cm-font-scale') || '100') + 5));
-    if (fontSizeSlider) fontSizeSlider.addEventListener('input', (e) => applyFontScale(e.target.value));
-    if (pageFontSlider) pageFontSlider.addEventListener('input', (e) => applyFontScale(e.target.value));
+    const getCurrentScale = () => {
+        const cssScale = parseFloat(document.documentElement.style.getPropertyValue('--app-font-scale'));
+        if (!isNaN(cssScale) && cssScale > 0) return cssScale * 100;
+        return parseFloat(localStorage.getItem('cm-font-scale') || '100');
+    };
+
+    if (fontSizeDecreaseBtn) fontSizeDecreaseBtn.addEventListener('click', () => applyFontScale(getCurrentScale() - 5, true));
+    if (fontSizeIncreaseBtn) fontSizeIncreaseBtn.addEventListener('click', () => applyFontScale(getCurrentScale() + 5, true));
+    if (fontSizeSlider) fontSizeSlider.addEventListener('input', (e) => applyFontScale(e.target.value, true));
+    if (pageFontSlider) pageFontSlider.addEventListener('input', (e) => applyFontScale(e.target.value, true));
 
     // 8. Controles Estructurales Hope UI
     const directionButtons = document.querySelectorAll('.direction-select-btn');
@@ -516,12 +539,15 @@ document.addEventListener('DOMContentLoaded', () => {
         applyCustomColor(hex);
         applyTheme('custom');
     };
-    window.onPageFontSliderChange = (val) => applyFontScale(val);
-    window.stepFontSize = (delta) => applyFontScale(parseFloat(localStorage.getItem('cm-font-scale') || '100') + delta);
-    window.setDevicePreset = (preset) => applyDevicePreset(preset);
+    window.onPageFontSliderChange = (val) => applyFontScale(val, true);
+    window.stepFontSize = (delta) => applyFontScale(getCurrentScale() + delta, true);
+    window.setDevicePreset = (preset) => applyDevicePreset(preset, true);
     window.restablecerTemaPredeterminado = () => {
         localStorage.setItem('cm-mode', 'light');
         localStorage.setItem('cm-theme', 'teal');
+        localStorage.removeItem('cm-device-manual');
+        localStorage.removeItem('cm-device-preset');
+        localStorage.removeItem('cm-font-scale');
         applyMode('light');
         applyTheme('teal');
         applyDirection('ltr');
@@ -529,7 +555,7 @@ document.addEventListener('DOMContentLoaded', () => {
         applySidebarType('full');
         applySidebarActiveStyle('pill');
         applyNavbarStyle('sticky');
-        applyDevicePreset('laptop');
+        applyDevicePreset(detectDevicePreset(), false);
     };
 
     if (resetColorsBtn) {
@@ -540,22 +566,27 @@ document.addEventListener('DOMContentLoaded', () => {
     const init = () => {
         const savedMode = localStorage.getItem('cm-mode') || 'light';
         const savedTheme = localStorage.getItem('cm-theme') || 'teal';
-        const savedFontScale = localStorage.getItem('cm-font-scale') || '100';
+        const isManualDevice = localStorage.getItem('cm-device-manual') === 'true';
         const savedDir = localStorage.getItem('cm-direction') || 'ltr';
         const savedSidebarColor = localStorage.getItem('cm-sidebar-color') || 'default';
         let savedSidebarType = localStorage.getItem('cm-sidebar-type') || 'full';
         if (savedSidebarType !== 'boxed') savedSidebarType = 'full';
         const savedSidebarActiveStyle = localStorage.getItem('cm-sidebar-active-style') || 'pill';
         const savedNavbarStyle = localStorage.getItem('cm-navbar-style') || 'sticky';
-        const savedDevice = localStorage.getItem('cm-device-preset') || 'laptop';
         
         applyMode(savedMode);
         if (savedTheme === 'custom') {
             applyCustomColor(localStorage.getItem('cm-custom-color') || '#0f766e');
         }
         applyTheme(savedTheme);
-        applyDevicePreset(savedDevice);
-        applyFontScale(savedFontScale);
+        if (isManualDevice) {
+            const savedDevice = localStorage.getItem('cm-device-preset') || detectDevicePreset();
+            const savedFontScale = localStorage.getItem('cm-font-scale') || String(DEVICE_SCALES[savedDevice] || 100);
+            applyDevicePreset(savedDevice, true);
+            applyFontScale(savedFontScale, true);
+        } else {
+            applyDevicePreset(detectDevicePreset(), false);
+        }
         applyDirection(savedDir);
         applySidebarColor(savedSidebarColor);
         applySidebarType(savedSidebarType);
@@ -565,6 +596,15 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     init();
+
+    let resizeDeviceTimer = null;
+    window.addEventListener('resize', () => {
+        if (localStorage.getItem('cm-device-manual') === 'true') return;
+        if (resizeDeviceTimer) clearTimeout(resizeDeviceTimer);
+        resizeDeviceTimer = setTimeout(() => {
+            applyDevicePreset(detectDevicePreset(), false);
+        }, 150);
+    }, { passive: true });
 
     // 10. Reubicación universal de Ventanas Modales de Bootstrap a <body>
     // Evita que los modales queden atrapados dentro de contenedores con z-index relativo o backdrop bugs
