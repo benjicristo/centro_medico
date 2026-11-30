@@ -25,8 +25,7 @@
                         primary: '#0f766e',
                         'primary-dark': '#042f2e',
                         'primary-light': '#5eead4',
-                        accent: '#ff1493',
-                        'cme-navy': '#0a192f',
+                        accent: '#f9a8d4',
                     }
                 }
             }
@@ -74,28 +73,19 @@
             padding: 0;
             min-height: 100vh;
             display: flex;
-            flex-direction: column;
+            align-items: center;
+            justify-content: center;
         }
 
-        /* Cuadrícula editorial sutil inspirada en el portal web */
-        .login-blueprint-grid {
-            position: fixed;
-            inset: 0;
-            pointer-events: none;
-            z-index: 0;
-            background-image:
-                linear-gradient(to right, rgba(15, 118, 110, 0.055) 1px, transparent 1px),
-                linear-gradient(to bottom, rgba(15, 118, 110, 0.055) 1px, transparent 1px);
-            background-size: 36px 36px;
+        .login-shell {
+            background-color: var(--card-bg, #ffffff);
+            border: 1px solid var(--card-border, #cbd5e1);
+            box-shadow: var(--shadow-xl, 0 25px 50px -12px rgba(0, 0, 0, 0.14));
+            border-radius: 1.75rem;
+            overflow: hidden;
         }
 
-        :root.dark .login-blueprint-grid {
-            background-image:
-                linear-gradient(to right, rgba(94, 234, 212, 0.045) 1px, transparent 1px),
-                linear-gradient(to bottom, rgba(94, 234, 212, 0.045) 1px, transparent 1px);
-        }
-
-        /* Contenedor Cinemático Mirador El Montículo */
+        /* Banner Cinemático Mirador Killi Killi */
         #monticulo-banner-container {
             isolation: isolate;
             background-color: #020617;
@@ -107,91 +97,29 @@
             backface-visibility: hidden;
         }
 
-        /* Estilo Editorial Vectorial para Marcos */
-        .login-showcase-frame {
-            border: 2px solid #0a192f;
-            box-shadow: 6px 6px 0px #0a192f;
-        }
-
-        :root.dark .login-showcase-frame {
-            border-color: rgba(148, 163, 184, 0.28);
-            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.55);
-        }
-
-        .login-auth-card {
-            background-color: var(--card-bg, #ffffff);
-            border: 2px solid #0a192f;
-            box-shadow: 6px 6px 0px var(--primary, #0f766e);
-        }
-
-        :root.dark .login-auth-card {
-            border-color: rgba(148, 163, 184, 0.28);
-            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.55);
-        }
-
-        /* Tira superior cromática inspirada en el sitio web */
-        .login-accent-bar {
-            height: 4px;
-            background: linear-gradient(90deg, #0f766e 0%, #06b6d4 55%, #ff1493 100%);
-        }
-
-        /* Nodos Bézier en esquinas */
-        .login-ai-node {
-            width: 9px;
-            height: 9px;
-            background: var(--card-bg, #ffffff);
-            border: 2px solid #ff1493;
-            position: absolute;
-            z-index: 30;
-            pointer-events: none;
-        }
-
-        .login-ai-node-teal {
-            border-color: var(--primary, #0f766e);
-        }
-
-        .login-node-tl { top: -4px; left: -4px; }
-        .login-node-tr { top: -4px; right: -4px; }
-        .login-node-bl { bottom: -4px; left: -4px; }
-        .login-node-br { bottom: -4px; right: -4px; }
-
-        /* Inputs y Selector adaptables a Claro / Oscuro */
         .login-input,
         .login-select {
             width: 100% !important;
-            border-radius: 0.85rem !important;
+            padding: 0.8rem 1rem !important;
+            border-radius: 0.75rem !important;
             font-size: 0.875rem !important;
             background-color: var(--bg-main, #f8fafc) !important;
-            border: 1.5px solid var(--card-border, #cbd5e1) !important;
+            border: 1px solid var(--card-border, #cbd5e1) !important;
             color: var(--text-title, #0f172a) !important;
             outline: none !important;
             transition: all 0.2s ease;
         }
 
-        .login-input {
-            padding: 0.78rem 1rem 0.78rem 2.65rem !important;
-        }
-
         .login-select {
             padding: 0.65rem 2.25rem 0.65rem 0.9rem !important;
-            font-size: 0.8rem !important;
+            font-size: 0.8125rem !important;
         }
 
         .login-input:focus,
         .login-select:focus {
             border-color: var(--primary, #0f766e) !important;
-            box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.16) !important;
+            box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.15) !important;
             background-color: var(--card-bg, #ffffff) !important;
-        }
-
-        .input-icon-left {
-            position: absolute;
-            left: 0.95rem;
-            top: 50%;
-            transform: translateY(-50%);
-            pointer-events: none;
-            color: var(--text-muted, #64748b);
-            font-size: 0.85rem;
         }
 
         .pass-input-wrapper {
@@ -216,425 +144,206 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            border-radius: 0.5rem;
-            transition: color 0.2s ease, background-color 0.2s ease;
+            transition: color 0.2s ease;
         }
 
         .eye-toggle-btn:hover {
             color: var(--primary, #0f766e);
-            background-color: rgba(15, 118, 110, 0.08);
-        }
-
-        /* Botón principal con trazo editorial */
-        .login-btn-primary {
-            background: linear-gradient(135deg, var(--primary, #0f766e) 0%, #0d9488 100%);
-            color: #ffffff !important;
-            border: 2px solid #0a192f;
-            box-shadow: 3.5px 3.5px 0px #0a192f;
-            transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
-        }
-
-        .login-btn-primary:hover {
-            transform: translate(-1.5px, -1.5px);
-            box-shadow: 5px 5px 0px #0a192f;
-            filter: brightness(1.04);
-        }
-
-        .login-btn-primary:active {
-            transform: translate(1.5px, 1.5px);
-            box-shadow: 1.5px 1.5px 0px #0a192f;
-        }
-
-        :root.dark .login-btn-primary {
-            border-color: rgba(94, 234, 212, 0.45);
-            box-shadow: 0 10px 24px -6px rgba(15, 118, 110, 0.45);
-        }
-
-        :root.dark .login-btn-primary:hover {
-            box-shadow: 0 14px 28px -6px rgba(15, 118, 110, 0.6);
         }
     </style>
 </head>
-<body class="bg-main text-title-custom antialiased overflow-x-hidden relative">
+<body class="bg-main text-title-custom min-h-screen flex items-center justify-center p-3 sm:p-6 relative overflow-x-hidden antialiased font-sans">
 
-    <!-- Fondo Vectorial de Cuadrícula y Halo Ambiental -->
-    <div class="login-blueprint-grid no-print" aria-hidden="true"></div>
+    <!-- Halo Ambiental Sutil -->
     <div class="glow-blob glow-blob-1 no-print" aria-hidden="true"></div>
     <div class="glow-blob glow-blob-2 no-print" aria-hidden="true"></div>
 
-    <!-- ====================================================================== -->
-    <!-- BARRA INSTITUCIONAL SUPERIOR (INSPIRADA EN EL PORTAL WEB OFICIAL)      -->
-    <!-- ====================================================================== -->
-    <header class="bg-[#0a192f] text-slate-200 border-b-2 border-[#0a192f] dark:border-slate-800 relative z-30">
-        <div class="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2.5 text-xs">
-            <div class="flex items-center gap-2.5 sm:gap-4 min-w-0">
-                <a href="/" class="inline-flex items-center gap-2 text-white hover:text-teal-300 transition-colors no-underline font-black tracking-tight text-xs sm:text-sm shrink-0">
-                    <span class="w-2.5 h-2.5 rounded-full bg-[#ff1493] animate-pulse shrink-0"></span>
-                    <span>Centro Médico Escobar</span>
-                </a>
-                <span class="hidden md:inline-flex items-center gap-1.5 text-slate-300 font-medium text-[11px] whitespace-nowrap">
-                    <i class="fa-solid fa-location-dot text-teal-400"></i>
-                    <span>Zona Santiago II, Mall Oscar — El Alto</span>
-                </span>
-            </div>
+    <!-- Contenedor Principal Centrado y Responsivo -->
+    <div class="w-full max-w-4xl lg:max-w-5xl my-auto relative z-10 space-y-3">
 
-            <div class="flex items-center gap-2 shrink-0">
-                <a href="/" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-100 font-bold text-[11px] transition-colors no-underline border border-white/15">
-                    <i class="fa-solid fa-globe text-teal-300"></i>
-                    <span class="hidden sm:inline">Sitio Web</span>
-                </a>
+        <!-- Barra Superior Compacta: Modo Día/Noche e Instalar App -->
+        <div class="flex items-center justify-between gap-2.5">
+            <button id="theme-toggle-btn"
+                    type="button"
+                    onclick="toggleLoginTheme()"
+                    class="btn btn-sm bg-card hover:bg-slate-500/10 text-title-custom rounded-xl px-3.5 py-1.5 text-xs font-extrabold border border-card flex items-center gap-2 shadow-sm transition-all duration-200 cursor-pointer"
+                    title="Cambiar entre Modo Día y Modo Noche">
+                <i id="theme-icon" class="fa-solid fa-moon text-indigo-500 text-sm"></i>
+                <span id="theme-text">Modo Noche</span>
+            </button>
 
-                <button id="theme-toggle-btn"
-                        type="button"
-                        onclick="toggleLoginTheme()"
-                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-extrabold text-[11px] border border-white/20 transition-all cursor-pointer"
-                        title="Cambiar entre Modo Día y Modo Noche">
-                    <i id="theme-icon" class="fa-solid fa-moon text-indigo-300 text-xs"></i>
-                    <span id="theme-text">Modo Noche</span>
-                </button>
-
-                <button id="pwa-install-btn"
-                        type="button"
-                        class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-black uppercase tracking-wider text-[10px] border border-teal-400/50 transition-all cursor-pointer"
-                        title="Instalar Aplicación PWA">
-                    <i class="fa-solid fa-mobile-screen-button text-xs animate-pulse"></i>
-                    <span>Instalar App</span>
-                </button>
-            </div>
+            <button id="pwa-install-btn"
+                    type="button"
+                    class="hidden btn btn-sm bg-teal-600 hover:bg-teal-700 text-white rounded-xl px-3.5 py-1.5 text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-sm transition-all duration-300 border-0 cursor-pointer"
+                    title="Instalar Aplicación PWA">
+                <i class="fa-solid fa-mobile-screen-button text-sm animate-pulse"></i>
+                <span>Instalar App</span>
+            </button>
         </div>
-    </header>
 
-    <!-- ====================================================================== -->
-    <!-- CONTENIDO PRINCIPAL RESPONSIVE (MÓVIL / TABLET / DESKTOP SPLIT SCREEN) -->
-    <!-- ====================================================================== -->
-    <main class="flex-1 flex items-center justify-center relative z-10 w-full px-3 sm:px-6 lg:px-8 py-5 sm:py-8 lg:py-10">
-        <div class="w-full max-w-6xl mx-auto">
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
+        <!-- Tarjeta Unificada Responsive (Split en Desktop/Laptop, Apilada en Móvil) -->
+        <div class="login-shell w-full grid grid-cols-1 lg:grid-cols-12">
 
-                <!-- ========================================================== -->
-                <!-- COLUMNA IZQUIERDA: BANNER CINEMÁTICO EL MONTÍCULO + IDENTIDAD -->
-                <!-- ========================================================== -->
-                <section class="lg:col-span-7 relative flex">
-                    <span class="hidden sm:block login-ai-node login-node-tl" aria-hidden="true"></span>
-                    <span class="hidden sm:block login-ai-node login-node-tr" aria-hidden="true"></span>
-                    <span class="hidden sm:block login-ai-node login-node-bl" aria-hidden="true"></span>
-                    <span class="hidden sm:block login-ai-node login-node-br" aria-hidden="true"></span>
+            <!-- Panel Visual: Animación Mirador Killi Killi & Nevado Illimani -->
+            <div id="monticulo-banner-container" class="lg:col-span-6 relative min-h-[190px] sm:min-h-[240px] lg:min-h-[500px] overflow-hidden flex flex-col justify-between">
+                <img id="monticulo-img-day"
+                     src="{% static 'img/monticulo/monticulo_hd_day.webp' %}?v=8.0.0"
+                     alt="Mirador Killi Killi y Nevado Illimani de Día - La Paz"
+                     class="monticulo-bg-layer absolute inset-0 w-full h-full object-cover object-[center_35%] pointer-events-none select-none z-0">
 
-                    <div id="monticulo-banner-container" class="login-showcase-frame relative w-full min-h-[210px] sm:min-h-[300px] lg:min-h-[580px] rounded-2xl sm:rounded-3xl overflow-hidden flex flex-col justify-between transition-all duration-300">
-                        <!-- 1. Capa Fotográfica HD: Día Andino -->
-                        <img id="monticulo-img-day"
-                             src="{% static 'img/monticulo/monticulo_hd_day.webp' %}?v=8.0.0"
-                             alt="Mirador Killi Killi y Nevado Illimani de Día - La Paz"
-                             class="monticulo-bg-layer absolute inset-0 w-full h-full object-cover object-[center_35%] pointer-events-none select-none z-0">
+                <img id="monticulo-img-night"
+                     src="{% static 'img/monticulo/monticulo_hd_night.webp' %}?v=8.0.0"
+                     alt="Mirador Killi Killi y Nevado Illimani de Noche - La Paz"
+                     class="monticulo-bg-layer absolute inset-0 w-full h-full object-cover object-[center_35%] pointer-events-none select-none z-0 opacity-0">
 
-                        <!-- 2. Capa Fotográfica HD: Noche Paceña -->
-                        <img id="monticulo-img-night"
-                             src="{% static 'img/monticulo/monticulo_hd_night.webp' %}?v=8.0.0"
-                             alt="Mirador Killi Killi y Nevado Illimani de Noche - La Paz"
-                             class="monticulo-bg-layer absolute inset-0 w-full h-full object-cover object-[center_35%] pointer-events-none select-none z-0 opacity-0">
+                <canvas id="monticulo-canvas" class="absolute inset-0 w-full h-full pointer-events-none z-10"></canvas>
 
-                        <!-- 3. Canvas HTML5: Estrellas y Estrellas Fugaces -->
-                        <canvas id="monticulo-canvas" class="absolute inset-0 w-full h-full pointer-events-none z-10"></canvas>
+                <!-- Etiqueta Discreta Superior -->
+                <div class="relative z-20 p-4 sm:p-5">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-slate-950/50 text-white/95 border border-white/20 backdrop-blur-md">
+                        <i class="fa-solid fa-mountain-sun text-amber-300"></i>
+                        <span>Mirador Killi Killi · La Paz, Bolivia</span>
+                    </span>
+                </div>
 
-                        <!-- 4. Etiquetas Flotantes Superiores sobre el Cielo -->
-                        <div class="relative z-20 p-3.5 sm:p-6 flex flex-wrap items-center justify-between gap-2">
-                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-black uppercase tracking-wider bg-slate-950/55 text-white border border-white/25 backdrop-blur-md shadow-sm">
-                                <i class="fa-solid fa-mountain-sun text-amber-300"></i>
-                                <span>Mirador Killi Killi · La Paz, Bolivia</span>
-                            </span>
+                <!-- Identidad Institucional Minimalista -->
+                <div class="relative z-20 bg-gradient-to-t from-slate-950/90 via-slate-950/45 to-transparent p-4 sm:p-6 pt-12 text-white">
+                    <div class="flex items-center gap-3">
+                        {% if clinica_actual and clinica_actual.logo %}
+                            <img src="{{ clinica_actual.logo.url }}" alt="Logo" class="h-10 w-auto object-contain bg-white/95 p-1 rounded-lg shadow-sm shrink-0">
+                        {% else %}
+                            <img src="{% static 'img/logo.png' %}" alt="Logo" class="h-10 w-auto object-contain bg-white/95 p-1 rounded-lg shadow-sm shrink-0" onerror="this.style.display='none';">
+                        {% endif %}
+                        <div class="min-w-0">
+                            <h1 class="text-base sm:text-lg font-black tracking-wide text-white m-0 uppercase leading-tight drop-shadow">
+                                {{ clinica_actual.nombre|default:"Centro Médico Escóbar" }}
+                            </h1>
+                            <p class="text-[11px] text-teal-200 font-bold m-0 tracking-wider">SISTEMA MÉDICO INTEGRAL</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
 
+            <!-- Panel Derecho: Formulario Limpio de Acceso -->
+            <div class="lg:col-span-6 p-6 sm:p-8 lg:p-10 flex flex-col justify-center space-y-5">
+                <div class="space-y-1 text-left">
+                    <h2 class="text-xl sm:text-2xl font-black text-title-custom tracking-tight m-0">Acceso al Sistema</h2>
+                    <p class="text-xs text-subtitle-custom font-medium m-0">Introduce tus credenciales autorizadas para ingresar.</p>
+                </div>
+
+                <!-- Mensajes Alerta de Django -->
+                {% if messages %}
+                    <div class="space-y-2">
+                        {% for message in messages %}
+                            <div class="p-3.5 rounded-xl text-xs font-bold flex items-center gap-2.5 border transition-all duration-300
+                                {% if message.tags == 'error' %}
+                                    bg-rose-500/10 border-rose-500/20 text-rose-600 dark:text-rose-400
+                                {% else %}
+                                    bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400
+                                {% endif %}">
+                                <i class="fa-solid {% if message.tags == 'error' %}fa-circle-exclamation{% else %}fa-circle-check{% endif %} text-sm shrink-0"></i>
+                                <span class="flex-1">{{ message }}</span>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+
+                {% if cuentas_rapidas %}
+                <!-- Combobox Temporal por Rol (Solo Entorno de Pruebas / DEBUG) -->
+                <div class="space-y-1.5 text-left">
+                    <label for="quick-role-select" class="text-[11px] font-bold uppercase tracking-wider text-subtitle-custom flex items-center gap-1.5 m-0">
+                        <i class="fa-solid fa-users-gear text-primary"></i>
+                        <span>Cambio Rápido por Rol (Pruebas)</span>
+                    </label>
+                    <select id="quick-role-select" class="login-select font-semibold cursor-pointer">
+                        <option value="">-- Seleccionar rol para autocompletar --</option>
+                        {% for cuenta in cuentas_rapidas %}
+                            <option value="{{ cuenta.email }}"
+                                    data-role="{{ cuenta.role }}"
+                                    data-pass="{{ cuenta.password|default:'' }}">
+                                {{ cuenta.role_display }} · {{ cuenta.email }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endif %}
+
+                <!-- Formulario Estándar de Credenciales -->
+                <form method="POST" action="{% url 'login_usuario' %}" id="login-form" class="space-y-4 text-left" novalidate>
+                    {% csrf_token %}
+                    {% if next_url %}
+                        <input type="hidden" name="next" value="{{ next_url }}">
+                    {% endif %}
+
+                    <div class="space-y-1.5">
+                        <label for="id_username" class="text-xs font-bold uppercase tracking-wider text-subtitle-custom flex items-center gap-1.5 m-0">
+                            <i class="fa-solid fa-envelope text-primary"></i> Correo Electrónico
+                        </label>
+                        <input type="email"
+                               id="id_username"
+                               name="username"
+                               placeholder="ejemplo@centroescobar.com"
+                               class="login-input"
+                               required
+                               autocomplete="email">
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <label for="id_password" class="text-xs font-bold uppercase tracking-wider text-subtitle-custom flex items-center gap-1.5 m-0">
+                            <i class="fa-solid fa-lock text-primary"></i> Contraseña de Acceso
+                        </label>
+                        <div class="pass-input-wrapper">
+                            <input type="password"
+                                   id="id_password"
+                                   name="password"
+                                   placeholder="••••••••••••"
+                                   class="login-input"
+                                   required
+                                   autocomplete="current-password">
                             <button type="button"
-                                    onclick="toggleLoginTheme()"
-                                    class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-bold bg-slate-950/55 hover:bg-slate-950/75 text-white border border-white/25 backdrop-blur-md transition-all cursor-pointer shadow-sm"
-                                    title="Alternar ciclo Día / Noche en la vista">
-                                <i id="sky-badge-icon" class="fa-solid fa-sun text-amber-300"></i>
-                                <span id="sky-badge-text">Ciclo Día Andino</span>
+                                    onclick="togglePasswordVisibility()"
+                                    class="eye-toggle-btn"
+                                    title="Mostrar/Ocultar contraseña"
+                                    aria-label="Mostrar u ocultar contraseña">
+                                <i id="eye-icon" class="fa-solid fa-eye text-sm"></i>
                             </button>
                         </div>
-
-                        <!-- 5. Zócalo Inferior Institucional e Indicadores Clínicos -->
-                        <div class="relative z-20 bg-gradient-to-t from-slate-950/95 via-slate-950/75 to-transparent p-4 sm:p-6 lg:p-8 pt-14 sm:pt-20 text-white space-y-4">
-                            <div class="flex items-center gap-3.5">
-                                {% if clinica_actual and clinica_actual.logo %}
-                                    <img src="{{ clinica_actual.logo.url }}" alt="Logo" class="h-11 sm:h-12 w-auto object-contain bg-white/95 p-1.5 rounded-xl shadow-md shrink-0">
-                                {% else %}
-                                    <img src="{% static 'img/logo.png' %}" alt="Logo" class="h-11 sm:h-12 w-auto object-contain bg-white/95 p-1.5 rounded-xl shadow-md shrink-0" onerror="this.style.display='none';">
-                                {% endif %}
-                                <div class="min-w-0">
-                                    <span class="block font-mono text-[10px] font-black uppercase tracking-widest text-teal-300">
-                                        Sistema Médico Integral // El Alto
-                                    </span>
-                                    <h1 class="text-base sm:text-xl lg:text-2xl font-black tracking-tight text-white m-0 uppercase leading-tight drop-shadow">
-                                        {{ clinica_actual.nombre|default:"Centro Médico Escóbar" }}
-                                    </h1>
-                                </div>
-                            </div>
-
-                            <div class="hidden sm:block space-y-2 max-w-xl">
-                                <h2 class="text-lg lg:text-2xl font-black text-white leading-snug m-0">
-                                    Cirugía Avanzada y Gestión Clínica de
-                                    <span class="text-teal-300 underline decoration-[#ff1493] decoration-2 underline-offset-4">Precisión</span>.
-                                </h2>
-                                <p class="text-xs lg:text-sm text-slate-200/90 leading-relaxed m-0">
-                                    Portal unificado para administración, médicos especialistas, enfermería, recepción y pacientes bajo la dirección del <strong class="text-white">Dr. Jair Escobar T.</strong>
-                                </p>
-                            </div>
-
-                            <div class="hidden sm:grid grid-cols-3 gap-2.5 pt-1">
-                                <div class="rounded-xl bg-white/10 backdrop-blur-md border border-white/20 px-3 py-2.5 flex items-center gap-2.5">
-                                    <div class="w-8 h-8 rounded-lg bg-[#0f766e] text-white flex items-center justify-center text-xs shrink-0">
-                                        <i class="fa-solid fa-stethoscope"></i>
-                                    </div>
-                                    <div class="min-w-0">
-                                        <span class="block text-sm font-black leading-none text-white">21</span>
-                                        <span class="block text-[9px] font-bold uppercase tracking-wider text-teal-200 mt-1 truncate">Especialidades</span>
-                                    </div>
-                                </div>
-
-                                <div class="rounded-xl bg-white/10 backdrop-blur-md border border-white/20 px-3 py-2.5 flex items-center gap-2.5">
-                                    <div class="w-8 h-8 rounded-lg bg-[#ff1493] text-white flex items-center justify-center text-xs shrink-0">
-                                        <i class="fa-solid fa-heart-pulse"></i>
-                                    </div>
-                                    <div class="min-w-0">
-                                        <span class="block text-sm font-black leading-none text-white">24/7</span>
-                                        <span class="block text-[9px] font-bold uppercase tracking-wider text-pink-200 mt-1 truncate">Quirófano Activo</span>
-                                    </div>
-                                </div>
-
-                                <div class="rounded-xl bg-white/10 backdrop-blur-md border border-white/20 px-3 py-2.5 flex items-center gap-2.5">
-                                    <div class="w-8 h-8 rounded-lg bg-[#0284c7] text-white flex items-center justify-center text-xs shrink-0">
-                                        <i class="fa-solid fa-shield-halved"></i>
-                                    </div>
-                                    <div class="min-w-0">
-                                        <span class="block text-sm font-black leading-none text-white">100%</span>
-                                        <span class="block text-[9px] font-bold uppercase tracking-wider text-sky-200 mt-1 truncate">Bioseguridad</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
                     </div>
-                </section>
 
-                <!-- ========================================================== -->
-                <!-- COLUMNA DERECHA: TARJETA DE AUTENTICACIÓN Y COMBOBOX ROLES -->
-                <!-- ========================================================== -->
-                <section class="lg:col-span-5 relative flex">
-                    <span class="hidden sm:block login-ai-node login-ai-node-teal login-node-tl" aria-hidden="true"></span>
-                    <span class="hidden sm:block login-ai-node login-ai-node-teal login-node-tr" aria-hidden="true"></span>
-                    <span class="hidden sm:block login-ai-node login-ai-node-teal login-node-bl" aria-hidden="true"></span>
-                    <span class="hidden sm:block login-ai-node login-ai-node-teal login-node-br" aria-hidden="true"></span>
+                    <div class="space-y-2.5 pt-2">
+                        <button type="submit" class="btn btn-primary w-full py-3.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-md flex items-center justify-center gap-2 cursor-pointer">
+                            <i class="fa-solid fa-right-to-bracket text-sm"></i> Ingresar al Panel
+                        </button>
 
-                    <div class="login-auth-card w-full rounded-2xl sm:rounded-3xl overflow-hidden flex flex-col justify-between">
-                        <div>
-                            <div class="login-accent-bar"></div>
-
-                            <div class="p-5 sm:p-7 lg:p-8 space-y-5">
-                                <!-- Cabecera Editorial -->
-                                <div class="space-y-2 text-left">
-                                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-rgba border border-primary/25">
-                                        <span class="w-2 h-2 rounded-full bg-[#ff1493] animate-ping"></span>
-                                        <span class="font-mono text-[10px] uppercase tracking-wider text-primary font-black">
-                                            Acceso Autorizado // Portal Clínico
-                                        </span>
-                                    </div>
-
-                                    <div class="relative inline-block">
-                                        <h2 class="text-2xl sm:text-[26px] font-black text-title-custom tracking-tight m-0">
-                                            Iniciar Sesión
-                                        </h2>
-                                        <svg class="w-28 h-2.5 mt-0.5" viewBox="0 0 120 10" fill="none" preserveAspectRatio="none" aria-hidden="true">
-                                            <path d="M2 7C34 2 84 2 116 7" stroke="#ff1493" stroke-width="3" stroke-linecap="round"/>
-                                            <circle cx="116" cy="7" r="2.5" fill="#0f766e"/>
-                                        </svg>
-                                    </div>
-
-                                    <p class="text-xs text-subtitle-custom font-medium m-0">
-                                        {% if cuentas_rapidas %}
-                                            Ingresa tus credenciales o elige un rol en el selector rápido para cambiar de portal.
-                                        {% else %}
-                                            Introduce tu correo electrónico y contraseña para acceder a tu portal.
-                                        {% endif %}
-                                    </p>
-                                </div>
-
-                                <!-- Mensajes Alerta de Django -->
-                                {% if messages %}
-                                    <div class="space-y-2">
-                                        {% for message in messages %}
-                                            <div class="p-3.5 rounded-xl text-xs font-bold flex items-center gap-2.5 border transition-all duration-300
-                                                {% if message.tags == 'error' %}
-                                                    bg-rose-500/10 border-rose-500/25 text-rose-600 dark:text-rose-400
-                                                {% else %}
-                                                    bg-emerald-500/10 border-emerald-500/25 text-emerald-600 dark:text-emerald-400
-                                                {% endif %}">
-                                                <i class="fa-solid {% if message.tags == 'error' %}fa-circle-exclamation{% else %}fa-circle-check{% endif %} text-sm shrink-0"></i>
-                                                <span class="flex-1">{{ message }}</span>
-                                            </div>
-                                        {% endfor %}
-                                    </div>
-                                {% endif %}
-
-                                {% if cuentas_rapidas %}
-                                <!-- Selector Rápido de Cuentas por Rol (Solo Autocompletado en Pruebas/DEBUG) -->
-                                <div class="p-3.5 rounded-2xl bg-primary-rgba border border-primary/25 space-y-2.5">
-                                    <div class="flex items-center justify-between gap-2">
-                                        <label for="quick-role-select" class="text-[11px] font-black uppercase tracking-wider text-primary flex items-center gap-1.5 m-0">
-                                            <i class="fa-solid fa-users-gear"></i>
-                                            <span>Cambio Rápido por Rol</span>
-                                        </label>
-                                        <span id="role-portal-badge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-card text-primary border border-primary/30">
-                                            Portal
-                                        </span>
-                                    </div>
-
-                                    <div class="relative">
-                                        <select id="quick-role-select" class="login-select font-bold text-title-custom cursor-pointer">
-                                            <option value="">-- Seleccionar rol para autocompletar --</option>
-                                            {% for cuenta in cuentas_rapidas %}
-                                                <option value="{{ cuenta.email }}"
-                                                        data-role="{{ cuenta.role }}"
-                                                        data-role-label="{{ cuenta.role_display }}"
-                                                        data-nombre="{{ cuenta.nombre }}">
-                                                    [{{ cuenta.role_display }}] {{ cuenta.nombre }} · {{ cuenta.email }}
-                                                </option>
-                                            {% endfor %}
-                                        </select>
-                                    </div>
-
-                                    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                                        <label class="inline-flex items-center gap-1.5 text-subtitle-custom font-semibold cursor-pointer m-0">
-                                            <input type="checkbox" id="remember-dev-pass" checked class="accent-[#0f766e] rounded">
-                                            <span>Recordar clave en este navegador</span>
-                                        </label>
-                                        <button type="button" id="clear-saved-dev-pass" class="text-[10px] font-bold text-muted-custom hover:text-rose-500 transition-colors bg-transparent border-0 p-0 cursor-pointer hidden">
-                                            Limpiar claves guardadas
-                                        </button>
-                                    </div>
-
-                                    <p id="quick-fill-hint" class="text-[10px] text-muted-custom font-medium m-0 hidden"></p>
-                                </div>
-                                {% endif %}
-
-                                <!-- Formulario Estándar de Credenciales -->
-                                <form method="POST" action="{% url 'login_usuario' %}" id="login-form" class="space-y-4 text-left" novalidate>
-                                    {% csrf_token %}
-                                    {% if next_url %}
-                                        <input type="hidden" name="next" value="{{ next_url }}">
-                                    {% endif %}
-
-                                    <!-- Campo Correo Electrónico -->
-                                    <div class="space-y-1.5">
-                                        <label for="id_username" class="text-xs font-bold uppercase tracking-wider text-subtitle-custom flex items-center gap-1.5 m-0">
-                                            <i class="fa-solid fa-envelope text-primary"></i>
-                                            <span>Correo Electrónico</span>
-                                        </label>
-                                        <div class="relative">
-                                            <span class="input-icon-left">
-                                                <i class="fa-solid fa-at"></i>
-                                            </span>
-                                            <input type="email"
-                                                   id="id_username"
-                                                   name="username"
-                                                   placeholder="ejemplo@centroescobar.com"
-                                                   class="login-input"
-                                                   required
-                                                   autocomplete="email">
-                                        </div>
-                                    </div>
-
-                                    <!-- Campo Contraseña con Ojo Verificador -->
-                                    <div class="space-y-1.5">
-                                        <label for="id_password" class="text-xs font-bold uppercase tracking-wider text-subtitle-custom flex items-center gap-1.5 m-0">
-                                            <i class="fa-solid fa-lock text-primary"></i>
-                                            <span>Contraseña de Acceso</span>
-                                        </label>
-                                        <div class="pass-input-wrapper">
-                                            <span class="input-icon-left">
-                                                <i class="fa-solid fa-key"></i>
-                                            </span>
-                                            <input type="password"
-                                                   id="id_password"
-                                                   name="password"
-                                                   placeholder="••••••••••••"
-                                                   class="login-input"
-                                                   required
-                                                   autocomplete="current-password">
-                                            <button type="button"
-                                                    onclick="togglePasswordVisibility()"
-                                                    class="eye-toggle-btn"
-                                                    title="Mostrar u ocultar contraseña"
-                                                    aria-label="Mostrar u ocultar contraseña">
-                                                <i id="eye-icon" class="fa-solid fa-eye text-sm"></i>
-                                            </button>
-                                        </div>
-                                    </div>
-
-                                    <!-- Botones de Acción -->
-                                    <div class="space-y-2.5 pt-2">
-                                        <button type="submit" class="login-btn-primary w-full py-3.5 px-5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer">
-                                            <i class="fa-solid fa-right-to-bracket text-sm"></i>
-                                            <span>Ingresar al Panel</span>
-                                        </button>
-
-                                        <a href="/" class="btn btn-outline-secondary w-full py-2.5 px-4 rounded-xl text-xs font-bold uppercase tracking-wider border-card flex items-center justify-center gap-2 text-subtitle-custom hover:bg-slate-500/10 transition-colors">
-                                            <i class="fa-solid fa-house text-sm text-primary"></i>
-                                            <span>Volver a la Página Web</span>
-                                        </a>
-                                    </div>
-                                </form>
-                            </div>
-                        </div>
-
-                        <!-- Pie Informativo dentro de la Tarjeta -->
-                        <div class="px-5 sm:px-8 py-3 border-t border-card bg-slate-500/5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-custom font-semibold">
-                            <span class="inline-flex items-center gap-1.5">
-                                <i class="fa-solid fa-phone text-primary"></i>
-                                <span>Recepción: <strong class="text-title-custom">75993320</strong></span>
-                            </span>
-                            <span class="inline-flex items-center gap-1.5">
-                                <i class="fa-solid fa-truck-medical text-[#ff1493]"></i>
-                                <span>Urgencias 24h: <strong class="text-title-custom">77703729</strong></span>
-                            </span>
-                        </div>
+                        <a href="/" class="btn btn-outline-secondary w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider border-card flex items-center justify-center gap-2 text-subtitle-custom">
+                            <i class="fa-solid fa-house text-sm"></i> Volver a la Página Web
+                        </a>
                     </div>
-                </section>
-
+                </form>
             </div>
+
         </div>
-    </main>
 
-    <!-- Footer Global -->
-    <footer class="relative z-10 py-3 px-4 text-center text-[11px] text-muted-custom font-medium">
-        &copy; {% now "Y" %} {{ clinica_actual.nombre|default:"Centro Médico Escóbar" }}. Todos los derechos reservados · El Alto, Bolivia.
-    </footer>
+        <!-- Footer Informativo -->
+        <p class="text-center text-[11px] text-muted-custom font-medium m-0">
+            &copy; {% now "Y" %} {{ clinica_actual.nombre|default:"Centro Médico Escóbar" }}. Todos los derechos reservados.
+        </p>
+    </div>
 
-    <!-- Scripts PWA, Tema, Banner Montículo y Autocompletado de Roles -->
+    <!-- Scripts PWA, Tema, Banner Killi Killi y Selector Rápido -->
     <script src="{% static 'vendor/bootstrap/js/bootstrap.bundle.min.js' %}"></script>
     <script src="{% static 'js/monticulo-banner.js' %}?v=8.0.0"></script>
     <script>
         function updateToggleBtnState(isDark) {
             const themeIcon = document.getElementById('theme-icon');
             const themeText = document.getElementById('theme-text');
-            const skyIcon = document.getElementById('sky-badge-icon');
-            const skyText = document.getElementById('sky-badge-text');
-
             if (themeIcon && themeText) {
                 if (isDark) {
-                    themeIcon.className = 'fa-solid fa-sun text-amber-300 text-xs';
+                    themeIcon.className = 'fa-solid fa-sun text-amber-400 text-sm';
                     themeText.textContent = 'Modo Día';
                 } else {
-                    themeIcon.className = 'fa-solid fa-moon text-indigo-300 text-xs';
+                    themeIcon.className = 'fa-solid fa-moon text-indigo-500 text-sm';
                     themeText.textContent = 'Modo Noche';
-                }
-            }
-
-            if (skyIcon && skyText) {
-                if (isDark) {
-                    skyIcon.className = 'fa-solid fa-moon text-sky-300';
-                    skyText.textContent = 'Ciclo Noche Paceña';
-                } else {
-                    skyIcon.className = 'fa-solid fa-sun text-amber-300';
-                    skyText.textContent = 'Ciclo Día Andino';
                 }
             }
         }
@@ -698,79 +407,29 @@
             const emailInput = document.getElementById('id_username');
             const passInput = document.getElementById('id_password');
             const loginForm = document.getElementById('login-form');
-            const roleBadge = document.getElementById('role-portal-badge');
-            const hintEl = document.getElementById('quick-fill-hint');
-            const rememberCheck = document.getElementById('remember-dev-pass');
-            const clearBtn = document.getElementById('clear-saved-dev-pass');
 
             if (!roleSelect || !emailInput || !passInput || !loginForm) return;
-
-            function refreshClearBtn() {
-                const creds = readSavedDevCreds();
-                if (clearBtn) {
-                    if (Object.keys(creds).length > 0) {
-                        clearBtn.classList.remove('hidden');
-                    } else {
-                        clearBtn.classList.add('hidden');
-                    }
-                }
-            }
-
-            refreshClearBtn();
 
             roleSelect.addEventListener('change', function() {
                 const selectedOpt = this.options[this.selectedIndex];
                 const email = (selectedOpt && selectedOpt.value) ? selectedOpt.value.trim() : '';
-
-                if (!email) {
-                    if (roleBadge) roleBadge.classList.add('hidden');
-                    if (hintEl) hintEl.classList.add('hidden');
-                    return;
-                }
+                if (!email) return;
 
                 emailInput.value = email;
-                const roleLabel = selectedOpt.getAttribute('data-role-label') || 'Usuario';
-                if (roleBadge) {
-                    roleBadge.textContent = `Portal ${roleLabel}`;
-                    roleBadge.classList.remove('hidden');
-                }
 
+                const presetPass = selectedOpt.getAttribute('data-pass') || '';
                 const savedCreds = readSavedDevCreds();
-                const savedPass = savedCreds[email.toLowerCase()];
+                const resolvedPass = presetPass || savedCreds[email.toLowerCase()] || '';
 
-                if (savedPass) {
-                    passInput.value = savedPass;
-                    if (hintEl) {
-                        hintEl.textContent = `Correo y clave local autocompletados para ${roleLabel}. Pulsa "Ingresar al Panel".`;
-                        hintEl.classList.remove('hidden');
-                    }
-                } else {
-                    passInput.value = '';
+                passInput.value = resolvedPass;
+                if (!resolvedPass) {
                     passInput.focus();
-                    if (hintEl) {
-                        hintEl.textContent = `Correo autocompletado para ${roleLabel}. Ingresa su contraseña una vez para recordarla localmente.`;
-                        hintEl.classList.remove('hidden');
-                    }
                 }
             });
 
             loginForm.addEventListener('submit', function() {
-                if (rememberCheck && rememberCheck.checked) {
-                    saveDevCred(emailInput.value, passInput.value);
-                }
+                saveDevCred(emailInput.value, passInput.value);
             });
-
-            if (clearBtn) {
-                clearBtn.addEventListener('click', function() {
-                    localStorage.removeItem(DEV_CREDS_KEY);
-                    passInput.value = '';
-                    refreshClearBtn();
-                    if (hintEl) {
-                        hintEl.textContent = 'Claves locales limpiadas de este navegador.';
-                        hintEl.classList.remove('hidden');
-                    }
-                });
-            }
         }
         {% endif %}
 

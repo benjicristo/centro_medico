@@ -112,6 +112,17 @@ def login_usuario(request):
 
     cuentas_rapidas = []
     if settings.DEBUG:
+        import os
+        dev_passwords = {}
+        raw_dev_accounts = os.getenv('DEV_LOGIN_ACCOUNTS', '').strip()
+        if raw_dev_accounts:
+            try:
+                parsed = json.loads(raw_dev_accounts)
+                if isinstance(parsed, dict):
+                    dev_passwords = {str(k).strip().lower(): str(v) for k, v in parsed.items()}
+            except (ValueError, TypeError):
+                dev_passwords = {}
+
         orden_roles = {
             CustomUser.Roles.ADMIN: 1,
             CustomUser.Roles.MEDICO: 2,
@@ -121,17 +132,14 @@ def login_usuario(request):
         }
         usuarios_demo = (
             CustomUser.objects.filter(is_active=True, eliminado=False)
-            .select_related('persona')
             .order_by('id')
         )
         for u in sorted(usuarios_demo, key=lambda x: (orden_roles.get(x.role, 99), x.id)):
-            persona_u = getattr(u, 'persona', None)
-            nombre_u = persona_u.get_nombre_completo() if persona_u else u.email
             cuentas_rapidas.append({
                 'email': u.email,
                 'role': u.role,
                 'role_display': u.get_role_display(),
-                'nombre': nombre_u,
+                'password': dev_passwords.get((u.email or '').lower(), ''),
             })
 
     return render(request, 'usuarios/login.html', {
