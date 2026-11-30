@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Optimización del Sistema - Centro Médico Escóbar{% endblock %}
-{% block breadcrumb %}Ajustes / Optimización{% endblock %}
+{% block title %}Almacenamiento y Optimización - Centro Médico Escóbar{% endblock %}
+{% block breadcrumb %}Ajustes / Almacenamiento y Optimización{% endblock %}
 
 {% block hero_icon %}<i class="fa-solid fa-broom"></i>{% endblock %}
-{% block hero_title %}Optimización del Sistema{% endblock %}
-{% block hero_subtitle %}Mantenimiento preventivo, depuración de memoria y rendimiento general.{% endblock %}
+{% block hero_title %}Almacenamiento y Optimización{% endblock %}
+{% block hero_subtitle %}Gestión de caché local, descargas recientes de comprobantes y rendimiento de tu navegador.{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -218,19 +218,77 @@
                 </div>
             </div>
 
-            <!-- Módulo 4: Servidor Django -->
+            <!-- Módulo 4: Servidor Django o Sincronización Personal -->
             <div id="mod-4" class="p-3 rounded-2xl bg-slate-500/5 border border-card flex items-center gap-2.5 transition-all duration-300">
                 <div id="mod-icon-4" class="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center text-xs shrink-0 transition-colors">
-                    <i class="fa-solid fa-server"></i>
+                    <i class="fa-solid {% if es_admin %}fa-server{% else %}fa-sliders{% endif %}"></i>
                 </div>
                 <div class="min-w-0">
-                    <span class="block text-[11px] font-bold text-title-custom truncate">Servidor Django</span>
+                    <span class="block text-[11px] font-bold text-title-custom truncate">{% if es_admin %}Servidor Django{% else %}Preferencias Locales{% endif %}</span>
                     <span id="mod-status-4" class="block text-[10px] font-semibold text-muted-custom truncate">Listo</span>
                 </div>
             </div>
 
         </div>
 
+    </div>
+
+    <!-- Sección de Almacenamiento Local y Comprobantes Recientes -->
+    <div class="mt-6 p-6 md:p-8 rounded-[28px] bg-card border border-card shadow-lg space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-card pb-4">
+            <div class="space-y-1">
+                <h3 class="text-base font-black text-title-custom m-0 flex items-center gap-2">
+                    <i class="fa-solid fa-folder-arrow-down text-primary"></i>
+                    <span>Almacenamiento y Comprobantes Recientes</span>
+                </h3>
+                <p class="text-xs text-muted-custom font-medium m-0">
+                    Acceso directo a tus últimas fichas emitidas y comprobantes descargables en PNG.
+                </p>
+            </div>
+            <span id="storage-usage-badge" class="px-3 py-1 rounded-full text-[11px] font-black bg-primary-rgba text-primary border border-primary/20 w-fit">
+                Calculando espacio...
+            </span>
+        </div>
+
+        {% if comprobantes_recientes %}
+        <div class="space-y-2.5">
+            {% for c in comprobantes_recientes %}
+            <div class="p-3.5 rounded-2xl bg-slate-500/5 border border-card flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <span class="w-10 h-10 rounded-xl bg-primary-rgba text-primary font-black text-xs flex items-center justify-center shrink-0">
+                        #{{ c.numero_ficha|stringformat:"02d" }}
+                    </span>
+                    <div class="min-w-0">
+                        <span class="block text-xs font-extrabold text-title-custom truncate">
+                            {{ c.especialidad_nombre|default:"Consulta Médica" }} · {{ c.fecha|date:"d/m/Y" }} ({{ c.hora_inicio|time:"H:i" }})
+                        </span>
+                        <span class="block text-[11px] text-muted-custom truncate">
+                            {% if request.user.role == 'PACIENTE' %}
+                                Dr(a). {{ c.medico.persona.get_nombre_completo|default:c.medico.email }} · {{ c.consultorio.nombre|default:"Consultorio" }}
+                            {% else %}
+                                Paciente: {{ c.paciente.persona.get_nombre_completo|default:c.paciente.email }} · Cód: {{ c.codigo_cita }}
+                            {% endif %}
+                        </span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <a href="{% url 'cita_ticket_view' c.codigo_cita %}" class="btn btn-sm btn-outline-primary rounded-xl px-3 py-1.5 text-xs font-bold flex items-center gap-1.5">
+                        <i class="fa-solid fa-receipt"></i> Ver
+                    </a>
+                    <a href="{% url 'cita_ticket_png' c.codigo_cita %}" download class="btn btn-sm btn-primary rounded-xl px-3 py-1.5 text-xs font-bold flex items-center gap-1.5">
+                        <i class="fa-solid fa-download"></i> PNG
+                    </a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="p-6 rounded-2xl bg-slate-500/5 border border-dashed border-card text-center space-y-1">
+            <i class="fa-solid fa-box-open text-xl text-muted-custom"></i>
+            <p class="text-xs font-bold text-title-custom m-0">No hay comprobantes recientes registrados aún.</p>
+            <p class="text-[11px] text-muted-custom m-0">Cuando emitas o atiendas citas médicas, aparecerán aquí para descarga rápida.</p>
+        </div>
+        {% endif %}
     </div>
 
 </div>
@@ -330,6 +388,8 @@
             }
 
             topText.textContent = `Detectado: ${kbUsed} KB en uso · ${cacheCount} cachés · ${swCount} SW · Sesión protegida`;
+            const storageBadge = document.getElementById('storage-usage-badge');
+            if (storageBadge) storageBadge.textContent = `${kbUsed} KB en caché local`;
             document.getElementById('mod-status-1').textContent = `${sessionStorage.length} temporales`;
             document.getElementById('mod-status-2').textContent = `${cacheCount} contenedores`;
             document.getElementById('mod-status-3').textContent = `${swCount} activos`;
@@ -338,6 +398,8 @@
             topText.textContent = 'Sistema listo para optimización · Sesión activa protegida';
         }
     });
+
+    const IS_ADMIN_USER = {% if es_admin %}true{% else %}false{% endif %};
 
     // Motor Principal de Limpieza estilo Clean Master
     async function iniciarMotorCleanMaster() {
@@ -396,18 +458,23 @@
             await animateProgressRange(55, 80, 380);
             setModuleState(3, 'done', 'Reiniciado');
 
-            // ETAPA 4: Purga en Servidor Django (80% -> 100%)
+            // ETAPA 4: Purga en Servidor Django (solo ADMIN) o Sincronización Local
             setModuleState(4, 'active', 'Sincronizando...');
-            subtitle.textContent = 'Sincronizando caché con el servidor de Centro Médico Escóbar...';
-            const csrfCookie = document.cookie.split('; ').find(r => r.startsWith('csrftoken='))?.split('=')[1] || '';
-            const fetchPromise = fetch('/usuarios/purga-cache/', {
-                method: 'POST',
-                headers: {
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'X-CSRFToken': csrfCookie
-                }
-            });
-            await Promise.all([fetchPromise, animateProgressRange(80, 100, 450)]);
+            if (IS_ADMIN_USER) {
+                subtitle.textContent = 'Sincronizando caché con el servidor de Centro Médico Escóbar...';
+                const csrfCookie = document.cookie.split('; ').find(r => r.startsWith('csrftoken='))?.split('=')[1] || '';
+                const fetchPromise = fetch('/usuarios/purga-cache/', {
+                    method: 'POST',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRFToken': csrfCookie
+                    }
+                });
+                await Promise.all([fetchPromise, animateProgressRange(80, 100, 450)]);
+            } else {
+                subtitle.textContent = 'Finalizando optimización de tu navegador...';
+                await animateProgressRange(80, 100, 450);
+            }
             setModuleState(4, 'done', 'Sincronizado');
 
             // ==========================================================

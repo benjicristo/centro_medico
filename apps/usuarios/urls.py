@@ -29,9 +29,11 @@ urlpatterns = [
     path('usuarios/cambiar-rol/<int:pk>/', views.cambiar_rol_usuario, name='cambiar_rol_usuario'),
     path('usuarios/reset-password/<int:pk>/', views.reset_password_usuario, name='reset_password_usuario'),
     
-    # Ruta para configuración de diseño visual, mantenimiento y purga
+    # Ruta para ajustes personales (todos) y configuración administrativa (ADMIN)
     path('configuracion/diseno/', views.configuracion_diseno, name='configuracion_diseno'),
     path('configuracion/mantenimiento/', views.configuracion_mantenimiento, name='configuracion_mantenimiento'),
+    path('ajustes/notificaciones/', views.ajustes_notificaciones, name='ajustes_notificaciones'),
+    path('ajustes/acerca/', views.ajustes_acerca, name='ajustes_acerca'),
     path('usuarios/purga-cache/', views.purga_cache, name='purga_cache'),
 
     # Rutas PWA y Offline

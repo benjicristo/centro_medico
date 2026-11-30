@@ -622,4 +622,159 @@ class Phase1SecurityTests(TestCase):
             )
 
 
+class AjustesVsConfiguracionTests(TestCase):
+    """Verifica la separación entre Ajustes (todos los roles) y Configuración del Sistema (solo ADMIN)."""
+
+    def setUp(self):
+        self.roles_usuarios = {}
+        for role_code, role_val in [
+            ('admin', CustomUser.Roles.ADMIN),
+            ('medico', CustomUser.Roles.MEDICO),
+            ('recep', CustomUser.Roles.RECEPCIONISTA),
+            ('enf', CustomUser.Roles.ENFERMERIA),
+            ('pac', CustomUser.Roles.PACIENTE),
+        ]:
+            u = CustomUser.objects.create_user(
+                email=f'aj_{role_code}@centroescobar.com',
+                password='password123',
+                role=role_val,
+            )
+            self.roles_usuarios[role_code] = u
+
+        self.pac_persona = Persona.objects.create(
+            user=self.roles_usuarios['pac'],
+            nombres='Paciente',
+            apellido_paterno='Prueba',
+            numero_documento='77110022',
+            telefono_principal='70011223',
+        )
+
+    def test_all_authenticated_roles_can_access_ajustes(self):
+        rutas_ajustes = [
+            'configuracion_diseno',
+            'configuracion_mantenimiento',
+            'ajustes_notificaciones',
+            'ajustes_acerca',
+        ]
+        for role_code, user_obj in self.roles_usuarios.items():
+            self.client.force_login(user_obj)
+            for route_name in rutas_ajustes:
+                res = self.client.get(reverse(route_name))
+                self.assertEqual(
+                    res.status_code,
+                    200,
+                    f"El rol {role_code} debería poder acceder a {route_name}",
+                )
+
+    def test_mi_perfil_get_and_post_updates_contact_and_password(self):
+        pac = self.roles_usuarios['pac']
+        self.client.force_login(pac)
+
+        res_get = self.client.get(reverse('mi_perfil'))
+        self.assertEqual(res_get.status_code, 200)
+        self.assertContains(res_get, 'Paciente')
+
+        res_post = self.client.post(
+            reverse('mi_perfil'),
+            {
+                'telefono_principal': '79988776',
+                'telefono_secundario': '22112233',
+                'departamento_residencia': 'LP',
+                'direccion_residencia': 'Sopocachi Calle 4',
+                'emergencia_nombres': 'Ana Prueba',
+                'emergencia_parentesco': 'Madre',
+                'emergencia_telefono': '71234567',
+                'password_actual': 'password123',
+                'nueva_password': 'nuevaPassword2026',
+                'confirmar_password': 'nuevaPassword2026',
+            },
+        )
+        self.assertRedirects(res_post, reverse('mi_perfil'))
+
+        self.pac_persona.refresh_from_db()
+        pac.refresh_from_db()
+        self.assertEqual(self.pac_persona.telefono_principal, '79988776')
+        self.assertEqual(self.pac_persona.direccion_residencia, 'Sopocachi Calle 4')
+        self.assertEqual(self.pac_persona.contacto_emergencia.nombres, 'Ana Prueba')
+        self.assertTrue(pac.check_password('nuevaPassword2026'))
+
+        # La sesión debe seguir activa tras update_session_auth_hash
+        res_after = self.client.get(reverse('mi_perfil'))
+        self.assertEqual(res_after.status_code, 200)
+
+    def test_ajustes_notificaciones_json_persists_preferences(self):
+        import json
+        from apps.usuarios.models import PreferenciaUsuario
+
+        pac = self.roles_usuarios['pac']
+        self.client.force_login(pac)
+
+        res = self.client.post(
+            reverse('ajustes_notificaciones'),
+            data=json.dumps({
+                'notificar_correo_citas': False,
+                'notificar_campanas': True,
+                'alertas_sonoras': False,
+                'resumen_diario': True,
+            }),
+            content_type='application/json',
+        )
+        self.assertEqual(res.status_code, 200)
+        payload = res.json()
+        self.assertTrue(payload['ok'])
+        self.assertFalse(payload['data']['notificar_correo_citas'])
+        self.assertTrue(payload['data']['resumen_diario'])
+
+        pref = PreferenciaUsuario.objects.get(user=pac)
+        self.assertFalse(pref.notificar_correo_citas)
+        self.assertFalse(pref.alertas_sonoras)
+        self.assertTrue(pref.resumen_diario)
+
+    def test_mantenimiento_hides_admin_purge_from_paciente_and_exposes_to_admin(self):
+        self.client.force_login(self.roles_usuarios['pac'])
+        res_pac = self.client.get(reverse('configuracion_mantenimiento'))
+        self.assertEqual(res_pac.status_code, 200)
+        self.assertFalse(res_pac.context['es_admin'])
+
+        self.client.force_login(self.roles_usuarios['admin'])
+        res_admin = self.client.get(reverse('configuracion_mantenimiento'))
+        self.assertEqual(res_admin.status_code, 200)
+        self.assertTrue(res_admin.context['es_admin'])
+
+    def test_configuracion_sistema_only_admin_and_sidebar_separation(self):
+        rutas_admin = [
+            'editar_reporte_config',
+            'editar_ticket_config',
+            'panel_auditoria',
+            'panel_respaldos',
+        ]
+        # Paciente no debe acceder a Configuración del Sistema ni ver su grupo en el sidebar
+        self.client.force_login(self.roles_usuarios['pac'])
+        for route_name in rutas_admin:
+            res = self.client.get(reverse(route_name))
+            self.assertRedirects(res, reverse('dashboard'), fetch_redirect_response=False)
+
+        res_pac_ajax = self.client.post(
+            reverse('purga_cache'),
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(res_pac_ajax.status_code, 403)
+
+        res_pac_view = self.client.get(reverse('configuracion_diseno'))
+        self.assertContains(res_pac_view, 'Ajustes')
+        self.assertContains(res_pac_view, 'Acerca del Sistema')
+        self.assertNotContains(res_pac_view, 'Configuración del Sistema')
+
+        # Administrador sí ve Configuración del Sistema y Ajustes, y accede a las rutas ADMIN
+        self.client.force_login(self.roles_usuarios['admin'])
+        res_admin_view = self.client.get(reverse('configuracion_diseno'))
+        self.assertContains(res_admin_view, 'Configuración del Sistema')
+        self.assertContains(res_admin_view, 'Ajustes')
+
+        for route_name in rutas_admin:
+            res = self.client.get(reverse(route_name))
+            self.assertEqual(res.status_code, 200)
+
+
+
 

@@ -3,7 +3,7 @@ import json
 from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import reverse
 from django.http import HttpResponse, JsonResponse
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
@@ -14,8 +14,8 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.db import transaction
 from django.db.models import Count, Q
 
-from .models import Persona, CustomUser, ContactoEmergencia, generar_email_provisional_paciente
-from .forms import PersonalClinicaForm
+from .models import Persona, CustomUser, ContactoEmergencia, PreferenciaUsuario, generar_email_provisional_paciente
+from .forms import PersonalClinicaForm, PerfilPropioForm
 from .decorators import requiere_roles
 from .email_service import (
     email_verification_token_generator,
@@ -167,13 +167,60 @@ def dashboard(request):
 @login_required
 def mi_perfil(request):
     """
-    Redirige al usuario autenticado a la vista detallada de su propio perfil.
-    Si la cuenta no posee un registro de Persona asociado, redirige al dashboard.
+    Muestra y permite editar de forma segura los datos personales de contacto,
+    foto, contacto de emergencia y contraseña del usuario autenticado.
     """
-    if hasattr(request.user, 'persona') and request.user.persona:
-        return redirect('detalle_usuario', pk=request.user.persona.pk)
-    messages.info(request, "No se encontró un perfil personal registrado para su usuario.")
-    return redirect('dashboard')
+    user_obj = request.user
+    persona = Persona.objects.select_related('centro_medico', 'contacto_emergencia').filter(user=user_obj).first()
+
+    if persona is None:
+        messages.info(request, "Tu cuenta no tiene una ficha personal asociada todavía.")
+        return redirect('dashboard')
+
+    if request.method == 'POST':
+        form = PerfilPropioForm(request.POST, request.FILES, instance=persona, user=user_obj)
+        if form.is_valid():
+            with transaction.atomic():
+                persona_guardada = form.save()
+
+                emerg_nombres = (form.cleaned_data.get('emergencia_nombres') or '').strip()
+                if emerg_nombres:
+                    ContactoEmergencia.objects.update_or_create(
+                        persona=persona_guardada,
+                        defaults={
+                            'nombres': emerg_nombres,
+                            'parentesco': (form.cleaned_data.get('emergencia_parentesco') or '').strip(),
+                            'telefono': (form.cleaned_data.get('emergencia_telefono') or '').strip(),
+                        },
+                    )
+
+                nueva_password = form.cleaned_data.get('nueva_password')
+                if nueva_password:
+                    user_obj.set_password(nueva_password)
+                    user_obj.save(update_fields=['password'])
+                    update_session_auth_hash(request, user_obj)
+
+                registrar_log_auditoria(
+                    request=request,
+                    accion=LogAuditoria.Acciones.MODIFICACION,
+                    modulo='Ajustes - Mi Perfil',
+                    descripcion=f"Actualización de perfil personal por {user_obj.email}",
+                    user=user_obj,
+                )
+
+            messages.success(request, "Tu perfil y datos de contacto fueron actualizados correctamente.")
+            return redirect('mi_perfil')
+        messages.error(request, "Por favor corrige los errores señalados en tu perfil.")
+    else:
+        form = PerfilPropioForm(instance=persona, user=user_obj)
+
+    logs_recientes = LogAuditoria.objects.filter(usuario=user_obj).order_by('-fecha_registro')[:5]
+    return render(request, 'usuarios/mi_perfil.html', {
+        'form': form,
+        'persona': persona,
+        'logs_recientes': logs_recientes,
+        'clinica_actual': obtener_sede_activa(request),
+    })
 
 
 @login_required
@@ -879,33 +926,109 @@ def toggle_usuario_activo(request, pk):
 
 
 @login_required
-@requiere_roles(CustomUser.Roles.ADMIN)
 def configuracion_diseno(request):
     """
-    Renderiza la vista de personalización de temas visuales (paleta de colores, modo oscuro/claro).
-
-    Parámetros:
-        request (HttpRequest): Petición de usuario autenticado con permisos de ADMIN.
-
-    Retorna:
-        HttpResponse: Render del template 'configuracion/diseno.html'.
+    Renderiza la vista de personalización de temas visuales (paleta de colores, modo claro/claro, escala).
+    Disponible para todos los usuarios autenticados (ajustes locales de interfaz).
     """
     return render(request, 'configuracion/diseno.html')
 
 
 @login_required
-@requiere_roles(CustomUser.Roles.ADMIN)
 def configuracion_mantenimiento(request):
     """
-    Renderiza el panel de mantenimiento del sistema (purga de caché y optimizaciones web).
-
-    Parámetros:
-        request (HttpRequest): Petición de usuario autenticado con rol ADMIN.
-
-    Retorna:
-        HttpResponse: Render del template 'configuracion/mantenimiento.html'.
+    Renderiza el panel personal de almacenamiento, comprobantes recientes y optimización
+    de caché del navegador. La purga global del servidor queda restringida a ADMIN.
     """
-    return render(request, 'configuracion/mantenimiento.html')
+    from apps.clinica.models import CitaMedica
+
+    user_obj = request.user
+    rol = getattr(user_obj, 'role', '')
+    es_admin = bool(user_obj.is_superuser or rol == CustomUser.Roles.ADMIN)
+    sede_actual = obtener_sede_activa(request)
+
+    citas_qs = CitaMedica.objects.select_related(
+        'paciente__persona', 'medico__persona', 'consultorio', 'centro_medico'
+    ).order_by('-fecha', '-hora_inicio')
+
+    if rol == CustomUser.Roles.PACIENTE:
+        citas_qs = citas_qs.filter(paciente=user_obj)
+    elif rol == CustomUser.Roles.MEDICO:
+        citas_qs = citas_qs.filter(medico=user_obj)
+    elif sede_actual:
+        citas_qs = citas_qs.filter(Q(centro_medico=sede_actual) | Q(consultorio__centro_medico=sede_actual))
+
+    comprobantes_recientes = list(citas_qs[:6])
+
+    return render(request, 'configuracion/mantenimiento.html', {
+        'es_admin': es_admin,
+        'comprobantes_recientes': comprobantes_recientes,
+        'sede_actual': sede_actual,
+    })
+
+
+@login_required
+def ajustes_notificaciones(request):
+    """
+    Permite a cada usuario (incluido paciente) configurar sus preferencias personales
+    de notificaciones y avisos del portal.
+    """
+    preferencias = PreferenciaUsuario.obtener_para_usuario(request.user)
+
+    if request.method == 'POST':
+        if request.content_type == 'application/json':
+            try:
+                payload = json.loads(request.body.decode('utf-8') or '{}')
+            except (ValueError, TypeError):
+                payload = {}
+            preferencias.notificar_correo_citas = bool(payload.get('notificar_correo_citas', preferencias.notificar_correo_citas))
+            preferencias.notificar_campanas = bool(payload.get('notificar_campanas', preferencias.notificar_campanas))
+            preferencias.alertas_sonoras = bool(payload.get('alertas_sonoras', preferencias.alertas_sonoras))
+            preferencias.resumen_diario = bool(payload.get('resumen_diario', preferencias.resumen_diario))
+            preferencias.save()
+            return JsonResponse({
+                'ok': True,
+                'mensaje': 'Preferencias de notificaciones actualizadas correctamente.',
+                'data': {
+                    'notificar_correo_citas': preferencias.notificar_correo_citas,
+                    'notificar_campanas': preferencias.notificar_campanas,
+                    'alertas_sonoras': preferencias.alertas_sonoras,
+                    'resumen_diario': preferencias.resumen_diario,
+                },
+            })
+
+        preferencias.notificar_correo_citas = bool(request.POST.get('notificar_correo_citas'))
+        preferencias.notificar_campanas = bool(request.POST.get('notificar_campanas'))
+        preferencias.alertas_sonoras = bool(request.POST.get('alertas_sonoras'))
+        preferencias.resumen_diario = bool(request.POST.get('resumen_diario'))
+        preferencias.save()
+        messages.success(request, 'Preferencias de notificaciones guardadas.')
+        return redirect('ajustes_notificaciones')
+
+    return render(request, 'configuracion/notificaciones.html', {
+        'preferencias': preferencias,
+        'es_paciente': getattr(request.user, 'role', '') == CustomUser.Roles.PACIENTE,
+    })
+
+
+@login_required
+def ajustes_acerca(request):
+    """
+    Renderiza información institucional, estado PWA/conectividad y canales de soporte del sistema.
+    Disponible para todos los usuarios autenticados.
+    """
+    from apps.clinica.models import CentroMedico
+
+    clinica_actual = obtener_sede_activa(request)
+    telefonos_sede = list(clinica_actual.telefonos.all()) if clinica_actual else []
+    total_sedes_activas = CentroMedico.objects.filter(activo=True, eliminado=False).count()
+
+    return render(request, 'configuracion/acerca.html', {
+        'clinica_actual': clinica_actual,
+        'telefonos_sede': telefonos_sede,
+        'total_sedes_activas': total_sedes_activas,
+        'version_sistema': '2.4.0',
+    })
 
 
 def offline_view(request):

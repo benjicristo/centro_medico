@@ -426,3 +426,137 @@ class PacienteClinicaForm(forms.ModelForm):
 
         return cleaned_data
 
+
+class PerfilPropioForm(forms.ModelForm):
+    """Formulario seguro de autogestión de perfil personal para cualquier rol."""
+
+    emergencia_nombres = forms.CharField(
+        label='Nombre del Contacto de Emergencia',
+        required=False,
+        widget=forms.TextInput(attrs={
+            'class': 'form-control m3-input w-full',
+            'placeholder': 'Ej. María Elena Mamani',
+        }),
+    )
+    emergencia_parentesco = forms.CharField(
+        label='Parentesco / Relación',
+        required=False,
+        widget=forms.TextInput(attrs={
+            'class': 'form-control m3-input w-full',
+            'placeholder': 'Ej. Madre / Padre / Cónyuge',
+        }),
+    )
+    emergencia_telefono = forms.CharField(
+        label='Teléfono de Emergencia',
+        required=False,
+        widget=forms.TextInput(attrs={
+            'class': 'form-control m3-input w-full',
+            'placeholder': 'Ej. 77703729',
+        }),
+    )
+    password_actual = forms.CharField(
+        label='Contraseña Actual',
+        required=False,
+        widget=forms.PasswordInput(attrs={
+            'class': 'form-control m3-input w-full',
+            'placeholder': 'Solo si desea cambiar su clave',
+            'autocomplete': 'current-password',
+        }),
+    )
+    nueva_password = forms.CharField(
+        label='Nueva Contraseña',
+        required=False,
+        widget=forms.PasswordInput(attrs={
+            'class': 'form-control m3-input w-full',
+            'placeholder': 'Mínimo 6 caracteres',
+            'autocomplete': 'new-password',
+        }),
+    )
+    confirmar_password = forms.CharField(
+        label='Confirmar Nueva Contraseña',
+        required=False,
+        widget=forms.PasswordInput(attrs={
+            'class': 'form-control m3-input w-full',
+            'placeholder': 'Repita la nueva contraseña',
+            'autocomplete': 'new-password',
+        }),
+    )
+
+    class Meta:
+        model = Persona
+        fields = [
+            'telefono_principal',
+            'telefono_secundario',
+            'departamento_residencia',
+            'direccion_residencia',
+            'foto_perfil',
+        ]
+        widgets = {
+            'telefono_principal': forms.TextInput(attrs={
+                'class': 'form-control m3-input w-full',
+                'placeholder': 'Ej. 75993320',
+            }),
+            'telefono_secundario': forms.TextInput(attrs={
+                'class': 'form-control m3-input w-full',
+                'placeholder': 'Ej. 22849200',
+            }),
+            'departamento_residencia': forms.Select(attrs={
+                'class': 'form-select m3-input w-full',
+            }, choices=[
+                ('', '--- Seleccione Departamento ---'),
+                ('LP', 'La Paz'),
+                ('CB', 'Cochabamba'),
+                ('SC', 'Santa Cruz'),
+                ('OR', 'Oruro'),
+                ('PT', 'Potosí'),
+                ('TJ', 'Tarija'),
+                ('CH', 'Chuquisaca'),
+                ('BE', 'Beni'),
+                ('PA', 'Pando'),
+                ('EXTRANJERO', 'Exterior / Extranjero'),
+            ]),
+            'direccion_residencia': forms.Textarea(attrs={
+                'class': 'form-control m3-input w-full',
+                'rows': 2,
+                'placeholder': 'Zona, calle o avenida y número',
+            }),
+            'foto_perfil': forms.FileInput(attrs={
+                'class': 'form-control m3-input w-full',
+                'accept': 'image/png, image/jpeg, image/jpg, image/webp',
+            }),
+        }
+
+    def __init__(self, *args, user=None, **kwargs):
+        self.user = user
+        super().__init__(*args, **kwargs)
+        if self.instance and getattr(self.instance, 'pk', None):
+            contacto = getattr(self.instance, 'contacto_emergencia', None)
+            if contacto:
+                self.initial.setdefault('emergencia_nombres', contacto.nombres)
+                self.initial.setdefault('emergencia_parentesco', contacto.parentesco)
+                self.initial.setdefault('emergencia_telefono', contacto.telefono)
+
+    def clean_foto_perfil(self):
+        foto = self.cleaned_data.get('foto_perfil')
+        if foto and hasattr(foto, 'size') and foto.size > 5 * 1024 * 1024:
+            raise ValidationError('La fotografía no debe superar los 5 MB.')
+        return foto
+
+    def clean(self):
+        cleaned_data = super().clean()
+        password_actual = cleaned_data.get('password_actual') or ''
+        nueva_password = cleaned_data.get('nueva_password') or ''
+        confirmar_password = cleaned_data.get('confirmar_password') or ''
+
+        if nueva_password or confirmar_password or password_actual:
+            if not password_actual:
+                self.add_error('password_actual', 'Ingrese su contraseña actual para autorizar el cambio.')
+            elif self.user and not self.user.check_password(password_actual):
+                self.add_error('password_actual', 'La contraseña actual ingresada es incorrecta.')
+            if len(nueva_password) < 6:
+                self.add_error('nueva_password', 'La nueva contraseña debe tener al menos 6 caracteres.')
+            if nueva_password != confirmar_password:
+                self.add_error('confirmar_password', 'Las nuevas contraseñas no coinciden.')
+
+        return cleaned_data
+

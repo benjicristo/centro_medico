@@ -1,0 +1,206 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Mi Perfil - Centro Médico Escóbar{% endblock %}
+{% block breadcrumb %}Ajustes / Mi Perfil{% endblock %}
+
+{% block hero_icon %}<i class="fa-solid fa-id-card"></i>{% endblock %}
+{% block hero_title %}Mi Perfil de Usuario{% endblock %}
+{% block hero_subtitle %}Actualiza tus datos de contacto, fotografía y contraseña de acceso de forma segura.{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto space-y-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Tarjeta Resumen de Identidad -->
+        <div class="lg:col-span-4 space-y-6">
+            <div class="p-6 md:p-7 rounded-[28px] bg-card border border-card shadow-lg text-center space-y-4">
+                <div class="relative w-24 h-24 mx-auto">
+                    {% if persona.foto_perfil %}
+                        <img src="{{ persona.foto_perfil.url }}" alt="{{ persona.get_nombre_completo }}" class="w-24 h-24 rounded-3xl object-cover border-2 border-primary/30 shadow-md">
+                    {% else %}
+                        <div class="w-24 h-24 rounded-3xl bg-primary-rgba text-primary font-black text-3xl flex items-center justify-center border-2 border-primary/20 shadow-md">
+                            {{ persona.nombres|first|default:"U"|upper }}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div class="space-y-1">
+                    <h2 class="text-lg font-black text-title-custom m-0 uppercase tracking-tight">
+                        {{ persona.get_nombre_completo }}
+                    </h2>
+                    <p class="text-xs text-muted-custom font-semibold m-0 truncate">{{ user.email }}</p>
+                    <div class="pt-1 flex flex-wrap items-center justify-center gap-1.5">
+                        <span class="badge bg-primary-rgba text-primary text-[10px] font-black py-1 px-3 rounded-full border border-primary/20 uppercase">
+                            {{ user.get_role_display }}
+                        </span>
+                        {% if user.email_verificado %}
+                        <span class="badge bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold py-1 px-2.5 rounded-full border border-emerald-500/20">
+                            <i class="fa-solid fa-circle-check mr-1"></i> Correo Verificado
+                        </span>
+                        {% else %}
+                        <span class="badge bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-bold py-1 px-2.5 rounded-full border border-amber-500/20">
+                            <i class="fa-solid fa-clock mr-1"></i> Sin Verificar
+                        </span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="pt-3 border-t border-card text-left space-y-2 text-xs">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-muted-custom font-bold">Documento:</span>
+                        <span class="text-title-custom font-extrabold">{{ persona.get_documento_formateado }}</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-muted-custom font-bold">Sede Asignada:</span>
+                        <span class="text-title-custom font-bold truncate">{{ persona.centro_medico.nombre|default:"Todas las sedes" }}</span>
+                    </div>
+                </div>
+
+                {% if not user.email_verificado %}
+                <a href="{% url 'solicitar_reenvio_verificacion' %}" class="btn btn-sm btn-outline-primary w-full py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-paper-plane"></i> Reenviar Verificación
+                </a>
+                {% endif %}
+            </div>
+
+            <!-- Actividad Reciente -->
+            <div class="p-6 rounded-[28px] bg-card border border-card shadow-lg space-y-4">
+                <h3 class="text-xs font-black text-title-custom uppercase tracking-wider m-0 flex items-center gap-2 border-b border-card pb-3">
+                    <i class="fa-solid fa-clock-rotate-left text-primary"></i>
+                    <span>Actividad Reciente</span>
+                </h3>
+                <div class="space-y-2.5 text-xs">
+                    {% for log in logs_recientes %}
+                    <div class="p-3 rounded-2xl bg-slate-500/5 border border-card space-y-1">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-extrabold text-primary text-[10px] uppercase">{{ log.modulo }}</span>
+                            <span class="text-[10px] text-muted-custom font-semibold">{{ log.fecha_registro|date:"d/m/Y H:i" }}</span>
+                        </div>
+                        <p class="text-[11px] text-subtitle-custom m-0 leading-snug">{{ log.descripcion }}</p>
+                    </div>
+                    {% empty %}
+                    <p class="text-xs text-muted-custom m-0">Sin registros recientes de actividad.</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Formulario Editable de Autogestión -->
+        <div class="lg:col-span-8">
+            <div class="p-6 md:p-8 rounded-[28px] bg-card border border-card shadow-lg transition-all duration-300 space-y-6">
+                <div class="flex items-center justify-between border-b border-card pb-4">
+                    <div>
+                        <h3 class="text-base md:text-lg font-black text-title-custom m-0 flex items-center gap-2">
+                            <i class="fa-solid fa-user-pen text-primary"></i>
+                            <span>Editar Datos Personales y Seguridad</span>
+                        </h3>
+                        <p class="text-xs text-muted-custom font-medium m-0 mt-0.5">
+                            Los cambios en tu número de documento, rol o sede deben solicitarse en administración.
+                        </p>
+                    </div>
+                </div>
+
+                <form method="POST" enctype="multipart/form-data" class="space-y-6" novalidate>
+                    {% csrf_token %}
+
+                    <!-- Sección Contacto -->
+                    <div class="space-y-4">
+                        <h4 class="text-xs font-black text-primary uppercase tracking-wider m-0 flex items-center gap-2">
+                            <i class="fa-solid fa-address-book"></i> Contacto y Residencia
+                        </h4>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div class="space-y-1">
+                                <label class="block text-xs font-bold uppercase tracking-wider text-subtitle-custom">Teléfono Principal / Celular</label>
+                                {{ form.telefono_principal }}
+                                {% if form.telefono_principal.errors %}<span class="text-xs text-rose-500 font-semibold">{{ form.telefono_principal.errors.0 }}</span>{% endif %}
+                            </div>
+                            <div class="space-y-1">
+                                <label class="block text-xs font-bold uppercase tracking-wider text-subtitle-custom">Teléfono Secundario</label>
+                                {{ form.telefono_secundario }}
+                                {% if form.telefono_secundario.errors %}<span class="text-xs text-rose-500 font-semibold">{{ form.telefono_secundario.errors.0 }}</span>{% endif %}
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div class="space-y-1">
+                                <label class="block text-xs font-bold uppercase tracking-wider text-subtitle-custom">Departamento de Residencia</label>
+                                {{ form.departamento_residencia }}
+                            </div>
+                            <div class="space-y-1">
+                                <label class="block text-xs font-bold uppercase tracking-wider text-subtitle-custom">Fotografía de Perfil</label>
+                                {{ form.foto_perfil }}
+                                {% if form.foto_perfil.errors %}<span class="text-xs text-rose-500 font-semibold">{{ form.foto_perfil.errors.0 }}</span>{% endif %}
+                            </div>
+                        </div>
+
+                        <div class="space-y-1">
+                            <label class="block text-xs font-bold uppercase tracking-wider text-subtitle-custom">Dirección de Residencia</label>
+                            {{ form.direccion_residencia }}
+                        </div>
+                    </div>
+
+                    <!-- Sección Emergencia -->
+                    <div class="space-y-4 pt-4 border-t border-card">
+                        <h4 class="text-xs font-black text-primary uppercase tracking-wider m-0 flex items-center gap-2">
+                            <i class="fa-solid fa-kit-medical"></i> Contacto de Emergencia
+                        </h4>
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div class="space-y-1">
+                                <label class="block text-xs font-bold uppercase tracking-wider text-subtitle-custom">Nombre Completo</label>
+                                {{ form.emergencia_nombres }}
+                            </div>
+                            <div class="space-y-1">
+                                <label class="block text-xs font-bold uppercase tracking-wider text-subtitle-custom">Parentesco</label>
+                                {{ form.emergencia_parentesco }}
+                            </div>
+                            <div class="space-y-1">
+                                <label class="block text-xs font-bold uppercase tracking-wider text-subtitle-custom">Teléfono</label>
+                                {{ form.emergencia_telefono }}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Sección Cambio de Contraseña -->
+                    <div class="space-y-4 pt-4 border-t border-card">
+                        <h4 class="text-xs font-black text-primary uppercase tracking-wider m-0 flex items-center gap-2">
+                            <i class="fa-solid fa-lock"></i> Cambiar Contraseña (Opcional)
+                        </h4>
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div class="space-y-1">
+                                <label class="block text-xs font-bold uppercase tracking-wider text-subtitle-custom">Contraseña Actual</label>
+                                {{ form.password_actual }}
+                                {% if form.password_actual.errors %}<span class="text-xs text-rose-500 font-semibold">{{ form.password_actual.errors.0 }}</span>{% endif %}
+                            </div>
+                            <div class="space-y-1">
+                                <label class="block text-xs font-bold uppercase tracking-wider text-subtitle-custom">Nueva Contraseña</label>
+                                {{ form.nueva_password }}
+                                {% if form.nueva_password.errors %}<span class="text-xs text-rose-500 font-semibold">{{ form.nueva_password.errors.0 }}</span>{% endif %}
+                            </div>
+                            <div class="space-y-1">
+                                <label class="block text-xs font-bold uppercase tracking-wider text-subtitle-custom">Confirmar Nueva</label>
+                                {{ form.confirmar_password }}
+                                {% if form.confirmar_password.errors %}<span class="text-xs text-rose-500 font-semibold">{{ form.confirmar_password.errors.0 }}</span>{% endif %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row items-center justify-end gap-3 pt-4 border-t border-card">
+                        <a href="{% url 'dashboard' %}" class="w-full sm:w-auto btn btn-outline-secondary px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-center">
+                            Volver al Panel
+                        </a>
+                        <button type="submit" class="w-full sm:w-auto btn btn-primary px-6 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-sm flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-floppy-disk"></i>
+                            <span>Guardar Cambios</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+    </div>
+</div>
+{% endblock %}

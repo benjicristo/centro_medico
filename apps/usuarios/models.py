@@ -303,3 +303,49 @@ class ContactoEmergencia(models.Model):
 
     def __str__(self):
         return f"{self.get_nombre_completo()} ({self.parentesco or 'Contacto'}) - {self.telefono}"
+
+
+class PreferenciaUsuario(models.Model):
+    """Preferencias personales de notificaciones y experiencia de usuario por cuenta."""
+
+    id = models.BigAutoField(primary_key=True, db_column='idPreferencia')
+    user = models.OneToOneField(
+        CustomUser,
+        on_delete=models.CASCADE,
+        related_name='preferencias',
+        db_column='idUsuario',
+    )
+    notificar_correo_citas = models.BooleanField(
+        'Recordatorios y comprobantes de citas por correo',
+        default=True,
+        db_column='notificarCorreoCitas',
+    )
+    notificar_campanas = models.BooleanField(
+        'Avisos institucionales y campañas de salud',
+        default=True,
+        db_column='notificarCampanas',
+    )
+    alertas_sonoras = models.BooleanField(
+        'Alertas sonoras en pantalla y sala',
+        default=True,
+        db_column='alertasSonoras',
+    )
+    resumen_diario = models.BooleanField(
+        'Resumen diario de agenda por correo',
+        default=False,
+        db_column='resumenDiario',
+    )
+    fecha_actualizacion = models.DateTimeField(auto_now=True, db_column='fechaActualizacion')
+
+    class Meta:
+        db_table = 'tblPreferenciaUsuario'
+        verbose_name = 'Preferencia de Usuario'
+        verbose_name_plural = 'Preferencias de Usuarios'
+
+    @classmethod
+    def obtener_para_usuario(cls, user):
+        preferencia, _ = cls.objects.get_or_create(user=user)
+        return preferencia
+
+    def __str__(self):
+        return f"Preferencias de {self.user.email}"

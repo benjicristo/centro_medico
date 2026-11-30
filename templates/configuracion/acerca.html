@@ -1,0 +1,139 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Acerca del Sistema - Centro Médico Escóbar{% endblock %}
+{% block breadcrumb %}Ajustes / Acerca del Sistema{% endblock %}
+
+{% block hero_icon %}<i class="fa-solid fa-circle-info"></i>{% endblock %}
+{% block hero_title %}Acerca del Sistema{% endblock %}
+{% block hero_subtitle %}Información técnica, estado de la aplicación y canales oficiales de atención.{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto space-y-6">
+
+    <!-- Tarjeta Principal -->
+    <div class="p-6 md:p-8 rounded-[28px] bg-card border border-card shadow-lg space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-card pb-5">
+            <div class="flex items-center gap-4">
+                <div class="w-16 h-16 rounded-2xl bg-primary-rgba border border-primary/20 p-2 flex items-center justify-center shrink-0">
+                    {% if clinica_actual and clinica_actual.logo %}
+                        <img src="{{ clinica_actual.logo.url }}" alt="{{ clinica_actual.nombre }}" class="max-h-full max-w-full object-contain">
+                    {% else %}
+                        <img src="{% static 'img/logo.png' %}" alt="Centro Médico Escóbar" class="max-h-full max-w-full object-contain">
+                    {% endif %}
+                </div>
+                <div class="space-y-1">
+                    <h2 class="text-xl font-black text-title-custom m-0">
+                        {{ clinica_actual.nombre|default:"Centro Médico Escóbar" }}
+                    </h2>
+                    <p class="text-xs text-subtitle-custom font-semibold m-0">
+                        Sistema Médico Integral · Gestión Clínica, Turnos y Comprobantes QR
+                    </p>
+                </div>
+            </div>
+            <span class="px-3.5 py-1.5 rounded-full text-xs font-black bg-primary-rgba text-primary border border-primary/20 w-fit">
+                Versión {{ version_sistema }}
+            </span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="p-4 rounded-2xl bg-slate-500/5 border border-card space-y-1">
+                <span class="text-[10px] font-black uppercase tracking-wider text-muted-custom block">Sede Activa</span>
+                <span class="text-sm font-black text-title-custom block">{{ clinica_actual.nombre|default:"Sede Principal" }}</span>
+                <span class="text-[11px] text-subtitle-custom block">{{ total_sedes_activas }} sede{{ total_sedes_activas|pluralize }} operativa{{ total_sedes_activas|pluralize }}</span>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-slate-500/5 border border-card space-y-1">
+                <span class="text-[10px] font-black uppercase tracking-wider text-muted-custom block">Estado de Conexión</span>
+                <span id="acerca-net-status" class="text-sm font-black text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                    <i class="fa-solid fa-wifi text-xs"></i> En línea
+                </span>
+                <span id="acerca-pwa-status" class="text-[11px] text-subtitle-custom block">Verificando soporte PWA...</span>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-slate-500/5 border border-card space-y-1">
+                <span class="text-[10px] font-black uppercase tracking-wider text-muted-custom block">Sesión Actual</span>
+                <span class="text-sm font-black text-title-custom block">{{ request.user.get_role_display }}</span>
+                <span class="text-[11px] text-subtitle-custom block truncate">{{ request.user.email }}</span>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+            <!-- Canales de Atención -->
+            <div class="p-5 rounded-2xl bg-slate-500/5 border border-card space-y-3">
+                <h3 class="text-xs font-black uppercase tracking-wider text-title-custom m-0 flex items-center gap-2">
+                    <i class="fa-solid fa-headset text-primary"></i> Canales de Atención y Soporte
+                </h3>
+                {% if clinica_actual and clinica_actual.direccion %}
+                <p class="text-xs text-subtitle-custom m-0">
+                    <i class="fa-solid fa-location-dot text-primary mr-1.5"></i> {{ clinica_actual.direccion }}
+                </p>
+                {% endif %}
+                <div class="flex flex-wrap gap-2">
+                    {% if telefonos_sede %}
+                        {% for tel in telefonos_sede %}
+                        <span class="px-3 py-1.5 rounded-xl bg-card border border-card text-xs font-bold text-title-custom inline-flex items-center gap-1.5">
+                            <i class="fa-solid fa-phone text-primary"></i> {{ tel.numero }}
+                        </span>
+                        {% endfor %}
+                    {% else %}
+                        <span class="px-3 py-1.5 rounded-xl bg-card border border-card text-xs font-bold text-title-custom inline-flex items-center gap-1.5">
+                            <i class="fa-solid fa-phone text-primary"></i> Recepción: 75993320
+                        </span>
+                        <span class="px-3 py-1.5 rounded-xl bg-card border border-card text-xs font-bold text-title-custom inline-flex items-center gap-1.5">
+                            <i class="fa-solid fa-truck-medical text-rose-500"></i> Urgencias 24h: 77703729
+                        </span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Confidencialidad -->
+            <div class="p-5 rounded-2xl bg-slate-500/5 border border-card space-y-2">
+                <h3 class="text-xs font-black uppercase tracking-wider text-title-custom m-0 flex items-center gap-2">
+                    <i class="fa-solid fa-shield-halved text-primary"></i> Privacidad y Seguridad Clínica
+                </h3>
+                <p class="text-xs text-subtitle-custom leading-relaxed m-0">
+                    La información médica, citas y comprobantes QR se resguardan bajo secreto médico (Ley N° 3131) y control de acceso por roles.
+                </p>
+            </div>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', async function() {
+    const netEl = document.getElementById('acerca-net-status');
+    const pwaEl = document.getElementById('acerca-pwa-status');
+
+    function updateOnlineStatus() {
+        if (!netEl) return;
+        if (navigator.onLine) {
+            netEl.className = 'text-sm font-black text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5';
+            netEl.innerHTML = '<i class="fa-solid fa-wifi text-xs"></i> En línea';
+        } else {
+            netEl.className = 'text-sm font-black text-amber-500 flex items-center gap-1.5';
+            netEl.innerHTML = '<i class="fa-solid fa-plane text-xs"></i> Sin conexión (Modo Offline)';
+        }
+    }
+
+    updateOnlineStatus();
+    window.addEventListener('online', updateOnlineStatus);
+    window.addEventListener('offline', updateOnlineStatus);
+
+    if (pwaEl) {
+        const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        let swActive = false;
+        if ('serviceWorker' in navigator) {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            swActive = regs.length > 0;
+        }
+        pwaEl.textContent = isStandalone
+            ? 'App instalada en este dispositivo'
+            : (swActive ? 'Modo navegador · Caché offline lista' : 'Modo navegador estándar');
+    }
+});
+</script>
+{% endblock %}
