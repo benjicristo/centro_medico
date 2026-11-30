@@ -66,23 +66,21 @@
     </script>
 
     <style>
-        body {
+        html, body {
             font-family: 'Inter', system-ui, -apple-system, sans-serif;
-            background-color: var(--bg-main, #f8fafc);
             margin: 0;
             padding: 0;
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
+            width: 100%;
+            min-height: 100dvh;
+            background-color: #020617;
         }
 
-        /* Escena Panorámica Completa: Mirador Killi Killi & Nevado Illimani */
+        /* Escena Panorámica Pantalla Completa: Mirador Killi Killi & Nevado Illimani */
         #monticulo-banner-container {
             isolation: isolate;
             background-color: #020617;
-            border: 1px solid rgba(255, 255, 255, 0.14);
-            box-shadow: 0 30px 60px -15px rgba(2, 6, 23, 0.45);
+            min-height: 100dvh;
+            width: 100%;
         }
 
         .monticulo-bg-layer {
@@ -91,38 +89,69 @@
             backface-visibility: hidden;
         }
 
-        /* Inputs limpios y nítidos sobre el paisaje */
-        .hero-login-input,
-        .hero-login-select {
+        /* Velo atmosférico responsivo (derecha en desktop, inferior en móvil) */
+        .login-scrim {
+            background: linear-gradient(180deg, rgba(2, 6, 23, 0.28) 0%, rgba(2, 6, 23, 0.62) 45%, rgba(2, 6, 23, 0.92) 100%);
+        }
+
+        @media (min-width: 1024px) {
+            .login-scrim {
+                background: linear-gradient(90deg, rgba(2, 6, 23, 0.30) 0%, rgba(2, 6, 23, 0.45) 42%, rgba(2, 6, 23, 0.88) 72%, rgba(2, 6, 23, 0.95) 100%);
+            }
+        }
+
+        /* Inputs Dark-Glass translúcidos estilo moderno */
+        .glass-login-input,
+        .glass-login-select {
             width: 100% !important;
-            border-radius: 0.75rem !important;
-            font-size: 0.875rem !important;
-            background-color: rgba(255, 255, 255, 0.96) !important;
-            border: 1.5px solid rgba(255, 255, 255, 0.85) !important;
-            color: #0f172a !important;
+            border-radius: 0.85rem !important;
+            font-size: 0.9rem !important;
+            background-color: rgba(15, 23, 42, 0.68) !important;
+            border: 1px solid rgba(255, 255, 255, 0.18) !important;
+            color: #ffffff !important;
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
             outline: none !important;
             transition: all 0.2s ease;
-            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
         }
 
-        .hero-login-input {
-            padding: 0.78rem 1rem !important;
+        .glass-login-input {
+            padding: 0.85rem 1rem !important;
         }
 
-        .hero-login-select {
-            padding: 0.65rem 2.25rem 0.65rem 0.9rem !important;
-            font-size: 0.8125rem !important;
+        .glass-login-select {
+            padding: 0.72rem 2.25rem 0.72rem 0.95rem !important;
+            font-size: 0.825rem !important;
         }
 
-        .hero-login-input::placeholder {
-            color: #64748b !important;
+        .glass-login-input::placeholder {
+            color: rgba(203, 213, 225, 0.65) !important;
         }
 
-        .hero-login-input:focus,
-        .hero-login-select:focus {
-            border-color: var(--primary, #0f766e) !important;
-            box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.35), 0 8px 20px rgba(0, 0, 0, 0.22) !important;
-            background-color: #ffffff !important;
+        .glass-login-input:focus,
+        .glass-login-select:focus {
+            border-color: #2dd4bf !important;
+            box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.22) !important;
+            background-color: rgba(15, 23, 42, 0.86) !important;
+        }
+
+        /* Botón principal con degradado vibrante */
+        .glass-btn-submit {
+            background: linear-gradient(135deg, var(--primary, #0f766e) 0%, #0d9488 50%, #06b6d4 100%);
+            color: #ffffff !important;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            box-shadow: 0 12px 28px -8px rgba(13, 148, 136, 0.65);
+            transition: transform 0.16s ease, filter 0.16s ease, box-shadow 0.16s ease;
+        }
+
+        .glass-btn-submit:hover {
+            transform: translateY(-1px);
+            filter: brightness(1.07);
+            box-shadow: 0 16px 32px -8px rgba(6, 182, 212, 0.55);
+        }
+
+        .glass-btn-submit:active {
+            transform: translateY(0);
         }
 
         .pass-input-wrapper {
@@ -138,10 +167,10 @@
 
         .eye-toggle-btn {
             position: absolute;
-            right: 0.65rem;
+            right: 0.7rem;
             background: transparent;
             border: none;
-            color: #475569;
+            color: rgba(203, 213, 225, 0.75);
             cursor: pointer;
             padding: 0.45rem;
             display: flex;
@@ -151,194 +180,201 @@
         }
 
         .eye-toggle-btn:hover {
-            color: var(--primary, #0f766e);
+            color: #5eead4;
         }
     </style>
 </head>
-<body class="bg-main text-title-custom min-h-screen flex items-center justify-center p-3 sm:p-6 relative overflow-x-hidden antialiased font-sans">
+<body class="antialiased font-sans overflow-x-hidden">
 
-    <!-- Halo Ambiental Sutil -->
-    <div class="glow-blob glow-blob-1 no-print" aria-hidden="true"></div>
-    <div class="glow-blob glow-blob-2 no-print" aria-hidden="true"></div>
+    <!-- CONTENEDOR PANTALLA COMPLETA EDGE-TO-EDGE (100vw x 100dvh) -->
+    <div id="monticulo-banner-container" class="relative flex flex-col justify-between overflow-hidden">
 
-    <!-- Contenedor Principal Centrado -->
-    <div class="w-full max-w-5xl my-auto relative z-10 space-y-3">
+        <!-- 1. Capa Fotográfica HD: Día Andino -->
+        <img id="monticulo-img-day"
+             src="{% static 'img/monticulo/monticulo_hd_day.webp' %}?v=8.0.0"
+             alt="Mirador Killi Killi y Nevado Illimani de Día - La Paz"
+             class="monticulo-bg-layer absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none z-0">
 
-        <!-- Barra Superior Compacta: Modo Día/Noche e Instalar App -->
-        <div class="flex items-center justify-between gap-2.5">
-            <button id="theme-toggle-btn"
-                    type="button"
-                    onclick="toggleLoginTheme()"
-                    class="btn btn-sm bg-card hover:bg-slate-500/10 text-title-custom rounded-xl px-3.5 py-1.5 text-xs font-extrabold border border-card flex items-center gap-2 shadow-sm transition-all duration-200 cursor-pointer"
-                    title="Cambiar entre Modo Día y Modo Noche">
-                <i id="theme-icon" class="fa-solid fa-moon text-indigo-500 text-sm"></i>
-                <span id="theme-text">Modo Noche</span>
-            </button>
+        <!-- 2. Capa Fotográfica HD: Noche Paceña -->
+        <img id="monticulo-img-night"
+             src="{% static 'img/monticulo/monticulo_hd_night.webp' %}?v=8.0.0"
+             alt="Mirador Killi Killi y Nevado Illimani de Noche - La Paz"
+             class="monticulo-bg-layer absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none z-0 opacity-0">
 
-            <button id="pwa-install-btn"
-                    type="button"
-                    class="hidden btn btn-sm bg-teal-600 hover:bg-teal-700 text-white rounded-xl px-3.5 py-1.5 text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-sm transition-all duration-300 border-0 cursor-pointer"
-                    title="Instalar Aplicación PWA">
-                <i class="fa-solid fa-mobile-screen-button text-sm animate-pulse"></i>
-                <span>Instalar App</span>
-            </button>
-        </div>
+        <!-- 3. Canvas HTML5: Estrellas y Estrellas Fugaces -->
+        <canvas id="monticulo-canvas" class="absolute inset-0 w-full h-full pointer-events-none z-10"></canvas>
 
-        <!-- Escena Panorámica Única (Estilo Full-Bleed sobre Killi Killi Día/Noche) -->
-        <div id="monticulo-banner-container" class="relative w-full min-h-[540px] sm:min-h-[560px] rounded-3xl overflow-hidden flex flex-col justify-between">
-            <!-- 1. Capa Fotográfica HD: Día Andino -->
-            <img id="monticulo-img-day"
-                 src="{% static 'img/monticulo/monticulo_hd_day.webp' %}?v=8.0.0"
-                 alt="Mirador Killi Killi y Nevado Illimani de Día - La Paz"
-                 class="monticulo-bg-layer absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none z-0">
+        <!-- 4. Velo de Contraste Responsivo -->
+        <div class="login-scrim absolute inset-0 pointer-events-none z-10"></div>
 
-            <!-- 2. Capa Fotográfica HD: Noche Paceña -->
-            <img id="monticulo-img-night"
-                 src="{% static 'img/monticulo/monticulo_hd_night.webp' %}?v=8.0.0"
-                 alt="Mirador Killi Killi y Nevado Illimani de Noche - La Paz"
-                 class="monticulo-bg-layer absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none z-0 opacity-0">
+        <!-- 5. BARRA SUPERIOR FLOTANTE (Logo Izquierda + Controles Derecha) -->
+        <header class="relative z-20 w-full px-4 sm:px-8 lg:px-12 pt-4 sm:pt-6 flex items-center justify-between gap-3">
+            <a href="/" class="inline-flex items-center gap-2.5 text-white hover:opacity-90 transition-opacity no-underline min-w-0">
+                {% if clinica_actual and clinica_actual.logo %}
+                    <img src="{{ clinica_actual.logo.url }}" alt="Logo" class="h-9 sm:h-10 w-auto object-contain bg-white/95 p-1 rounded-xl shadow-md shrink-0">
+                {% else %}
+                    <img src="{% static 'img/logo.png' %}" alt="Logo" class="h-9 sm:h-10 w-auto object-contain bg-white/95 p-1 rounded-xl shadow-md shrink-0" onerror="this.style.display='none';">
+                {% endif %}
+                <div class="min-w-0">
+                    <span class="block text-xs sm:text-sm font-black uppercase tracking-wider text-white truncate drop-shadow">
+                        {{ clinica_actual.nombre|default:"Centro Médico Escóbar" }}
+                    </span>
+                    <span class="hidden sm:block text-[10px] font-semibold text-teal-200/90 tracking-wider">
+                        Mirador Killi Killi · La Paz
+                    </span>
+                </div>
+            </a>
 
-            <!-- 3. Canvas HTML5: Estrellas y Estrellas Fugaces -->
-            <canvas id="monticulo-canvas" class="absolute inset-0 w-full h-full pointer-events-none z-10"></canvas>
+            <div class="flex items-center gap-2 shrink-0">
+                <button id="theme-toggle-btn"
+                        type="button"
+                        onclick="toggleLoginTheme()"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-950/55 hover:bg-slate-950/75 text-white text-xs font-bold border border-white/20 backdrop-blur-md transition-all cursor-pointer"
+                        title="Cambiar entre Modo Día y Modo Noche">
+                    <i id="theme-icon" class="fa-solid fa-moon text-indigo-300 text-xs"></i>
+                    <span id="theme-text">Modo Noche</span>
+                </button>
 
-            <!-- 4. Velo de Contraste para Legibilidad Perfecta sobre Día y Noche -->
-            <div class="absolute inset-0 bg-gradient-to-b lg:bg-gradient-to-r from-slate-950/75 via-slate-950/45 to-slate-950/80 pointer-events-none z-10"></div>
+                <button id="pwa-install-btn"
+                        type="button"
+                        class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-600/90 hover:bg-teal-500 text-white text-[11px] font-black uppercase tracking-wider border border-teal-300/30 backdrop-blur-md transition-all cursor-pointer"
+                        title="Instalar Aplicación PWA">
+                    <i class="fa-solid fa-mobile-screen-button text-xs animate-pulse"></i>
+                    <span class="hidden sm:inline">Instalar App</span>
+                </button>
+            </div>
+        </header>
 
-            <!-- 5. Contenido Sobre el Paisaje (2 Columnas en Desktop, 1 Columna en Móvil) -->
-            <div class="relative z-20 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center p-6 sm:p-10 lg:p-14 text-white">
+        <!-- 6. CONTENIDO CENTRAL (Asimétrico en Desktop/Laptop, Fluido en Móvil/Tablet) -->
+        <main class="relative z-20 flex-1 w-full max-w-7xl mx-auto px-5 sm:px-8 lg:px-12 py-6 sm:py-10 flex flex-col lg:flex-row items-center lg:items-stretch justify-end lg:justify-between gap-8">
 
-                <!-- Columna Izquierda: Bienvenida e Identidad Minimalista -->
-                <div class="lg:col-span-6 space-y-5 text-left">
-                    <div class="flex items-center gap-3">
-                        {% if clinica_actual and clinica_actual.logo %}
-                            <img src="{{ clinica_actual.logo.url }}" alt="Logo" class="h-11 w-auto object-contain bg-white/95 p-1.5 rounded-xl shadow-md shrink-0">
-                        {% else %}
-                            <img src="{% static 'img/logo.png' %}" alt="Logo" class="h-11 w-auto object-contain bg-white/95 p-1.5 rounded-xl shadow-md shrink-0" onerror="this.style.display='none';">
-                        {% endif %}
-                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-white/15 text-white border border-white/20 backdrop-blur-md">
-                            <i class="fa-solid fa-mountain-sun text-amber-300"></i>
-                            <span>Mirador Killi Killi · La Paz</span>
-                        </span>
-                    </div>
+            <!-- Lado Izquierdo (Desktop): Titular Hero abajo a la izquierda dejando el cielo limpio -->
+            <div class="hidden lg:flex flex-col justify-end flex-1 pb-6 pr-8 text-white">
+                <div class="space-y-2 max-w-md">
+                    <span class="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-teal-300">
+                        <span class="w-2 h-2 rounded-full bg-teal-400 animate-pulse"></span>
+                        Sistema Médico Integral
+                    </span>
+                    <h1 class="text-4xl xl:text-5xl font-black uppercase tracking-tight leading-[1.02] m-0 drop-shadow-lg">
+                        INGRESA A TU<br>
+                        <span class="text-teal-300">PORTAL CLÍNICO</span>
+                    </h1>
+                </div>
+            </div>
 
-                    <div class="space-y-3">
-                        <h1 class="text-4xl sm:text-5xl lg:text-[52px] font-black tracking-tight text-white leading-[1.05] m-0 drop-shadow-md">
-                            Bienvenido
-                        </h1>
-                        <p class="text-sm sm:text-base text-slate-100/90 font-medium leading-relaxed max-w-md m-0 drop-shadow">
-                            {{ clinica_actual.nombre|default:"Centro Médico Escóbar" }} · Sistema Médico Integral. Accede de forma segura al portal clínico y administrativo.
-                        </p>
-                    </div>
+            <!-- Lado Derecho (Desktop) / Bloque Principal (Móvil & Tablet): Formulario Translúcido -->
+            <div class="w-full max-w-md lg:w-[430px] xl:w-[460px] flex flex-col justify-center space-y-5 my-auto">
 
-                    <div class="pt-1 flex items-center gap-3">
-                        <a href="/" class="inline-flex items-center gap-2 text-xs font-bold text-white/90 hover:text-teal-300 transition-colors no-underline">
-                            <i class="fa-solid fa-arrow-left text-teal-300"></i>
-                            <span>Volver a la Página Web</span>
-                        </a>
-                    </div>
+                <div class="space-y-1 text-left">
+                    <h2 class="text-3xl sm:text-4xl font-black uppercase tracking-tight text-white m-0 drop-shadow-md">
+                        Iniciar Sesión
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slate-200/85 font-medium m-0">
+                        Ingresa con tu correo electrónico y contraseña autorizada.
+                    </p>
                 </div>
 
-                <!-- Columna Derecha: Formulario Limpio sobre el Paisaje -->
-                <div class="lg:col-span-6 w-full max-w-md mx-auto lg:ml-auto lg:mr-0 space-y-4">
-                    <div class="text-center lg:text-left space-y-1">
-                        <h2 class="text-2xl sm:text-3xl font-black text-white tracking-tight m-0 drop-shadow">Iniciar Sesión</h2>
-                    </div>
-
-                    <!-- Mensajes Alerta de Django -->
-                    {% if messages %}
-                        <div class="space-y-2">
-                            {% for message in messages %}
-                                <div class="p-3 rounded-xl text-xs font-bold flex items-center gap-2.5 border backdrop-blur-md
-                                    {% if message.tags == 'error' %}
-                                        bg-rose-950/80 border-rose-400/50 text-rose-100
-                                    {% else %}
-                                        bg-emerald-950/80 border-emerald-400/50 text-emerald-100
-                                    {% endif %}">
-                                    <i class="fa-solid {% if message.tags == 'error' %}fa-circle-exclamation{% else %}fa-circle-check{% endif %} text-sm shrink-0"></i>
-                                    <span class="flex-1">{{ message }}</span>
-                                </div>
-                            {% endfor %}
-                        </div>
-                    {% endif %}
-
-                    {% if cuentas_rapidas %}
-                    <!-- Combobox Temporal de Cuentas Demo por Rol (Solo DEBUG) -->
-                    <div class="space-y-1.5 text-left">
-                        <label for="quick-role-select" class="text-[11px] font-bold uppercase tracking-wider text-slate-100 flex items-center gap-1.5 m-0 drop-shadow-sm">
-                            <i class="fa-solid fa-users-gear text-teal-300"></i>
-                            <span>Acceso Demo por Rol</span>
-                        </label>
-                        <select id="quick-role-select" class="hero-login-select font-semibold cursor-pointer">
-                            <option value="">-- Seleccionar rol para autocompletar --</option>
-                            {% for cuenta in cuentas_rapidas %}
-                                <option value="{{ cuenta.email }}"
-                                        data-role="{{ cuenta.role }}"
-                                        data-pass="{{ cuenta.password|default:'' }}">
-                                    {{ cuenta.role_display }} · {{ cuenta.email }}
-                                </option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    {% endif %}
-
-                    <!-- Formulario Estándar de Credenciales -->
-                    <form method="POST" action="{% url 'login_usuario' %}" id="login-form" class="space-y-3.5 text-left" novalidate>
-                        {% csrf_token %}
-                        {% if next_url %}
-                            <input type="hidden" name="next" value="{{ next_url }}">
-                        {% endif %}
-
-                        <div class="space-y-1.5">
-                            <label for="id_username" class="text-xs font-bold text-slate-100 m-0 block drop-shadow-sm">
-                                Correo Electrónico
-                            </label>
-                            <input type="email"
-                                   id="id_username"
-                                   name="username"
-                                   placeholder="ejemplo@centroescobar.com"
-                                   class="hero-login-input"
-                                   required
-                                   autocomplete="email">
-                        </div>
-
-                        <div class="space-y-1.5">
-                            <label for="id_password" class="text-xs font-bold text-slate-100 m-0 block drop-shadow-sm">
-                                Contraseña
-                            </label>
-                            <div class="pass-input-wrapper">
-                                <input type="password"
-                                       id="id_password"
-                                       name="password"
-                                       placeholder="••••••••••••"
-                                       class="hero-login-input"
-                                       required
-                                       autocomplete="current-password">
-                                <button type="button"
-                                        onclick="togglePasswordVisibility()"
-                                        class="eye-toggle-btn"
-                                        title="Mostrar/Ocultar contraseña"
-                                        aria-label="Mostrar u ocultar contraseña">
-                                    <i id="eye-icon" class="fa-solid fa-eye text-sm"></i>
-                                </button>
+                <!-- Mensajes Alerta de Django -->
+                {% if messages %}
+                    <div class="space-y-2">
+                        {% for message in messages %}
+                            <div class="p-3 rounded-xl text-xs font-bold flex items-center gap-2.5 border backdrop-blur-md
+                                {% if message.tags == 'error' %}
+                                    bg-rose-950/80 border-rose-400/45 text-rose-100
+                                {% else %}
+                                    bg-emerald-950/80 border-emerald-400/45 text-emerald-100
+                                {% endif %}">
+                                <i class="fa-solid {% if message.tags == 'error' %}fa-circle-exclamation{% else %}fa-circle-check{% endif %} text-sm shrink-0"></i>
+                                <span class="flex-1">{{ message }}</span>
                             </div>
-                        </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
 
-                        <div class="pt-2">
-                            <button type="submit" class="btn btn-primary w-full sm:w-auto px-7 py-3 rounded-xl text-xs font-black uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 cursor-pointer">
-                                <i class="fa-solid fa-right-to-bracket text-sm"></i>
-                                <span>Ingresar al Panel</span>
+                {% if cuentas_rapidas %}
+                <!-- Combobox Temporal de Cuentas Demo por Rol (Solo DEBUG) -->
+                <div class="space-y-1.5 text-left">
+                    <label for="quick-role-select" class="text-[11px] font-bold uppercase tracking-wider text-teal-200 flex items-center gap-1.5 m-0">
+                        <i class="fa-solid fa-users-gear"></i>
+                        <span>Acceso Demo por Rol</span>
+                    </label>
+                    <select id="quick-role-select" class="glass-login-select font-semibold cursor-pointer">
+                        <option value="" class="bg-slate-900 text-white">-- Seleccionar rol para autocompletar --</option>
+                        {% for cuenta in cuentas_rapidas %}
+                            <option value="{{ cuenta.email }}"
+                                    data-role="{{ cuenta.role }}"
+                                    data-pass="{{ cuenta.password|default:'' }}"
+                                    class="bg-slate-900 text-white">
+                                {{ cuenta.role_display }} · {{ cuenta.email }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endif %}
+
+                <!-- Formulario Estándar de Credenciales -->
+                <form method="POST" action="{% url 'login_usuario' %}" id="login-form" class="space-y-4 text-left" novalidate>
+                    {% csrf_token %}
+                    {% if next_url %}
+                        <input type="hidden" name="next" value="{{ next_url }}">
+                    {% endif %}
+
+                    <div class="space-y-1.5">
+                        <label for="id_username" class="text-xs font-bold text-slate-200 m-0 block">
+                            Correo Electrónico
+                        </label>
+                        <input type="email"
+                               id="id_username"
+                               name="username"
+                               placeholder="ejemplo@centroescobar.com"
+                               class="glass-login-input"
+                               required
+                               autocomplete="email">
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <label for="id_password" class="text-xs font-bold text-slate-200 m-0 block">
+                            Contraseña
+                        </label>
+                        <div class="pass-input-wrapper">
+                            <input type="password"
+                                   id="id_password"
+                                   name="password"
+                                   placeholder="••••••••••••"
+                                   class="glass-login-input"
+                                   required
+                                   autocomplete="current-password">
+                            <button type="button"
+                                    onclick="togglePasswordVisibility()"
+                                    class="eye-toggle-btn"
+                                    title="Mostrar/Ocultar contraseña"
+                                    aria-label="Mostrar u ocultar contraseña">
+                                <i id="eye-icon" class="fa-solid fa-eye text-sm"></i>
                             </button>
                         </div>
-                    </form>
-                </div>
+                    </div>
+
+                    <div class="pt-1 space-y-3">
+                        <button type="submit" class="glass-btn-submit w-full py-3.5 px-6 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer">
+                            <i class="fa-solid fa-right-to-bracket text-sm"></i>
+                            <span>Ingresar al Panel</span>
+                        </button>
+
+                        <div class="flex items-center justify-between gap-3 pt-1 border-t border-white/15">
+                            <a href="/" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-200 hover:text-teal-300 transition-colors no-underline">
+                                <i class="fa-solid fa-house text-teal-300"></i>
+                                <span>Volver a la Página Web</span>
+                            </a>
+                            <span class="text-[11px] text-slate-300/75 font-medium">
+                                &copy; {% now "Y" %} Escóbar
+                            </span>
+                        </div>
+                    </div>
+                </form>
 
             </div>
-        </div>
+        </main>
 
-        <!-- Footer Informativo -->
-        <p class="text-center text-[11px] text-muted-custom font-medium m-0">
-            &copy; {% now "Y" %} {{ clinica_actual.nombre|default:"Centro Médico Escóbar" }}. Todos los derechos reservados.
-        </p>
     </div>
 
     <!-- Scripts PWA, Tema, Banner Killi Killi y Selector Rápido -->
@@ -350,10 +386,10 @@
             const themeText = document.getElementById('theme-text');
             if (themeIcon && themeText) {
                 if (isDark) {
-                    themeIcon.className = 'fa-solid fa-sun text-amber-400 text-sm';
+                    themeIcon.className = 'fa-solid fa-sun text-amber-300 text-xs';
                     themeText.textContent = 'Modo Día';
                 } else {
-                    themeIcon.className = 'fa-solid fa-moon text-indigo-500 text-sm';
+                    themeIcon.className = 'fa-solid fa-moon text-indigo-300 text-xs';
                     themeText.textContent = 'Modo Noche';
                 }
             }
