@@ -83,75 +83,127 @@
             width: 100%;
         }
 
+        /* Sin transición CSS en opacity para que JS (monticulo-banner.js) responda al instante al hacer clic */
         .monticulo-bg-layer {
             will-change: opacity, transform;
-            transition: opacity 1.1s cubic-bezier(0.4, 0, 0.2, 1), transform 0.2s cubic-bezier(0.2, 0, 0, 1);
+            transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1);
             backface-visibility: hidden;
         }
 
-        /* Velo atmosférico responsivo (derecha en desktop, inferior en móvil) */
-        .login-scrim {
-            background: linear-gradient(180deg, rgba(2, 6, 23, 0.28) 0%, rgba(2, 6, 23, 0.62) 45%, rgba(2, 6, 23, 0.92) 100%);
+        /* Panel de Formulario Adaptativo Día / Noche (Glassmorphism Real) */
+        .login-glass-panel {
+            transition: background-color 0.35s ease, border-color 0.35s ease, color 0.25s ease, box-shadow 0.35s ease;
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
         }
 
+        :root:not(.dark) .login-glass-panel {
+            background-color: rgba(255, 255, 255, 0.86);
+            border: 1px solid rgba(255, 255, 255, 0.75);
+            color: #0f172a;
+            box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25);
+        }
+
+        :root.dark .login-glass-panel {
+            background-color: rgba(2, 6, 23, 0.80);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: #f8fafc;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.65);
+        }
+
+        /* En escritorio el panel ocupa todo el alto derecho pegado al borde */
         @media (min-width: 1024px) {
-            .login-scrim {
-                background: linear-gradient(90deg, rgba(2, 6, 23, 0.30) 0%, rgba(2, 6, 23, 0.45) 42%, rgba(2, 6, 23, 0.88) 72%, rgba(2, 6, 23, 0.95) 100%);
+            :root:not(.dark) .login-glass-panel {
+                border-top: 0;
+                border-right: 0;
+                border-bottom: 0;
+                border-left: 1px solid rgba(255, 255, 255, 0.7);
+                box-shadow: -18px 0 45px rgba(15, 23, 42, 0.14);
+            }
+            :root.dark .login-glass-panel {
+                border-top: 0;
+                border-right: 0;
+                border-bottom: 0;
+                border-left: 1px solid rgba(255, 255, 255, 0.12);
+                box-shadow: -18px 0 45px rgba(0, 0, 0, 0.5);
             }
         }
 
-        /* Inputs Dark-Glass translúcidos estilo moderno */
-        .glass-login-input,
-        .glass-login-select {
+        /* Textos dentro del panel adaptables Día / Noche */
+        :root:not(.dark) .panel-title { color: #0f172a; }
+        :root.dark .panel-title { color: #ffffff; }
+
+        :root:not(.dark) .panel-subtitle { color: #475569; }
+        :root.dark .panel-subtitle { color: #cbd5e1; }
+
+        :root:not(.dark) .panel-label { color: #1e293b; }
+        :root.dark .panel-label { color: #e2e8f0; }
+
+        :root:not(.dark) .panel-link { color: #334155; }
+        :root.dark .panel-link { color: #cbd5e1; }
+
+        /* Inputs y Select 100% consistentes en Día y Noche (incluyendo autofill del navegador) */
+        .adaptive-input,
+        .adaptive-select {
             width: 100% !important;
-            border-radius: 0.85rem !important;
-            font-size: 0.9rem !important;
-            background-color: rgba(15, 23, 42, 0.68) !important;
-            border: 1px solid rgba(255, 255, 255, 0.18) !important;
-            color: #ffffff !important;
-            backdrop-filter: blur(14px);
-            -webkit-backdrop-filter: blur(14px);
+            border-radius: 0.75rem !important;
+            font-size: 0.875rem !important;
             outline: none !important;
-            transition: all 0.2s ease;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.25s ease, color 0.25s ease;
         }
 
-        .glass-login-input {
-            padding: 0.85rem 1rem !important;
+        .adaptive-input {
+            padding: 0.8rem 1rem !important;
         }
 
-        .glass-login-select {
-            padding: 0.72rem 2.25rem 0.72rem 0.95rem !important;
-            font-size: 0.825rem !important;
+        .adaptive-select {
+            padding: 0.72rem 2.25rem 0.72rem 0.9rem !important;
+            font-size: 0.8125rem !important;
         }
 
-        .glass-login-input::placeholder {
-            color: rgba(203, 213, 225, 0.65) !important;
+        :root:not(.dark) .adaptive-input,
+        :root:not(.dark) .adaptive-select {
+            background-color: #ffffff !important;
+            border: 1.5px solid #cbd5e1 !important;
+            color: #0f172a !important;
         }
 
-        .glass-login-input:focus,
-        .glass-login-select:focus {
-            border-color: #2dd4bf !important;
-            box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.22) !important;
-            background-color: rgba(15, 23, 42, 0.86) !important;
+        :root:not(.dark) .adaptive-input::placeholder {
+            color: #64748b !important;
+            opacity: 1 !important;
         }
 
-        /* Botón principal con degradado vibrante */
-        .glass-btn-submit {
-            background: linear-gradient(135deg, var(--primary, #0f766e) 0%, #0d9488 50%, #06b6d4 100%);
-            color: #ffffff !important;
-            border: 1px solid rgba(255, 255, 255, 0.18);
-            box-shadow: 0 12px 28px -8px rgba(13, 148, 136, 0.65);
-            transition: transform 0.16s ease, filter 0.16s ease, box-shadow 0.16s ease;
+        :root.dark .adaptive-input,
+        :root.dark .adaptive-select {
+            background-color: rgba(15, 23, 42, 0.9) !important;
+            border: 1.5px solid rgba(148, 163, 184, 0.28) !important;
+            color: #f8fafc !important;
         }
 
-        .glass-btn-submit:hover {
-            transform: translateY(-1px);
-            filter: brightness(1.07);
-            box-shadow: 0 16px 32px -8px rgba(6, 182, 212, 0.55);
+        :root.dark .adaptive-input::placeholder {
+            color: #94a3b8 !important;
+            opacity: 1 !important;
         }
 
-        .glass-btn-submit:active {
-            transform: translateY(0);
+        .adaptive-input:focus,
+        .adaptive-select:focus {
+            border-color: var(--primary, #0f766e) !important;
+            box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.22) !important;
+        }
+
+        /* Anular fondo amarillo/blanco forzado por autofill de Chrome/Edge */
+        :root:not(.dark) .adaptive-input:-webkit-autofill,
+        :root:not(.dark) .adaptive-input:-webkit-autofill:hover,
+        :root:not(.dark) .adaptive-input:-webkit-autofill:focus {
+            -webkit-text-fill-color: #0f172a !important;
+            -webkit-box-shadow: 0 0 0 1000px #ffffff inset !important;
+        }
+
+        :root.dark .adaptive-input:-webkit-autofill,
+        :root.dark .adaptive-input:-webkit-autofill:hover,
+        :root.dark .adaptive-input:-webkit-autofill:focus {
+            -webkit-text-fill-color: #f8fafc !important;
+            -webkit-box-shadow: 0 0 0 1000px #0f172a inset !important;
         }
 
         .pass-input-wrapper {
@@ -167,10 +219,10 @@
 
         .eye-toggle-btn {
             position: absolute;
-            right: 0.7rem;
+            right: 0.65rem;
             background: transparent;
             border: none;
-            color: rgba(203, 213, 225, 0.75);
+            color: #64748b;
             cursor: pointer;
             padding: 0.45rem;
             display: flex;
@@ -179,15 +231,37 @@
             transition: color 0.2s ease;
         }
 
+        :root.dark .eye-toggle-btn {
+            color: #94a3b8;
+        }
+
         .eye-toggle-btn:hover {
-            color: #5eead4;
+            color: var(--primary, #0f766e);
+        }
+
+        /* Botón principal institucional */
+        .login-submit-btn {
+            background-color: var(--primary, #0f766e);
+            color: #ffffff !important;
+            border: 0;
+            transition: filter 0.16s ease, transform 0.16s ease, box-shadow 0.2s ease;
+            box-shadow: 0 10px 22px -6px rgba(15, 118, 110, 0.5);
+        }
+
+        .login-submit-btn:hover {
+            filter: brightness(1.08);
+            transform: translateY(-1px);
+        }
+
+        .login-submit-btn:active {
+            transform: translateY(0);
         }
     </style>
 </head>
 <body class="antialiased font-sans overflow-x-hidden">
 
     <!-- CONTENEDOR PANTALLA COMPLETA EDGE-TO-EDGE (100vw x 100dvh) -->
-    <div id="monticulo-banner-container" class="relative flex flex-col justify-between overflow-hidden">
+    <div id="monticulo-banner-container" class="relative flex flex-col lg:flex-row justify-between overflow-hidden">
 
         <!-- 1. Capa Fotográfica HD: Día Andino -->
         <img id="monticulo-img-day"
@@ -204,176 +278,193 @@
         <!-- 3. Canvas HTML5: Estrellas y Estrellas Fugaces -->
         <canvas id="monticulo-canvas" class="absolute inset-0 w-full h-full pointer-events-none z-10"></canvas>
 
-        <!-- 4. Velo de Contraste Responsivo -->
-        <div class="login-scrim absolute inset-0 pointer-events-none z-10"></div>
+        <!-- Gradiente sutil solo en borde inferior izquierdo para legibilidad del título sobre el paisaje -->
+        <div class="absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-slate-950/75 via-slate-950/25 to-transparent pointer-events-none z-10"></div>
 
-        <!-- 5. BARRA SUPERIOR FLOTANTE (Logo Izquierda + Controles Derecha) -->
-        <header class="relative z-20 w-full px-4 sm:px-8 lg:px-12 pt-4 sm:pt-6 flex items-center justify-between gap-3">
-            <a href="/" class="inline-flex items-center gap-2.5 text-white hover:opacity-90 transition-opacity no-underline min-w-0">
-                {% if clinica_actual and clinica_actual.logo %}
-                    <img src="{{ clinica_actual.logo.url }}" alt="Logo" class="h-9 sm:h-10 w-auto object-contain bg-white/95 p-1 rounded-xl shadow-md shrink-0">
-                {% else %}
-                    <img src="{% static 'img/logo.png' %}" alt="Logo" class="h-9 sm:h-10 w-auto object-contain bg-white/95 p-1 rounded-xl shadow-md shrink-0" onerror="this.style.display='none';">
-                {% endif %}
-                <div class="min-w-0">
-                    <span class="block text-xs sm:text-sm font-black uppercase tracking-wider text-white truncate drop-shadow">
-                        {{ clinica_actual.nombre|default:"Centro Médico Escóbar" }}
-                    </span>
-                    <span class="hidden sm:block text-[10px] font-semibold text-teal-200/90 tracking-wider">
-                        Mirador Killi Killi · La Paz
-                    </span>
-                </div>
-            </a>
-
-            <div class="flex items-center gap-2 shrink-0">
-                <button id="theme-toggle-btn"
-                        type="button"
-                        onclick="toggleLoginTheme()"
-                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-950/55 hover:bg-slate-950/75 text-white text-xs font-bold border border-white/20 backdrop-blur-md transition-all cursor-pointer"
-                        title="Cambiar entre Modo Día y Modo Noche">
-                    <i id="theme-icon" class="fa-solid fa-moon text-indigo-300 text-xs"></i>
-                    <span id="theme-text">Modo Noche</span>
-                </button>
-
-                <button id="pwa-install-btn"
-                        type="button"
-                        class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-600/90 hover:bg-teal-500 text-white text-[11px] font-black uppercase tracking-wider border border-teal-300/30 backdrop-blur-md transition-all cursor-pointer"
-                        title="Instalar Aplicación PWA">
-                    <i class="fa-solid fa-mobile-screen-button text-xs animate-pulse"></i>
-                    <span class="hidden sm:inline">Instalar App</span>
-                </button>
-            </div>
-        </header>
-
-        <!-- 6. CONTENIDO CENTRAL (Asimétrico en Desktop/Laptop, Fluido en Móvil/Tablet) -->
-        <main class="relative z-20 flex-1 w-full max-w-7xl mx-auto px-5 sm:px-8 lg:px-12 py-6 sm:py-10 flex flex-col lg:flex-row items-center lg:items-stretch justify-end lg:justify-between gap-8">
-
-            <!-- Lado Izquierdo (Desktop): Titular Hero abajo a la izquierda dejando el cielo limpio -->
-            <div class="hidden lg:flex flex-col justify-end flex-1 pb-6 pr-8 text-white">
-                <div class="space-y-2 max-w-md">
-                    <span class="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-teal-300">
-                        <span class="w-2 h-2 rounded-full bg-teal-400 animate-pulse"></span>
-                        Sistema Médico Integral
-                    </span>
-                    <h1 class="text-4xl xl:text-5xl font-black uppercase tracking-tight leading-[1.02] m-0 drop-shadow-lg">
-                        INGRESA A TU<br>
-                        <span class="text-teal-300">PORTAL CLÍNICO</span>
-                    </h1>
-                </div>
-            </div>
-
-            <!-- Lado Derecho (Desktop) / Bloque Principal (Móvil & Tablet): Formulario Translúcido -->
-            <div class="w-full max-w-md lg:w-[430px] xl:w-[460px] flex flex-col justify-center space-y-5 my-auto">
-
-                <div class="space-y-1 text-left">
-                    <h2 class="text-3xl sm:text-4xl font-black uppercase tracking-tight text-white m-0 drop-shadow-md">
-                        Iniciar Sesión
-                    </h2>
-                    <p class="text-xs sm:text-sm text-slate-200/85 font-medium m-0">
-                        Ingresa con tu correo electrónico y contraseña autorizada.
-                    </p>
-                </div>
-
-                <!-- Mensajes Alerta de Django -->
-                {% if messages %}
-                    <div class="space-y-2">
-                        {% for message in messages %}
-                            <div class="p-3 rounded-xl text-xs font-bold flex items-center gap-2.5 border backdrop-blur-md
-                                {% if message.tags == 'error' %}
-                                    bg-rose-950/80 border-rose-400/45 text-rose-100
-                                {% else %}
-                                    bg-emerald-950/80 border-emerald-400/45 text-emerald-100
-                                {% endif %}">
-                                <i class="fa-solid {% if message.tags == 'error' %}fa-circle-exclamation{% else %}fa-circle-check{% endif %} text-sm shrink-0"></i>
-                                <span class="flex-1">{{ message }}</span>
-                            </div>
-                        {% endfor %}
+        <!-- COLUMNA IZQUIERDA (Desktop): Paisaje despejado + Marca superior e inferior -->
+        <div class="relative z-20 flex-1 flex flex-col justify-between p-4 sm:p-8 lg:p-10 pointer-events-none">
+            <!-- Top bar sobre el paisaje -->
+            <div class="flex items-center justify-between gap-3 pointer-events-auto">
+                <a href="/" class="inline-flex items-center gap-2.5 text-white hover:opacity-90 transition-opacity no-underline min-w-0 bg-slate-950/45 backdrop-blur-md px-3 py-1.5 rounded-2xl border border-white/15">
+                    {% if clinica_actual and clinica_actual.logo %}
+                        <img src="{{ clinica_actual.logo.url }}" alt="Logo" class="h-8 w-auto object-contain bg-white/95 p-1 rounded-lg shrink-0">
+                    {% else %}
+                        <img src="{% static 'img/logo.png' %}" alt="Logo" class="h-8 w-auto object-contain bg-white/95 p-1 rounded-lg shrink-0" onerror="this.style.display='none';">
+                    {% endif %}
+                    <div class="min-w-0">
+                        <span class="block text-xs font-black uppercase tracking-wider text-white truncate">
+                            {{ clinica_actual.nombre|default:"Centro Médico Escóbar" }}
+                        </span>
+                        <span class="hidden sm:block text-[10px] font-semibold text-teal-200 tracking-wide">
+                            Mirador Killi Killi · La Paz
+                        </span>
                     </div>
-                {% endif %}
+                </a>
 
-                {% if cuentas_rapidas %}
-                <!-- Combobox Temporal de Cuentas Demo por Rol (Solo DEBUG) -->
-                <div class="space-y-1.5 text-left">
-                    <label for="quick-role-select" class="text-[11px] font-bold uppercase tracking-wider text-teal-200 flex items-center gap-1.5 m-0">
-                        <i class="fa-solid fa-users-gear"></i>
-                        <span>Acceso Demo por Rol</span>
-                    </label>
-                    <select id="quick-role-select" class="glass-login-select font-semibold cursor-pointer">
-                        <option value="" class="bg-slate-900 text-white">-- Seleccionar rol para autocompletar --</option>
-                        {% for cuenta in cuentas_rapidas %}
-                            <option value="{{ cuenta.email }}"
-                                    data-role="{{ cuenta.role }}"
-                                    data-pass="{{ cuenta.password|default:'' }}"
-                                    class="bg-slate-900 text-white">
-                                {{ cuenta.role_display }} · {{ cuenta.email }}
-                            </option>
-                        {% endfor %}
-                    </select>
+                <!-- Controles visibles en móvil/tablet arriba; en desktop se muestran también aquí arriba del paisaje o junto al formulario -->
+                <div class="flex items-center gap-2 lg:hidden">
+                    <button type="button"
+                            onclick="toggleLoginTheme()"
+                            class="theme-toggle-trigger inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-950/55 hover:bg-slate-950/75 text-white text-xs font-bold border border-white/20 backdrop-blur-md transition-all cursor-pointer">
+                        <i class="theme-icon-el fa-solid fa-moon text-indigo-300 text-xs"></i>
+                        <span class="theme-text-el">Modo Noche</span>
+                    </button>
+
+                    <button type="button"
+                            class="pwa-install-trigger hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-600/90 hover:bg-teal-500 text-white text-[11px] font-black uppercase tracking-wider border border-teal-300/30 backdrop-blur-md transition-all cursor-pointer">
+                        <i class="fa-solid fa-mobile-screen-button text-xs"></i>
+                        <span class="hidden sm:inline">Instalar</span>
+                    </button>
                 </div>
-                {% endif %}
+            </div>
 
-                <!-- Formulario Estándar de Credenciales -->
-                <form method="POST" action="{% url 'login_usuario' %}" id="login-form" class="space-y-4 text-left" novalidate>
-                    {% csrf_token %}
-                    {% if next_url %}
-                        <input type="hidden" name="next" value="{{ next_url }}">
+            <!-- Pie izquierdo en Desktop -->
+            <div class="hidden lg:block max-w-md space-y-1.5 text-white">
+                <p class="text-[11px] font-bold uppercase tracking-widest text-teal-300 m-0 drop-shadow">
+                    Sistema Médico Integral
+                </p>
+                <h1 class="text-3xl xl:text-4xl font-black tracking-tight leading-tight m-0 drop-shadow-lg">
+                    Gestión Clínica y Quirúrgica
+                </h1>
+            </div>
+        </div>
+
+        <!-- COLUMNA DERECHA: Panel Glassmorphism Día / Noche -->
+        <div class="relative z-20 w-full lg:w-[440px] xl:w-[470px] flex items-center justify-center p-4 pt-2 sm:p-8 lg:p-0">
+            <div class="login-glass-panel w-full max-w-md lg:max-w-none lg:h-full rounded-3xl lg:rounded-none p-6 sm:p-8 lg:px-10 lg:py-8 flex flex-col justify-between gap-6">
+
+                <!-- Controles superiores en Desktop -->
+                <div class="hidden lg:flex items-center justify-end gap-2">
+                    <button id="theme-toggle-btn"
+                            type="button"
+                            onclick="toggleLoginTheme()"
+                            class="theme-toggle-trigger inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-card bg-card text-title-custom hover:opacity-90 text-xs font-bold shadow-xs transition-all cursor-pointer"
+                            title="Cambiar entre Modo Día y Modo Noche">
+                        <i id="theme-icon" class="theme-icon-el fa-solid fa-moon text-indigo-500 text-xs"></i>
+                        <span id="theme-text" class="theme-text-el">Modo Noche</span>
+                    </button>
+
+                    <button id="pwa-install-btn"
+                            type="button"
+                            class="pwa-install-trigger hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-black uppercase tracking-wider border-0 shadow-xs transition-all cursor-pointer"
+                            title="Instalar Aplicación PWA">
+                        <i class="fa-solid fa-mobile-screen-button text-xs"></i>
+                        <span>Instalar App</span>
+                    </button>
+                </div>
+
+                <!-- Bloque Central de Acceso -->
+                <div class="my-auto space-y-5">
+                    <div class="space-y-1 text-left">
+                        <h2 class="panel-title text-2xl sm:text-3xl font-black tracking-tight m-0">
+                            Iniciar Sesión
+                        </h2>
+                        <p class="panel-subtitle text-xs sm:text-sm font-medium m-0">
+                            Ingresa tus credenciales para acceder a tu portal.
+                        </p>
+                    </div>
+
+                    <!-- Mensajes Alerta de Django -->
+                    {% if messages %}
+                        <div class="space-y-2">
+                            {% for message in messages %}
+                                <div class="p-3 rounded-xl text-xs font-bold flex items-center gap-2.5 border
+                                    {% if message.tags == 'error' %}
+                                        bg-rose-500/15 border-rose-500/35 text-rose-600 dark:text-rose-300
+                                    {% else %}
+                                        bg-emerald-500/15 border-emerald-500/35 text-emerald-600 dark:text-emerald-300
+                                    {% endif %}">
+                                    <i class="fa-solid {% if message.tags == 'error' %}fa-circle-exclamation{% else %}fa-circle-check{% endif %} text-sm shrink-0"></i>
+                                    <span class="flex-1">{{ message }}</span>
+                                </div>
+                            {% endfor %}
+                        </div>
                     {% endif %}
 
-                    <div class="space-y-1.5">
-                        <label for="id_username" class="text-xs font-bold text-slate-200 m-0 block">
-                            Correo Electrónico
+                    {% if cuentas_rapidas %}
+                    <!-- Combobox Temporal de Cuentas Demo por Rol (Solo DEBUG) -->
+                    <div class="space-y-1.5 text-left">
+                        <label for="quick-role-select" class="panel-label text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 m-0">
+                            <i class="fa-solid fa-users-gear text-primary"></i>
+                            <span>Acceso Demo por Rol</span>
                         </label>
-                        <input type="email"
-                               id="id_username"
-                               name="username"
-                               placeholder="ejemplo@centroescobar.com"
-                               class="glass-login-input"
-                               required
-                               autocomplete="email">
+                        <select id="quick-role-select" class="adaptive-select font-semibold cursor-pointer">
+                            <option value="">-- Seleccionar rol para autocompletar --</option>
+                            {% for cuenta in cuentas_rapidas %}
+                                <option value="{{ cuenta.email }}"
+                                        data-role="{{ cuenta.role }}"
+                                        data-pass="{{ cuenta.password|default:'' }}">
+                                    {{ cuenta.role_display }} · {{ cuenta.email }}
+                                </option>
+                            {% endfor %}
+                        </select>
                     </div>
+                    {% endif %}
 
-                    <div class="space-y-1.5">
-                        <label for="id_password" class="text-xs font-bold text-slate-200 m-0 block">
-                            Contraseña
-                        </label>
-                        <div class="pass-input-wrapper">
-                            <input type="password"
-                                   id="id_password"
-                                   name="password"
-                                   placeholder="••••••••••••"
-                                   class="glass-login-input"
+                    <!-- Formulario Estándar de Credenciales -->
+                    <form method="POST" action="{% url 'login_usuario' %}" id="login-form" class="space-y-4 text-left" novalidate>
+                        {% csrf_token %}
+                        {% if next_url %}
+                            <input type="hidden" name="next" value="{{ next_url }}">
+                        {% endif %}
+
+                        <div class="space-y-1.5">
+                            <label for="id_username" class="panel-label text-xs font-bold m-0 block">
+                                Correo Electrónico
+                            </label>
+                            <input type="email"
+                                   id="id_username"
+                                   name="username"
+                                   placeholder="ejemplo@centroescobar.com"
+                                   class="adaptive-input"
                                    required
-                                   autocomplete="current-password">
-                            <button type="button"
-                                    onclick="togglePasswordVisibility()"
-                                    class="eye-toggle-btn"
-                                    title="Mostrar/Ocultar contraseña"
-                                    aria-label="Mostrar u ocultar contraseña">
-                                <i id="eye-icon" class="fa-solid fa-eye text-sm"></i>
+                                   autocomplete="email">
+                        </div>
+
+                        <div class="space-y-1.5">
+                            <label for="id_password" class="panel-label text-xs font-bold m-0 block">
+                                Contraseña
+                            </label>
+                            <div class="pass-input-wrapper">
+                                <input type="password"
+                                       id="id_password"
+                                       name="password"
+                                       placeholder="••••••••••••"
+                                       class="adaptive-input"
+                                       required
+                                       autocomplete="current-password">
+                                <button type="button"
+                                        onclick="togglePasswordVisibility()"
+                                        class="eye-toggle-btn"
+                                        title="Mostrar/Ocultar contraseña"
+                                        aria-label="Mostrar u ocultar contraseña">
+                                    <i id="eye-icon" class="fa-solid fa-eye text-sm"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="pt-1">
+                            <button type="submit" class="login-submit-btn w-full py-3.5 px-6 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer">
+                                <i class="fa-solid fa-right-to-bracket text-sm"></i>
+                                <span>Ingresar al Panel</span>
                             </button>
                         </div>
-                    </div>
+                    </form>
+                </div>
 
-                    <div class="pt-1 space-y-3">
-                        <button type="submit" class="glass-btn-submit w-full py-3.5 px-6 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer">
-                            <i class="fa-solid fa-right-to-bracket text-sm"></i>
-                            <span>Ingresar al Panel</span>
-                        </button>
-
-                        <div class="flex items-center justify-between gap-3 pt-1 border-t border-white/15">
-                            <a href="/" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-200 hover:text-teal-300 transition-colors no-underline">
-                                <i class="fa-solid fa-house text-teal-300"></i>
-                                <span>Volver a la Página Web</span>
-                            </a>
-                            <span class="text-[11px] text-slate-300/75 font-medium">
-                                &copy; {% now "Y" %} Escóbar
-                            </span>
-                        </div>
-                    </div>
-                </form>
+                <!-- Pie del Panel -->
+                <div class="flex items-center justify-between gap-3 pt-3 border-t border-slate-400/20 text-xs">
+                    <a href="/" class="panel-link inline-flex items-center gap-1.5 font-bold hover:text-primary transition-colors no-underline">
+                        <i class="fa-solid fa-house text-primary"></i>
+                        <span>Volver a la Página Web</span>
+                    </a>
+                    <span class="panel-subtitle text-[11px] font-medium opacity-80">
+                        &copy; {% now "Y" %} Escóbar
+                    </span>
+                </div>
 
             </div>
-        </main>
+        </div>
 
     </div>
 
@@ -382,17 +473,14 @@
     <script src="{% static 'js/monticulo-banner.js' %}?v=8.0.0"></script>
     <script>
         function updateToggleBtnState(isDark) {
-            const themeIcon = document.getElementById('theme-icon');
-            const themeText = document.getElementById('theme-text');
-            if (themeIcon && themeText) {
-                if (isDark) {
-                    themeIcon.className = 'fa-solid fa-sun text-amber-300 text-xs';
-                    themeText.textContent = 'Modo Día';
-                } else {
-                    themeIcon.className = 'fa-solid fa-moon text-indigo-300 text-xs';
-                    themeText.textContent = 'Modo Noche';
-                }
-            }
+            document.querySelectorAll('.theme-icon-el').forEach(icon => {
+                icon.className = isDark
+                    ? 'theme-icon-el fa-solid fa-sun text-amber-400 text-xs'
+                    : 'theme-icon-el fa-solid fa-moon text-indigo-500 text-xs';
+            });
+            document.querySelectorAll('.theme-text-el').forEach(label => {
+                label.textContent = isDark ? 'Modo Día' : 'Modo Noche';
+            });
         }
 
         function toggleLoginTheme() {
@@ -465,29 +553,27 @@
 
         // Botón de Instalación PWA Prompteada
         let deferredPrompt;
-        const pwaInstallBtn = document.getElementById('pwa-install-btn');
+        const pwaInstallBtns = document.querySelectorAll('.pwa-install-trigger');
 
         window.addEventListener('beforeinstallprompt', (e) => {
             e.preventDefault();
             deferredPrompt = e;
-            if (pwaInstallBtn) {
-                pwaInstallBtn.classList.remove('hidden');
-            }
+            pwaInstallBtns.forEach(btn => btn.classList.remove('hidden'));
         });
 
-        if (pwaInstallBtn) {
-            pwaInstallBtn.addEventListener('click', () => {
+        pwaInstallBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
                 if (deferredPrompt) {
                     deferredPrompt.prompt();
                     deferredPrompt.userChoice.then((choiceResult) => {
                         if (choiceResult.outcome === 'accepted') {
-                            pwaInstallBtn.classList.add('hidden');
+                            pwaInstallBtns.forEach(b => b.classList.add('hidden'));
                         }
                         deferredPrompt = null;
                     });
                 }
             });
-        }
+        });
     </script>
 </body>
 </html>
