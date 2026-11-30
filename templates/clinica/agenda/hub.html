@@ -146,23 +146,28 @@
                 </p>
             </div>
 
-            <!-- Panel Inicial: Widgets de Pacientes Recientes y Métricas Clínicas -->
+            <!-- Panel Inicial: Listado de Pacientes Activos y Métricas Clínicas -->
             <div id="panel-inicial-sugerencias" class="space-y-6 pt-2">
 
-                <!-- WIDGET 1: PACIENTES REGISTRADOS RECIENTEMENTE (TOP 3) -->
-                {% if pacientes_recientes %}
+                <!-- WIDGET 1: PACIENTES ACTIVOS EN EL SISTEMA -->
+                {% if pacientes_activos %}
                 <div class="space-y-3">
-                    <div class="flex items-center justify-between border-b border-card pb-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-card pb-2">
                         <span class="text-xs font-black uppercase tracking-wider text-muted-custom flex items-center gap-2">
-                            <i class="fa-solid fa-clock-rotate-left text-primary"></i> Pacientes con Actividad Reciente en esta Sede
+                            <i class="fa-solid fa-hospital-user text-primary"></i> Pacientes Activos en el Sistema
                         </span>
-                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-slate-500/10 text-subtitle-custom border border-card">
-                            Sede: {{ sede_actual.nombre }}
-                        </span>
+                        <div class="flex items-center gap-2">
+                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-primary-rgba text-primary border border-primary/20">
+                                {{ total_pacientes_activos }} activo{{ total_pacientes_activos|pluralize }}
+                            </span>
+                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-slate-500/10 text-subtitle-custom border border-card">
+                                Sede: {{ sede_actual.nombre|default:"General" }}
+                            </span>
+                        </div>
                     </div>
 
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        {% for p in pacientes_recientes %}
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {% for p in pacientes_activos %}
                         <div class="p-4 sm:p-5 rounded-2xl bg-card border border-card hover:border-primary/50 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between space-y-4 group">
                             <div class="space-y-3">
                                 <div class="flex items-start gap-3">
@@ -180,18 +185,21 @@
                                     </div>
                                 </div>
 
-                                <div class="pt-1">
+                                <div class="pt-1 flex flex-wrap items-center gap-1.5">
                                     {% if p.total_citas > 0 %}
                                     <span class="badge bg-primary-rgba text-primary text-[10px] font-bold py-1 px-2.5 rounded-full border border-primary/20 flex items-center gap-1.5 w-fit">
                                         <i class="fa-solid fa-clipboard-check text-[9px]"></i>
-                                        <span>{{ p.total_citas }} cita{{ p.total_citas|pluralize }} en esta sede</span>
+                                        <span>{{ p.total_citas }} cita{{ p.total_citas|pluralize }}</span>
                                     </span>
                                     {% else %}
-                                    <span class="badge bg-slate-500/10 text-muted-custom text-[10px] font-bold py-1 px-2.5 rounded-full border border-card flex items-center gap-1.5 w-fit">
-                                        <i class="fa-solid fa-user-plus text-[9px]"></i>
-                                        <span>Adscrito a esta sede</span>
+                                    <span class="badge bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold py-1 px-2.5 rounded-full border border-emerald-500/20 flex items-center gap-1.5 w-fit">
+                                        <i class="fa-solid fa-circle-check text-[9px]"></i>
+                                        <span>Activo</span>
                                     </span>
                                     {% endif %}
+                                    <span class="badge bg-slate-500/10 text-muted-custom text-[10px] font-semibold py-1 px-2 rounded-full border border-card truncate max-w-[160px]" title="{{ p.sede_nombre }}">
+                                        {{ p.sede_nombre }}
+                                    </span>
                                 </div>
                             </div>
 
@@ -206,8 +214,8 @@
                 {% else %}
                 <div class="p-6 rounded-2xl bg-slate-500/5 border border-dashed border-card text-center space-y-1.5">
                     <i class="fa-solid fa-hospital-user text-2xl text-muted-custom"></i>
-                    <p class="text-xs font-bold text-title-custom m-0">No hay atenciones recientes registradas en {{ sede_actual.nombre }}.</p>
-                    <p class="text-[11px] text-muted-custom m-0">Escriba el número de C.I. o apellido en el buscador superior para admitir un paciente en esta sede.</p>
+                    <p class="text-xs font-bold text-title-custom m-0">No hay pacientes activos registrados en el sistema.</p>
+                    <p class="text-[11px] text-muted-custom m-0">Registre un nuevo paciente con el botón superior para iniciar su atención.</p>
                 </div>
                 {% endif %}
 

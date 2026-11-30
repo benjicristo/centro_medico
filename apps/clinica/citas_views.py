@@ -113,7 +113,12 @@ def obtener_paciente_activo(request):
         paciente_id = request.session.get('agenda_paciente_id')
 
     if paciente_id:
-        p_user = CustomUser.objects.filter(id=paciente_id, role=CustomUser.Roles.PACIENTE, eliminado=False).select_related('persona').first()
+        p_user = CustomUser.objects.filter(
+            id=paciente_id,
+            role=CustomUser.Roles.PACIENTE,
+            is_active=True,
+            eliminado=False,
+        ).select_related('persona').first()
         if p_user:
             p_obj = getattr(p_user, 'persona', None)
             paciente_dict = {
@@ -177,49 +182,43 @@ def agenda_hub(request):
         estado__in=[CitaMedica.Estados.PROGRAMADA, CitaMedica.Estados.EN_ESPERA]
     ).filter(filtro_sede_citas).count()
 
-    # Pacientes recientes (priorizados estrictamente por actividad en la sede activa)
-    pacientes_recientes = []
+    # Lista de pacientes activos disponibles para atención (excluye papelera e inactivos)
+    pacientes_activos = []
+    total_pacientes_activos = 0
     medicos_hoy_count = 0
     if is_admin_recep and not paciente_seleccionado:
+        activos_qs = CustomUser.objects.filter(
+            role=CustomUser.Roles.PACIENTE,
+            is_active=True,
+            eliminado=False,
+        ).select_related('persona', 'persona__centro_medico')
+
         if sede_actual:
-            # Pacientes con citas en esta sede física
-            pacientes_ids_sede = list(
-                CitaMedica.objects.filter(filtro_sede_citas)
-                .order_by('-fecha', '-hora_inicio')
-                .values_list('paciente_id', flat=True)
-                .distinct()[:5]
+            filtro_citas_paciente_sede = (
+                Q(citas_paciente__centro_medico=sede_actual)
+                | Q(citas_paciente__consultorio__centro_medico=sede_actual)
             )
-            # Complementar con pacientes adscritos a esta sede si aún hay pocos registros
-            if len(pacientes_ids_sede) < 3:
-                otros_p = list(
-                    CustomUser.objects.filter(role=CustomUser.Roles.PACIENTE, is_active=True, eliminado=False, persona__centro_medico=sede_actual)
-                    .exclude(id__in=pacientes_ids_sede)
-                    .order_by('-date_joined')
-                    .values_list('id', flat=True)[:3 - len(pacientes_ids_sede)]
-                )
-                pacientes_ids_sede.extend(otros_p)
-
-            filtro_citas_paciente_sede = (Q(citas_paciente__centro_medico=sede_actual) | Q(citas_paciente__consultorio__centro_medico=sede_actual))
-            recientes_qs = CustomUser.objects.filter(id__in=pacientes_ids_sede).select_related('persona').annotate(
-                total_citas=Count('citas_paciente', filter=filtro_citas_paciente_sede)
-            )
+            activos_qs = activos_qs.annotate(
+                total_citas=Count('citas_paciente', filter=filtro_citas_paciente_sede),
+                es_sede_actual=Count('persona', filter=Q(persona__centro_medico=sede_actual)),
+            ).order_by('-es_sede_actual', '-date_joined')
         else:
-            recientes_qs = CustomUser.objects.filter(
-                role=CustomUser.Roles.PACIENTE,
-                is_active=True,
-                eliminado=False
-            ).select_related('persona').annotate(
+            activos_qs = activos_qs.annotate(
                 total_citas=Count('citas_paciente')
-            ).order_by('-date_joined')[:3]
+            ).order_by('-date_joined')
 
-        for p in recientes_qs:
+        total_pacientes_activos = activos_qs.count()
+
+        for p in activos_qs[:18]:
             persona = getattr(p, 'persona', None)
-            pacientes_recientes.append({
+            sede_p = getattr(persona, 'centro_medico', None) if persona else None
+            pacientes_activos.append({
                 'id': p.id,
                 'nombre_completo': persona.get_nombre_completo() if persona else p.email,
                 'ci': persona.get_documento_formateado() if persona else 'Sin documento',
                 'telefono': persona.telefono_principal if persona else '',
                 'email': p.email,
+                'sede_nombre': sede_p.nombre if sede_p else 'Sin sede asignada',
                 'total_citas': p.total_citas,
             })
 
@@ -240,7 +239,9 @@ def agenda_hub(request):
         'is_paciente': is_paciente,
         'is_admin_recep': is_admin_recep,
         'paciente_seleccionado': paciente_seleccionado,
-        'pacientes_recientes': pacientes_recientes,
+        'pacientes_activos': pacientes_activos,
+        'pacientes_recientes': pacientes_activos,
+        'total_pacientes_activos': total_pacientes_activos,
         'rol': rol,
     }
     return render(request, 'clinica/agenda/hub.html', context)
@@ -670,7 +671,11 @@ def api_buscar_pacientes(request):
     if len(q) < 2:
         return JsonResponse({'ok': True, 'pacientes': []})
 
-    qs = CustomUser.objects.filter(role=CustomUser.Roles.PACIENTE, eliminado=False).select_related('persona')
+    qs = CustomUser.objects.filter(
+        role=CustomUser.Roles.PACIENTE,
+        is_active=True,
+        eliminado=False,
+    ).select_related('persona')
     
     # Filtrar por documento, nombres o apellidos
     qs = qs.filter(

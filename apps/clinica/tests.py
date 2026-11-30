@@ -1212,6 +1212,56 @@ class Phase2NormalizationAndORMTest(TestCase):
             self.cons1.delete()
         self.assertTrue(CitaMedica.objects.filter(pk=cita_valida.pk).exists())
 
+    def test_agenda_hub_and_search_exclude_deleted_and_inactive_patients(self):
+        from apps.usuarios.models import CustomUser, Persona
+        from django.urls import reverse
+
+        paciente_papelera = CustomUser.objects.create_user(
+            email='papelera@centroescobar.com',
+            password='password123',
+            role=CustomUser.Roles.PACIENTE,
+            is_active=False,
+            eliminado=True,
+        )
+        Persona.objects.create(
+            user=paciente_papelera,
+            nombres='Maria Papelera',
+            numero_documento='77700011',
+            centro_medico=self.sede1,
+        )
+        CitaMedica.objects.create(
+            codigo_cita='FCH-PAP-01',
+            numero_ficha=2,
+            paciente=paciente_papelera,
+            medico=self.medico,
+            centro_medico=self.sede1,
+            consultorio=self.cons1,
+            fecha=timezone.localdate(),
+            hora_inicio=time(10, 0),
+            hora_fin=time(10, 30),
+        )
+
+        admin_user = CustomUser.objects.create_user(
+            email='admin_hub_test@centroescobar.com',
+            password='password123',
+            role=CustomUser.Roles.ADMIN,
+            is_active=True,
+        )
+        self.client.force_login(admin_user)
+        resp_hub = self.client.get(reverse('agenda_hub'))
+        self.assertEqual(resp_hub.status_code, 200)
+        self.assertContains(resp_hub, 'pac_p2@test.com')
+        self.assertNotContains(resp_hub, 'Maria Papelera')
+
+        resp_search = self.client.get(reverse('api_buscar_pacientes'), {'q': 'Maria'})
+        self.assertEqual(resp_search.status_code, 200)
+        self.assertEqual(resp_search.json()['pacientes'], [])
+
+        resp_select = self.client.get(reverse('agenda_hub'), {'paciente_id': paciente_papelera.id})
+        self.assertEqual(resp_select.status_code, 200)
+        self.assertIsNone(resp_select.context['paciente_seleccionado'])
+
+
 
 
 
