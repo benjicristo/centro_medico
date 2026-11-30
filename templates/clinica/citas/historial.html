@@ -135,8 +135,8 @@
         </div>
         {% endif %}
 
-        <!-- MODO 1: HISTORIAL POR PACIENTE -->
-        {% if modo == 'paciente' %}
+        <!-- MODO 1: HISTORIAL POR PACIENTE (solo cuando Recepción/Admin consulta a un paciente) -->
+        {% if modo == 'paciente' and is_admin_recep %}
         <div class="space-y-4">
             <!-- Cuadrícula de Métricas del Paciente -->
             {% if stats_paciente %}
@@ -326,9 +326,16 @@
                                             {% endif %}
                                         </div>
                                     {% elif c.estado == 'NO_ASISTIO' %}
-                                        <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 inline-flex items-center gap-1 whitespace-nowrap">
-                                            <i class="fa-solid fa-user-xmark text-[9px]"></i> Inasistencia
-                                        </span>
+                                        <div class="flex flex-col items-start gap-1">
+                                            <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 inline-flex items-center gap-1 whitespace-nowrap">
+                                                <i class="fa-solid fa-user-xmark text-[9px]"></i> Inasistencia
+                                            </span>
+                                            {% if c.motivo_cancelacion %}
+                                            <span class="text-[11px] text-amber-600/90 dark:text-amber-400/90 font-medium leading-snug max-w-[220px] break-words">
+                                                {{ c.motivo_cancelacion }}
+                                            </span>
+                                            {% endif %}
+                                        </div>
                                     {% elif c.estado == 'REPROGRAMADA' %}
                                         <div class="flex flex-col items-start gap-1">
                                             <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20 inline-flex items-center gap-1 whitespace-nowrap">
@@ -347,11 +354,21 @@
                                     {% endif %}
                                 </td>
                                 <td class="py-3 px-4 text-right whitespace-nowrap">
-                                    <a href="{% url 'cita_ticket_view' c.codigo_cita %}" target="_blank" 
-                                       class="btn btn-sm btn-outline-secondary px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5" title="Ver Comprobante">
-                                        <i class="fa-solid fa-receipt"></i>
-                                        <span>Comprobante</span>
-                                    </a>
+                                    <div class="inline-flex items-center justify-end gap-1.5">
+                                        {% if c.estado == 'NO_ASISTIO' and is_paciente or c.estado == 'NO_ASISTIO' and is_admin_recep %}
+                                        <a href="{% url 'agenda_reserva_default' %}?medico_id={{ c.medico_id }}&reprogramar={{ c.codigo_cita }}&paciente_id={{ c.paciente_id }}"
+                                           class="btn btn-sm btn-outline-warning px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 text-amber-600 dark:text-amber-400 hover:text-white hover:bg-amber-600 border-amber-300 dark:border-amber-600/40"
+                                           title="Reprogramar cita y emitir ficha nueva">
+                                            <i class="fa-solid fa-arrows-rotate"></i>
+                                            <span>Reprogramar</span>
+                                        </a>
+                                        {% endif %}
+                                        <a href="{% url 'cita_ticket_view' c.codigo_cita %}" target="_blank" 
+                                           class="btn btn-sm btn-outline-secondary px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5" title="Ver Comprobante">
+                                            <i class="fa-solid fa-receipt"></i>
+                                            <span>Comprobante</span>
+                                        </a>
+                                    </div>
                                 </td>
                             </tr>
                             {% endfor %}
@@ -418,17 +435,24 @@
                             </div>
 
                             {% if c.motivo_cancelacion %}
-                            <div class="p-2 rounded-xl {% if c.estado == 'REPROGRAMADA' %}bg-sky-500/10 border border-sky-500/20 text-sky-700 dark:text-sky-300{% else %}bg-rose-500/10 border border-rose-500/20 text-rose-700 dark:text-rose-300{% endif %} text-[11px]">
-                                <span class="font-bold block text-[10px] uppercase">{% if c.estado == 'REPROGRAMADA' %}Detalle de Reprogramación:{% else %}Motivo de Cancelación:{% endif %}</span>
+                            <div class="p-2 rounded-xl {% if c.estado == 'REPROGRAMADA' %}bg-sky-500/10 border border-sky-500/20 text-sky-700 dark:text-sky-300{% elif c.estado == 'NO_ASISTIO' %}bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-300{% else %}bg-rose-500/10 border border-rose-500/20 text-rose-700 dark:text-rose-300{% endif %} text-[11px]">
+                                <span class="font-bold block text-[10px] uppercase">{% if c.estado == 'REPROGRAMADA' %}Detalle de Reprogramación:{% elif c.estado == 'NO_ASISTIO' %}Detalle de Inasistencia:{% else %}Motivo de Cancelación:{% endif %}</span>
                                 {{ c.motivo_cancelacion }}
                             </div>
                             {% endif %}
                         </div>
                     </div>
 
-                    <div class="pt-3 border-t border-card">
+                    <div class="pt-3 border-t border-card flex items-center gap-2">
+                        {% if c.estado == 'NO_ASISTIO' and is_paciente or c.estado == 'NO_ASISTIO' and is_admin_recep %}
+                        <a href="{% url 'agenda_reserva_default' %}?medico_id={{ c.medico_id }}&reprogramar={{ c.codigo_cita }}&paciente_id={{ c.paciente_id }}"
+                           class="flex-1 btn btn-sm btn-outline-warning py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 text-amber-600 dark:text-amber-400 hover:text-white hover:bg-amber-600 border-amber-300 dark:border-amber-600/40 min-h-[38px]">
+                            <i class="fa-solid fa-arrows-rotate"></i>
+                            <span>Reprogramar</span>
+                        </a>
+                        {% endif %}
                         <a href="{% url 'cita_ticket_view' c.codigo_cita %}" target="_blank" 
-                           class="w-full btn btn-sm btn-outline-secondary py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 min-h-[38px]">
+                           class="flex-1 btn btn-sm btn-outline-secondary py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 min-h-[38px]">
                             <i class="fa-solid fa-receipt"></i>
                             <span>Ver Comprobante</span>
                         </a>

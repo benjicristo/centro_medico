@@ -357,6 +357,7 @@ class NotificacionUsuario(models.Model):
     class Tipos(models.TextChoices):
         FICHA = 'FICHA', 'Ficha Generada'
         RECORDATORIO = 'RECORDATORIO', 'Recordatorio de Cita'
+        EXPIRADA = 'EXPIRADA', 'Cita Expirada'
         CITA = 'CITA', 'Estado de Cita'
         SISTEMA = 'SISTEMA', 'Aviso del Sistema'
 

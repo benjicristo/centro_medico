@@ -57,10 +57,12 @@
         <div id="notificaciones-lista" class="space-y-3">
             {% for n in notificaciones %}
             <div data-notif-id="{{ n.id }}"
-                 class="notif-item p-4 rounded-2xl border transition-all duration-200 flex flex-col sm:flex-row sm:items-start justify-between gap-4 {% if not n.leida %}bg-primary-rgba border-primary/30 shadow-xs{% else %}bg-slate-500/5 border-card opacity-85{% endif %}">
+                 class="notif-item p-4 rounded-2xl border transition-all duration-200 flex flex-col sm:flex-row sm:items-start justify-between gap-4 {% if not n.leida %}{% if n.tipo == 'EXPIRADA' %}bg-rose-500/10 border-rose-500/30 shadow-xs{% else %}bg-primary-rgba border-primary/30 shadow-xs{% endif %}{% else %}bg-slate-500/5 border-card opacity-85{% endif %}">
                 <div class="flex items-start gap-3.5 min-w-0">
-                    <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-sm {% if n.tipo == 'RECORDATORIO' %}bg-amber-500/15 text-amber-600 dark:text-amber-400{% elif n.tipo == 'FICHA' %}bg-primary/15 text-primary{% elif n.tipo == 'CITA' %}bg-emerald-500/15 text-emerald-600 dark:text-emerald-400{% else %}bg-slate-500/15 text-subtitle-custom{% endif %}">
-                        {% if n.tipo == 'RECORDATORIO' %}
+                    <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-sm {% if n.tipo == 'EXPIRADA' %}bg-rose-500/15 text-rose-600 dark:text-rose-400{% elif n.tipo == 'RECORDATORIO' %}bg-amber-500/15 text-amber-600 dark:text-amber-400{% elif n.tipo == 'FICHA' %}bg-primary/15 text-primary{% elif n.tipo == 'CITA' %}bg-emerald-500/15 text-emerald-600 dark:text-emerald-400{% else %}bg-slate-500/15 text-subtitle-custom{% endif %}">
+                        {% if n.tipo == 'EXPIRADA' %}
+                            <i class="fa-solid fa-calendar-xmark"></i>
+                        {% elif n.tipo == 'RECORDATORIO' %}
                             <i class="fa-solid fa-clock"></i>
                         {% elif n.tipo == 'FICHA' %}
                             <i class="fa-solid fa-ticket"></i>
@@ -73,11 +75,11 @@
 
                     <div class="min-w-0 space-y-1">
                         <div class="flex flex-wrap items-center gap-2">
-                            <span class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-card border border-card text-primary">
+                            <span class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-card border border-card {% if n.tipo == 'EXPIRADA' %}text-rose-600 dark:text-rose-400{% else %}text-primary{% endif %}">
                                 {{ n.get_tipo_display }}
                             </span>
                             {% if not n.leida %}
-                                <span class="notif-new-pill inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-primary text-white">
+                                <span class="notif-new-pill inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black {% if n.tipo == 'EXPIRADA' %}bg-rose-600 text-white{% else %}bg-primary text-white{% endif %}">
                                     Nueva
                                 </span>
                             {% endif %}
@@ -92,8 +94,12 @@
 
                 <div class="flex items-center gap-2 shrink-0 sm:pt-1">
                     {% if n.url_accion %}
-                    <a href="{{ n.url_accion }}" class="btn btn-sm btn-primary rounded-xl px-3 py-1.5 text-xs font-bold flex items-center gap-1.5 no-underline">
-                        <i class="fa-solid fa-receipt"></i> Ver Ficha
+                    <a href="{{ n.url_accion }}" class="btn btn-sm {% if n.tipo == 'EXPIRADA' %}btn-warning text-slate-900{% else %}btn-primary{% endif %} rounded-xl px-3 py-1.5 text-xs font-bold flex items-center gap-1.5 no-underline">
+                        {% if n.tipo == 'EXPIRADA' %}
+                            <i class="fa-solid fa-arrows-rotate"></i> Reprogramar / Nueva Ficha
+                        {% else %}
+                            <i class="fa-solid fa-receipt"></i> Ver Ficha
+                        {% endif %}
                     </a>
                     {% endif %}
                     {% if not n.leida %}

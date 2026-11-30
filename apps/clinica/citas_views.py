@@ -30,6 +30,7 @@ from apps.usuarios.notifications import (
     notificar_cita_cancelada,
     notificar_cita_emitida,
     notificar_paciente_en_sala,
+    procesar_inasistencias_vencidas,
 )
 from apps.auditoria.services import registrar_log_auditoria
 from apps.auditoria.models import LogAuditoria
@@ -1261,7 +1262,7 @@ def api_citas_emitir(request):
                     return JsonResponse({'ok': False, 'mensaje': 'La cita que intenta reprogramar no existe.'}, status=404)
                 if cita_antigua.paciente_id != paciente.id:
                     return JsonResponse({'ok': False, 'mensaje': 'No tiene autorización para reprogramar esta cita médica.'}, status=403)
-                if cita_antigua.estado not in [CitaMedica.Estados.PROGRAMADA, CitaMedica.Estados.EN_ESPERA]:
+                if cita_antigua.estado not in [CitaMedica.Estados.PROGRAMADA, CitaMedica.Estados.EN_ESPERA, CitaMedica.Estados.NO_ASISTIO]:
                     return JsonResponse({'ok': False, 'mensaje': 'La cita seleccionada ya no puede ser reprogramada en su estado actual.'}, status=400)
 
             consultorio_asignado = horario_base.consultorio
@@ -1372,7 +1373,7 @@ def api_citas_emitir(request):
                 descripcion=descripcion_log,
                 metadatos={'codigo_cita': codigo_cita, 'ficha': numero_ficha, 'paciente_id': paciente.id, 'medico_id': medico.id}
             )
-            notificar_cita_emitida(nueva_cita)
+            notificar_cita_emitida(nueva_cita, cita_antigua=cita_antigua)
 
         # Envío de correo FUERA de la transacción atómica para no bloquear registros por latencia de red SMTP
         email_enviado = False
@@ -1644,6 +1645,11 @@ def citas_programadas(request):
     sede_actual = obtener_sede_activa(request)
     filtro_sede_citas = (Q(centro_medico=sede_actual) | Q(consultorio__centro_medico=sede_actual)) if sede_actual else Q()
 
+    procesar_inasistencias_vencidas(
+        user=user if (is_paciente or rol == CustomUser.Roles.MEDICO) else None,
+        sede=sede_actual if not (is_paciente or rol == CustomUser.Roles.MEDICO) else None,
+    )
+
     base_qs = CitaMedica.objects.select_related('paciente__persona', 'medico__persona', 'consultorio__centro_medico', 'centro_medico').filter(
         estado__in=[CitaMedica.Estados.PROGRAMADA, CitaMedica.Estados.EN_ESPERA]
     )
@@ -1749,6 +1755,11 @@ def citas_historial(request):
     is_admin_recep = (rol in [CustomUser.Roles.ADMIN, CustomUser.Roles.RECEPCIONISTA] or user.is_superuser)
     sede_actual = obtener_sede_activa(request)
     filtro_sede_citas = (Q(centro_medico=sede_actual) | Q(consultorio__centro_medico=sede_actual)) if sede_actual else Q()
+
+    procesar_inasistencias_vencidas(
+        user=user if (is_paciente or rol == CustomUser.Roles.MEDICO) else None,
+        sede=sede_actual if not (is_paciente or rol == CustomUser.Roles.MEDICO) else None,
+    )
 
     base_qs = CitaMedica.objects.select_related('paciente__persona', 'medico__persona', 'consultorio__centro_medico', 'centro_medico').filter(
         estado__in=[

@@ -768,6 +768,74 @@ class AjustesVsConfiguracionTests(TestCase):
         self.assertFalse(pref.alertas_sonoras)
         self.assertTrue(pref.resumen_diario)
 
+    def test_notificaciones_detecta_cita_expirada_y_recomienda_reprogramar(self):
+        from datetime import timedelta
+        from apps.clinica.models import CitaMedica
+        from apps.usuarios.models import NotificacionUsuario
+
+        pac = self.roles_usuarios['pac']
+        med = self.roles_usuarios['medico']
+        ayer = timezone.localtime(timezone.now()) - timedelta(days=1)
+
+        cita_expirada = CitaMedica.objects.create(
+            codigo_cita='FCH-EXP-01',
+            numero_ficha=7,
+            paciente=pac,
+            medico=med,
+            fecha=ayer.date(),
+            hora_inicio=ayer.time(),
+            hora_fin=(ayer + timedelta(minutes=20)).time(),
+            estado=CitaMedica.Estados.PROGRAMADA,
+        )
+        # Simular que existía un recordatorio previo sin leer para la cita
+        NotificacionUsuario.objects.create(
+            user=pac,
+            tipo=NotificacionUsuario.Tipos.RECORDATORIO,
+            titulo='Su cita es hoy · ¡Prepárese!',
+            mensaje='Recordatorio anterior',
+            codigo_referencia=f"REM-HOY-{cita_expirada.codigo_cita}",
+            leida=False,
+        )
+
+        self.client.force_login(pac)
+        res = self.client.get(reverse('ajustes_notificaciones'))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, 'No pudo alcanzar su cita')
+        self.assertContains(res, 'pasó a Inasistencia')
+        self.assertContains(res, 'reprogramar su cita y emitir una nueva ficha')
+        self.assertContains(res, f'reprogramar={cita_expirada.codigo_cita}')
+        self.assertContains(res, 'Reprogramar / Nueva Ficha')
+
+        # La cita expirada debe pasar automáticamente a NO_ASISTIO (Inasistencia)
+        cita_expirada.refresh_from_db()
+        self.assertEqual(cita_expirada.estado, CitaMedica.Estados.NO_ASISTIO)
+
+        # Debe desaparecer de Citas Programadas y aparecer en Inasistencias del Historial
+        res_prog = self.client.get(reverse('citas_programadas'))
+        self.assertEqual(res_prog.status_code, 200)
+        self.assertNotContains(res_prog, cita_expirada.codigo_cita)
+
+        res_hist = self.client.get(reverse('citas_historial'))
+        self.assertEqual(res_hist.status_code, 200)
+        self.assertEqual(res_hist.context['stats_paciente']['inasistencias'], 1)
+        self.assertContains(res_hist, cita_expirada.codigo_cita)
+        self.assertContains(res_hist, 'Inasistencia')
+        self.assertContains(res_hist, 'Reprogramar')
+
+        notif_exp = NotificacionUsuario.objects.filter(
+            user=pac,
+            codigo_referencia=f"EXP-{cita_expirada.codigo_cita}",
+        ).first()
+        self.assertIsNotNone(notif_exp)
+        self.assertEqual(notif_exp.tipo, NotificacionUsuario.Tipos.EXPIRADA)
+
+        # El recordatorio previo debe quedar marcado como leído para no contradecir al aviso de expiración
+        rem_prev = NotificacionUsuario.objects.get(
+            user=pac,
+            codigo_referencia=f"REM-HOY-{cita_expirada.codigo_cita}",
+        )
+        self.assertTrue(rem_prev.leida)
+
     def test_mantenimiento_only_optimization_and_admin_guard(self):
         self.client.force_login(self.roles_usuarios['pac'])
         res_pac = self.client.get(reverse('configuracion_mantenimiento'))
