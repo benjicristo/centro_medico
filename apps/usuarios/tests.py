@@ -836,6 +836,45 @@ class AjustesVsConfiguracionTests(TestCase):
         )
         self.assertTrue(rem_prev.leida)
 
+    def test_notificaciones_ventana_tolerancia_15_min_antes_de_expirar(self):
+        from datetime import timedelta
+        from apps.clinica.models import CitaMedica
+        from apps.usuarios.models import NotificacionUsuario
+
+        pac = self.roles_usuarios['pac']
+        med = self.roles_usuarios['medico']
+        ahora_local = timezone.localtime(timezone.now())
+        hace_5_min = ahora_local - timedelta(minutes=5)
+        en_25_min = ahora_local + timedelta(minutes=25)
+
+        # Solo ejecutar la prueba de mismo día si hace 5 min y en 25 min pertenecen al mismo día calendario
+        if hace_5_min.date() == ahora_local.date() and en_25_min.date() == ahora_local.date():
+            cita_en_tolerancia = CitaMedica.objects.create(
+                codigo_cita='FCH-TOL-15',
+                numero_ficha=9,
+                paciente=pac,
+                medico=med,
+                fecha=ahora_local.date(),
+                hora_inicio=hace_5_min.time(),
+                hora_fin=en_25_min.time(),
+                estado=CitaMedica.Estados.PROGRAMADA,
+            )
+
+            self.client.force_login(pac)
+            res = self.client.get(reverse('ajustes_notificaciones'))
+            self.assertEqual(res.status_code, 200)
+            self.assertContains(res, 'En tolerancia')
+            self.assertNotContains(res, 'No pudo alcanzar su cita')
+
+            cita_en_tolerancia.refresh_from_db()
+            self.assertEqual(cita_en_tolerancia.estado, CitaMedica.Estados.PROGRAMADA)
+            self.assertTrue(
+                NotificacionUsuario.objects.filter(
+                    user=pac,
+                    codigo_referencia=f"ATRASO-{cita_en_tolerancia.codigo_cita}",
+                ).exists()
+            )
+
     def test_mantenimiento_only_optimization_and_admin_guard(self):
         self.client.force_login(self.roles_usuarios['pac'])
         res_pac = self.client.get(reverse('configuracion_mantenimiento'))

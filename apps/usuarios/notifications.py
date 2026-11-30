@@ -5,6 +5,8 @@ from django.urls import reverse
 from django.utils import timezone
 from apps.usuarios.models import NotificacionUsuario
 
+TOLERANCIA_MINUTOS = 15
+
 
 def crear_notificacion(user, titulo, mensaje, tipo=NotificacionUsuario.Tipos.SISTEMA, url_accion=None, codigo_referencia=None):
     """
@@ -48,6 +50,22 @@ def _url_reprogramar_cita(cita):
     return f"{base}?medico_id={cita.medico_id}&reprogramar={cita.codigo_cita}&paciente_id={cita.paciente_id}"
 
 
+def _calcular_ventana_cita(cita, tz_actual):
+    """
+    Retorna `(dt_inicio, expira_en)` para la cita.
+    La tolerancia máxima de llegada es de 15 minutos desde `hora_inicio`,
+    sin exceder `hora_fin` si el turno es más corto.
+    """
+    dt_inicio = timezone.make_aware(datetime.combine(cita.fecha, cita.hora_inicio), tz_actual)
+    dt_tolerancia = dt_inicio + timedelta(minutes=TOLERANCIA_MINUTOS)
+    if cita.hora_fin and cita.hora_fin > cita.hora_inicio:
+        dt_fin = timezone.make_aware(datetime.combine(cita.fecha, cita.hora_fin), tz_actual)
+        expira_en = min(dt_fin, dt_tolerancia)
+    else:
+        expira_en = dt_tolerancia
+    return dt_inicio, expira_en
+
+
 def notificar_cita_emitida(cita, cita_antigua=None):
     """Notifica al paciente y al médico cuando se emite una nueva ficha o se reprograma una cita."""
     if not cita:
@@ -66,6 +84,7 @@ def notificar_cita_emitida(cita, cita_antigua=None):
             codigo_referencia__in=[
                 f"EXP-{cita_antigua.codigo_cita}",
                 f"EXP-MED-{cita_antigua.codigo_cita}",
+                f"ATRASO-{cita_antigua.codigo_cita}",
                 f"REM-HOY-{cita_antigua.codigo_cita}",
                 f"REM-MANANA-{cita_antigua.codigo_cita}",
             ],
@@ -111,6 +130,7 @@ def notificar_cita_cancelada(cita, motivo=''):
         codigo_referencia__in=[
             f"REM-HOY-{cita.codigo_cita}",
             f"REM-MANANA-{cita.codigo_cita}",
+            f"ATRASO-{cita.codigo_cita}",
             f"EXP-{cita.codigo_cita}",
         ],
         leida=False,
@@ -140,6 +160,15 @@ def notificar_paciente_en_sala(cita):
     if not cita:
         return
 
+    NotificacionUsuario.objects.filter(
+        codigo_referencia__in=[
+            f"REM-HOY-{cita.codigo_cita}",
+            f"REM-MANANA-{cita.codigo_cita}",
+            f"ATRASO-{cita.codigo_cita}",
+        ],
+        leida=False,
+    ).update(leida=True, fecha_lectura=timezone.now())
+
     ticket_url = reverse('cita_ticket_view', kwargs={'codigo_cita': cita.codigo_cita})
     consultorio = cita.consultorio.nombre if cita.consultorio else 'Consultorio'
     paciente_nombre = _nombre_corto(cita.paciente)
@@ -164,10 +193,10 @@ def notificar_paciente_en_sala(cita):
         )
 
 
-def _registrar_aviso_inasistencia(cita, ahora):
-    """Cierra recordatorios previos de horario y genera el aviso de cita expirada/inasistencia."""
+def _registrar_aviso_inasistencia(cita, ahora, expira_en=None):
+    """Cierra recordatorios/avisos de atraso previos y genera el aviso de cita expirada/inasistencia."""
     hora_str = cita.hora_inicio.strftime('%H:%M')
-    hora_fin_str = cita.hora_fin.strftime('%H:%M') if cita.hora_fin else hora_str
+    limite_str = expira_en.strftime('%H:%M') if expira_en else (cita.hora_fin.strftime('%H:%M') if cita.hora_fin else hora_str)
     fecha_str = cita.fecha.strftime('%d/%m/%Y')
     consultorio = cita.consultorio.nombre if cita.consultorio else 'Consultorio asignado'
 
@@ -175,6 +204,7 @@ def _registrar_aviso_inasistencia(cita, ahora):
         codigo_referencia__in=[
             f"REM-HOY-{cita.codigo_cita}",
             f"REM-MANANA-{cita.codigo_cita}",
+            f"ATRASO-{cita.codigo_cita}",
         ],
         leida=False,
     ).update(leida=True, fecha_lectura=ahora)
@@ -185,7 +215,7 @@ def _registrar_aviso_inasistencia(cita, ahora):
         titulo=f"No pudo alcanzar su cita · Ficha #{cita.numero_ficha:02d} (Inasistencia)",
         mensaje=(
             f"El horario de su cita con Dr(a). {_nombre_corto(cita.medico)} "
-            f"({fecha_str} de {hora_str} a {hora_fin_str}) en {consultorio} finalizó sin registro de llegada "
+            f"({fecha_str} · {hora_str}, tolerancia hasta {limite_str}) en {consultorio} finalizó sin registro de llegada "
             f"y pasó a Inasistencia. Le recomendamos reprogramar su cita y emitir una nueva ficha."
         ),
         url_accion=_url_reprogramar_cita(cita),
@@ -198,8 +228,8 @@ def _registrar_aviso_inasistencia(cita, ahora):
             tipo=NotificacionUsuario.Tipos.EXPIRADA,
             titulo=f"Inasistencia registrada · Ficha #{cita.numero_ficha:02d}",
             mensaje=(
-                f"El paciente {_nombre_corto(cita.paciente)} no registró llegada dentro del horario "
-                f"({fecha_str} {hora_str} - {hora_fin_str}) en {consultorio}."
+                f"El paciente {_nombre_corto(cita.paciente)} no registró llegada dentro del margen de tolerancia "
+                f"({fecha_str} · {hora_str} a {limite_str}) en {consultorio}."
             ),
             url_accion=reverse('citas_historial'),
             codigo_referencia=f"EXP-MED-{cita.codigo_cita}",
@@ -208,8 +238,8 @@ def _registrar_aviso_inasistencia(cita, ahora):
 
 def procesar_inasistencias_vencidas(user=None, sede=None):
     """
-    Convierte automáticamente las citas en estado PROGRAMADA cuyo horario ya venció
-    (últimos 30 días hasta hoy) a estado NO_ASISTIO (Inasistencia) y notifica a paciente/médico.
+    Convierte automáticamente las citas en estado PROGRAMADA cuyo margen de tolerancia (15 min)
+    ya venció (últimos 30 días hasta hoy) a estado NO_ASISTIO (Inasistencia) y notifica a paciente/médico.
     """
     from apps.clinica.models import CitaMedica
 
@@ -232,13 +262,7 @@ def procesar_inasistencias_vencidas(user=None, sede=None):
 
     procesadas = 0
     for cita in qs.order_by('fecha', 'hora_inicio')[:50]:
-        dt_inicio = timezone.make_aware(datetime.combine(cita.fecha, cita.hora_inicio), tz_actual)
-        if cita.hora_fin and cita.hora_fin > cita.hora_inicio:
-            dt_fin = timezone.make_aware(datetime.combine(cita.fecha, cita.hora_fin), tz_actual)
-        else:
-            dt_fin = dt_inicio + timedelta(minutes=15)
-
-        expira_en = max(dt_fin, dt_inicio + timedelta(minutes=15))
+        _, expira_en = _calcular_ventana_cita(cita, tz_actual)
         if ahora <= expira_en:
             continue
 
@@ -248,11 +272,11 @@ def procesar_inasistencias_vencidas(user=None, sede=None):
                 estado=CitaMedica.Estados.PROGRAMADA,
             ).update(
                 estado=CitaMedica.Estados.NO_ASISTIO,
-                motivo_cancelacion='Inasistencia automática: el horario de atención expiró sin registro de llegada.',
+                motivo_cancelacion='Inasistencia automática: superó el margen de tolerancia sin registro de llegada.',
             )
             if actualizadas:
                 procesadas += 1
-                _registrar_aviso_inasistencia(cita, ahora)
+                _registrar_aviso_inasistencia(cita, ahora, expira_en=expira_en)
 
     return procesadas
 
@@ -260,7 +284,7 @@ def procesar_inasistencias_vencidas(user=None, sede=None):
 def sincronizar_recordatorios_citas(user):
     """
     Procesa primero las citas expiradas como Inasistencia (NO_ASISTIO) y revisa las citas
-    vigentes (hoy o mañana) o inasistencias recientes sin notificación para mantener la bandeja al día.
+    vigentes (antes de la cita o en ventana de tolerancia de 15 min) o inasistencias recientes.
     """
     if not user or not getattr(user, 'pk', None):
         return 0
@@ -295,15 +319,14 @@ def sincronizar_recordatorios_citas(user):
         fecha_str = cita.fecha.strftime('%d/%m/%Y')
         consultorio = cita.consultorio.nombre if cita.consultorio else 'Consultorio asignado'
         es_paciente = (cita.paciente_id == user.id)
+        dt_inicio, expira_en = _calcular_ventana_cita(cita, tz_actual)
 
         if cita.estado == CitaMedica.Estados.NO_ASISTIO:
             ref_exp = f"EXP-{cita.codigo_cita}" if es_paciente else f"EXP-MED-{cita.codigo_cita}"
             if not NotificacionUsuario.objects.filter(user=user, codigo_referencia=ref_exp).exists():
-                _registrar_aviso_inasistencia(cita, ahora)
+                _registrar_aviso_inasistencia(cita, ahora, expira_en=expira_en)
                 creadas += 1
             continue
-
-        dt_inicio = timezone.make_aware(datetime.combine(cita.fecha, cita.hora_inicio), tz_actual)
 
         # Garantizar notificación de ficha para citas vigentes
         if es_paciente:
@@ -319,28 +342,46 @@ def sincronizar_recordatorios_citas(user):
                 creadas += 1
 
         if cita.fecha == hoy:
+            # A) Ventana de atraso / tolerancia (ya pasó hora_inicio, aún no vence expira_en, sin check-in)
+            if es_paciente and cita.estado == CitaMedica.Estados.PROGRAMADA and dt_inicio < ahora <= expira_en:
+                NotificacionUsuario.objects.filter(
+                    user=user,
+                    codigo_referencia=f"REM-HOY-{cita.codigo_cita}",
+                    leida=False,
+                ).update(leida=True, fecha_lectura=ahora)
+
+                ref_atraso = f"ATRASO-{cita.codigo_cita}"
+                if not NotificacionUsuario.objects.filter(user=user, codigo_referencia=ref_atraso).exists():
+                    limite_str = expira_en.strftime('%H:%M')
+                    crear_notificacion(
+                        user=user,
+                        tipo=NotificacionUsuario.Tipos.RECORDATORIO,
+                        titulo=f"Su cita de las {hora_str} ya inició · En tolerancia",
+                        mensaje=(
+                            f"Tiene hasta las {limite_str} de tolerancia para registrar su llegada en recepción "
+                            f"({consultorio}) antes de que su Ficha #{cita.numero_ficha:02d} pase a Inasistencia."
+                        ),
+                        url_accion=ticket_url,
+                        codigo_referencia=ref_atraso,
+                    )
+                    creadas += 1
+                continue
+
+            # B) Recordatorio previo antes de la hora_inicio (hasta 4 horas antes)
             minutos_faltantes = int((dt_inicio - ahora).total_seconds() // 60)
-            if minutos_faltantes <= 240:
+            if 0 <= minutos_faltantes <= 240:
                 ref = f"REM-HOY-{cita.codigo_cita}"
                 if not NotificacionUsuario.objects.filter(user=user, codigo_referencia=ref).exists():
                     if es_paciente:
-                        if minutos_faltantes > 0:
-                            aviso_tiempo = f"en {minutos_faltantes} min" if minutos_faltantes < 60 else f"a las {hora_str}"
-                            msg = (
-                                f"Su cita médica (Ficha #{cita.numero_ficha:02d}) es hoy {aviso_tiempo} "
-                                f"con Dr(a). {_nombre_corto(cita.medico)} en {consultorio}. "
-                                f"Vaya alistándose para llegar a tiempo."
-                            )
-                        else:
-                            msg = (
-                                f"Su cita médica de las {hora_str} (Ficha #{cita.numero_ficha:02d}) "
-                                f"está dentro del horario de atención en {consultorio}. Acérquese a recepción cuanto antes."
-                            )
                         crear_notificacion(
                             user=user,
                             tipo=NotificacionUsuario.Tipos.RECORDATORIO,
                             titulo=f"Su cita es hoy a las {hora_str} · ¡Prepárese!",
-                            mensaje=msg,
+                            mensaje=(
+                                f"Su cita médica (Ficha #{cita.numero_ficha:02d}) es hoy a las {hora_str} "
+                                f"con Dr(a). {_nombre_corto(cita.medico)} en {consultorio}. "
+                                f"Vaya alistándose para llegar a tiempo."
+                            ),
                             url_accion=ticket_url,
                             codigo_referencia=ref,
                         )
