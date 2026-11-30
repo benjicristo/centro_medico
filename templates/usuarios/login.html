@@ -90,42 +90,33 @@
             backface-visibility: hidden;
         }
 
-        /* Panel de Formulario Adaptativo Día / Noche (Glassmorphism Real) */
+        /* Panel de Formulario Adaptativo Día / Noche (Glassmorphism Real + Bordes Redondeados) */
         .login-glass-panel {
             transition: background-color 0.35s ease, border-color 0.35s ease, color 0.25s ease, box-shadow 0.35s ease;
-            backdrop-filter: blur(18px);
-            -webkit-backdrop-filter: blur(18px);
+            backdrop-filter: blur(22px) saturate(145%);
+            -webkit-backdrop-filter: blur(22px) saturate(145%);
         }
 
         :root:not(.dark) .login-glass-panel {
-            background-color: rgba(255, 255, 255, 0.86);
-            border: 1px solid rgba(255, 255, 255, 0.75);
+            background-color: rgba(255, 255, 255, 0.74);
+            border: 1px solid rgba(255, 255, 255, 0.72);
             color: #0f172a;
-            box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25);
+            box-shadow: 0 -14px 40px rgba(15, 23, 42, 0.20);
         }
 
         :root.dark .login-glass-panel {
-            background-color: rgba(2, 6, 23, 0.80);
-            border: 1px solid rgba(255, 255, 255, 0.12);
+            background-color: rgba(2, 6, 23, 0.68);
+            border: 1px solid rgba(255, 255, 255, 0.14);
             color: #f8fafc;
-            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.65);
+            box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.55);
         }
 
-        /* En escritorio el panel ocupa todo el alto derecho pegado al borde */
         @media (min-width: 1024px) {
             :root:not(.dark) .login-glass-panel {
-                border-top: 0;
-                border-right: 0;
-                border-bottom: 0;
-                border-left: 1px solid rgba(255, 255, 255, 0.7);
-                box-shadow: -18px 0 45px rgba(15, 23, 42, 0.14);
+                box-shadow: 0 25px 55px -12px rgba(15, 23, 42, 0.26);
             }
             :root.dark .login-glass-panel {
-                border-top: 0;
-                border-right: 0;
-                border-bottom: 0;
-                border-left: 1px solid rgba(255, 255, 255, 0.12);
-                box-shadow: -18px 0 45px rgba(0, 0, 0, 0.5);
+                box-shadow: 0 25px 55px -12px rgba(0, 0, 0, 0.65);
             }
         }
 
@@ -281,18 +272,18 @@
         <!-- Gradiente sutil solo en borde inferior izquierdo para legibilidad del título sobre el paisaje -->
         <div class="absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-slate-950/75 via-slate-950/25 to-transparent pointer-events-none z-10"></div>
 
-        <!-- COLUMNA IZQUIERDA (Desktop): Paisaje despejado + Marca superior e inferior -->
-        <div class="relative z-20 flex-1 flex flex-col justify-between p-4 sm:p-8 lg:p-10 pointer-events-none">
+        <!-- COLUMNA IZQUIERDA (Desktop) / ZONA SUPERIOR (Móvil): Paisaje despejado + Marca -->
+        <div class="relative z-20 flex-1 flex flex-col justify-between min-h-[210px] sm:min-h-[250px] lg:min-h-0 p-3.5 sm:p-6 lg:p-10 pointer-events-none">
             <!-- Top bar sobre el paisaje -->
-            <div class="flex items-center justify-between gap-3 pointer-events-auto">
-                <a href="/" class="inline-flex items-center gap-2.5 text-white hover:opacity-90 transition-opacity no-underline min-w-0 bg-slate-950/45 backdrop-blur-md px-3 py-1.5 rounded-2xl border border-white/15">
+            <div class="flex items-center justify-between gap-2 pointer-events-auto">
+                <a href="/" class="inline-flex items-center gap-2 text-white hover:opacity-90 transition-opacity no-underline min-w-0 bg-slate-950/45 backdrop-blur-md px-2.5 sm:px-3 py-1.5 rounded-2xl border border-white/15">
                     {% if clinica_actual and clinica_actual.logo %}
-                        <img src="{{ clinica_actual.logo.url }}" alt="Logo" class="h-8 w-auto object-contain bg-white/95 p-1 rounded-lg shrink-0">
+                        <img src="{{ clinica_actual.logo.url }}" alt="Logo" class="h-7 sm:h-8 w-auto object-contain bg-white/95 p-0.5 sm:p-1 rounded-lg shrink-0">
                     {% else %}
-                        <img src="{% static 'img/logo.png' %}" alt="Logo" class="h-8 w-auto object-contain bg-white/95 p-1 rounded-lg shrink-0" onerror="this.style.display='none';">
+                        <img src="{% static 'img/logo.png' %}" alt="Logo" class="h-7 sm:h-8 w-auto object-contain bg-white/95 p-0.5 sm:p-1 rounded-lg shrink-0" onerror="this.style.display='none';">
                     {% endif %}
                     <div class="min-w-0">
-                        <span class="block text-xs font-black uppercase tracking-wider text-white truncate">
+                        <span class="block text-[11px] sm:text-xs font-black uppercase tracking-wide text-white truncate">
                             {{ clinica_actual.nombre|default:"Centro Médico Escóbar" }}
                         </span>
                         <span class="hidden sm:block text-[10px] font-semibold text-teal-200 tracking-wide">
@@ -301,21 +292,31 @@
                     </div>
                 </a>
 
-                <!-- Controles visibles en móvil/tablet arriba; en desktop se muestran también aquí arriba del paisaje o junto al formulario -->
-                <div class="flex items-center gap-2 lg:hidden">
+                <!-- Controles visibles en móvil/tablet arriba -->
+                <div class="flex items-center gap-1.5 sm:gap-2 lg:hidden shrink-0">
                     <button type="button"
                             onclick="toggleLoginTheme()"
-                            class="theme-toggle-trigger inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-950/55 hover:bg-slate-950/75 text-white text-xs font-bold border border-white/20 backdrop-blur-md transition-all cursor-pointer">
+                            class="theme-toggle-trigger inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-950/55 hover:bg-slate-950/75 text-white text-[11px] sm:text-xs font-bold border border-white/20 backdrop-blur-md transition-all cursor-pointer whitespace-nowrap">
                         <i class="theme-icon-el fa-solid fa-moon text-indigo-300 text-xs"></i>
                         <span class="theme-text-el">Modo Noche</span>
                     </button>
 
                     <button type="button"
-                            class="pwa-install-trigger hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-600/90 hover:bg-teal-500 text-white text-[11px] font-black uppercase tracking-wider border border-teal-300/30 backdrop-blur-md transition-all cursor-pointer">
+                            class="pwa-install-trigger hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-teal-600/90 hover:bg-teal-500 text-white text-[10px] font-black uppercase tracking-wider border border-teal-300/30 backdrop-blur-md transition-all cursor-pointer whitespace-nowrap">
                         <i class="fa-solid fa-mobile-screen-button text-xs"></i>
                         <span class="hidden sm:inline">Instalar</span>
                     </button>
                 </div>
+            </div>
+
+            <!-- Título compacto sobre el paisaje en móvil (estilo banner superior) -->
+            <div class="lg:hidden text-center pb-2 text-white">
+                <p class="text-[10px] font-bold uppercase tracking-widest text-teal-200 m-0 drop-shadow">
+                    Mirador Killi Killi · La Paz
+                </p>
+                <h1 class="text-xl sm:text-2xl font-black tracking-tight m-0 drop-shadow-md">
+                    Sistema Médico Integral
+                </h1>
             </div>
 
             <!-- Pie izquierdo en Desktop -->
@@ -329,9 +330,9 @@
             </div>
         </div>
 
-        <!-- COLUMNA DERECHA: Panel Glassmorphism Día / Noche -->
-        <div class="relative z-20 w-full lg:w-[440px] xl:w-[470px] flex items-center justify-center p-4 pt-2 sm:p-8 lg:p-0">
-            <div class="login-glass-panel w-full max-w-md lg:max-w-none lg:h-full rounded-3xl lg:rounded-none p-6 sm:p-8 lg:px-10 lg:py-8 flex flex-col justify-between gap-6">
+        <!-- COLUMNA DERECHA (Desktop Glass Redondeado) / BOTTOM SHEET (Móvil) -->
+        <div class="relative z-20 w-full lg:w-[440px] xl:w-[470px] flex items-end lg:items-center justify-center p-0 lg:p-5">
+            <div class="login-glass-panel w-full lg:h-full rounded-t-[32px] rounded-b-none border-b-0 border-x-0 lg:border lg:rounded-[28px] px-6 py-6 sm:px-8 sm:py-7 lg:px-8 lg:py-7 flex flex-col justify-between gap-5">
 
                 <!-- Controles superiores en Desktop -->
                 <div class="hidden lg:flex items-center justify-end gap-2">
