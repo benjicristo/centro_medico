@@ -383,32 +383,12 @@
         }
 
         {% if cuentas_rapidas %}
-        const DEV_CREDS_KEY = 'cm_dev_quick_auth_v1';
-
-        function readSavedDevCreds() {
-            try {
-                return JSON.parse(localStorage.getItem(DEV_CREDS_KEY) || '{}');
-            } catch (e) {
-                return {};
-            }
-        }
-
-        function saveDevCred(email, password) {
-            if (!email || !password) return;
-            try {
-                const creds = readSavedDevCreds();
-                creds[email.toLowerCase().trim()] = password;
-                localStorage.setItem(DEV_CREDS_KEY, JSON.stringify(creds));
-            } catch (e) {}
-        }
-
         function initQuickRoleSelector() {
             const roleSelect = document.getElementById('quick-role-select');
             const emailInput = document.getElementById('id_username');
             const passInput = document.getElementById('id_password');
-            const loginForm = document.getElementById('login-form');
 
-            if (!roleSelect || !emailInput || !passInput || !loginForm) return;
+            if (!roleSelect || !emailInput || !passInput) return;
 
             roleSelect.addEventListener('change', function() {
                 const selectedOpt = this.options[this.selectedIndex];
@@ -416,19 +396,7 @@
                 if (!email) return;
 
                 emailInput.value = email;
-
-                const presetPass = selectedOpt.getAttribute('data-pass') || '';
-                const savedCreds = readSavedDevCreds();
-                const resolvedPass = presetPass || savedCreds[email.toLowerCase()] || '';
-
-                passInput.value = resolvedPass;
-                if (!resolvedPass) {
-                    passInput.focus();
-                }
-            });
-
-            loginForm.addEventListener('submit', function() {
-                saveDevCred(emailInput.value, passInput.value);
+                passInput.value = selectedOpt.getAttribute('data-pass') || '';
             });
         }
         {% endif %}

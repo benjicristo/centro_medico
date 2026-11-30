@@ -114,7 +114,18 @@ class CustomUserViewsTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'monticulo-banner-container')
         self.assertContains(response, 'quick-role-select')
-        self.assertContains(response, 'testuser@centroescobar.com')
+        self.assertContains(response, 'demo.admin@centroescobar.com')
+        self.assertContains(response, 'demo.medico@centroescobar.com')
+        self.assertContains(response, 'demo.recepcion@centroescobar.com')
+        self.assertContains(response, 'demo.enfermeria@centroescobar.com')
+        self.assertContains(response, 'demo.paciente@centroescobar.com')
+        self.assertNotContains(response, 'testuser@centroescobar.com')
+
+        login_resp = self.client.post('/usuarios/login/', {
+            'username': 'demo.medico@centroescobar.com',
+            'password': 'Demo1234!',
+        })
+        self.assertRedirects(login_resp, '/dashboard/')
 
     @override_settings(DEBUG=False)
     def test_login_hides_quick_role_when_debug_false(self):
