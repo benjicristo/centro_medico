@@ -26,6 +26,11 @@ from django.conf import settings
 
 from apps.usuarios.models import CustomUser, Persona
 from apps.usuarios.decorators import requiere_roles
+from apps.usuarios.notifications import (
+    notificar_cita_cancelada,
+    notificar_cita_emitida,
+    notificar_paciente_en_sala,
+)
 from apps.auditoria.services import registrar_log_auditoria
 from apps.auditoria.models import LogAuditoria
 from apps.usuarios.email_service import enviar_ticket_cita_email, enviar_correo_verificacion
@@ -1367,6 +1372,7 @@ def api_citas_emitir(request):
                 descripcion=descripcion_log,
                 metadatos={'codigo_cita': codigo_cita, 'ficha': numero_ficha, 'paciente_id': paciente.id, 'medico_id': medico.id}
             )
+            notificar_cita_emitida(nueva_cita)
 
         # Envío de correo FUERA de la transacción atómica para no bloquear registros por latencia de red SMTP
         email_enviado = False
@@ -1545,6 +1551,7 @@ def cita_verificar_qr_view(request, codigo_cita):
                 descripcion=f"Confirmó la llegada a sala de espera de Ficha #{cita.numero_ficha:02d} ({cita.codigo_cita})",
                 metadatos={'codigo_cita': cita.codigo_cita, 'hora_llegada': cita.fecha_confirmacion_llegada.isoformat()}
             )
+            notificar_paciente_en_sala(cita)
             messages.success(request, f'¡Llegada confirmada! El paciente de la Ficha #{cita.numero_ficha:02d} está ahora en Sala de Espera.')
             return redirect(url_qr_segura)
 
@@ -1877,6 +1884,7 @@ def api_cita_cancelar(request, codigo_cita):
         descripcion=f"Canceló Ficha #{cita.numero_ficha:02d} ({cita.codigo_cita}). Motivo: {motivo}",
         metadatos={'codigo_cita': cita.codigo_cita, 'motivo': motivo}
     )
+    notificar_cita_cancelada(cita, motivo=motivo)
 
     return JsonResponse({'ok': True, 'mensaje': f'La Ficha Médica #{cita.numero_ficha:02d} ha sido cancelada.'})
 
@@ -1904,6 +1912,7 @@ def api_cita_confirmar_llegada(request, codigo_cita):
         descripcion=f"Confirmó la llegada a Sala de Espera de Ficha #{cita.numero_ficha:02d} ({cita.codigo_cita})",
         metadatos={'codigo_cita': cita.codigo_cita, 'hora_llegada': cita.fecha_confirmacion_llegada.isoformat()}
     )
+    notificar_paciente_en_sala(cita)
 
     return JsonResponse({
         'ok': True,

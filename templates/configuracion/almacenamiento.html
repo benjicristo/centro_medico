@@ -1,0 +1,230 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Almacenamiento y Descargas - Centro Médico Escóbar{% endblock %}
+{% block breadcrumb %}Ajustes / Almacenamiento{% endblock %}
+
+{% block hero_icon %}<i class="fa-solid fa-folder-open"></i>{% endblock %}
+{% block hero_title %}Almacenamiento en el Dispositivo{% endblock %}
+{% block hero_subtitle %}Elige en qué carpeta guardar tus fichas médicas y archivos generados, o usa la carpeta Descargas predeterminada.{% endblock %}
+
+{% block extra_css %}{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto space-y-6">
+
+    <!-- Tarjeta Principal: Carpeta de Destino para Descargas -->
+    <div class="p-6 md:p-8 rounded-[28px] bg-card border border-card shadow-lg transition-all duration-300 space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-card pb-4">
+            <div class="space-y-1">
+                <h2 class="text-lg font-black text-title-custom m-0 flex items-center gap-2.5">
+                    <span class="w-9 h-9 rounded-xl bg-primary-rgba text-primary flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-hard-drive"></i>
+                    </span>
+                    <span>Carpeta de Descargas y Archivos Generados</span>
+                </h2>
+                <p class="text-xs text-muted-custom font-medium m-0">
+                    Las fichas PNG y comprobantes que descargues se guardarán en la ubicación configurada aquí.
+                </p>
+            </div>
+            <span id="storage-mode-badge" class="px-3.5 py-1.5 rounded-full text-[11px] font-black uppercase tracking-wider bg-primary-rgba text-primary border border-primary/20 w-fit shrink-0">
+                Verificando...
+            </span>
+        </div>
+
+        <!-- Estado de Carpeta Actual -->
+        <div class="p-5 rounded-2xl bg-slate-500/5 border border-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-start gap-3.5 min-w-0">
+                <div class="w-12 h-12 rounded-2xl bg-primary-rgba text-primary flex items-center justify-center text-xl shrink-0">
+                    <i id="folder-state-icon" class="fa-solid fa-folder"></i>
+                </div>
+                <div class="min-w-0 space-y-1">
+                    <span class="block text-[10px] font-bold uppercase tracking-wider text-muted-custom">Ubicación Activa en Este Dispositivo</span>
+                    <h3 id="folder-name-label" class="text-sm sm:text-base font-black text-title-custom m-0 truncate">
+                        Carpeta predeterminada del navegador (Descargas)
+                    </h3>
+                    <p id="folder-desc-label" class="text-xs text-subtitle-custom m-0 leading-relaxed">
+                        Si no seleccionas una carpeta específica o tu navegador no lo permite, todo se guarda automáticamente en Descargas.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Aviso de Compatibilidad (para Firefox/Safari o WebViews móviles) -->
+        <div id="fs-unsupported-alert" class="hidden p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-xs text-subtitle-custom flex items-start gap-3">
+            <i class="fa-solid fa-circle-info text-amber-500 text-base mt-0.5 shrink-0"></i>
+            <div>
+                <p class="font-bold text-title-custom m-0">Uso automático de carpeta Descargas</p>
+                <p class="m-0 mt-0.5">
+                    Este navegador o dispositivo no permite elegir carpetas personalizadas desde la web. Todas las fichas PNG, comprobantes y descargas se guardarán directamente en tu carpeta predeterminada de <strong>Descargas</strong>.
+                </p>
+            </div>
+        </div>
+
+        <!-- Botones de Acción -->
+        <div class="flex flex-wrap items-center gap-3 pt-1">
+            <button type="button" id="btn-select-folder" class="btn btn-primary px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-sm flex items-center gap-2 cursor-pointer">
+                <i class="fa-solid fa-folder-plus"></i> Seleccionar Carpeta en Dispositivo
+            </button>
+            <button type="button" id="btn-grant-permission" class="hidden btn btn-outline-primary px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer">
+                <i class="fa-solid fa-shield-check"></i> Reactivar Permiso
+            </button>
+            <button type="button" id="btn-reset-folder" class="hidden btn btn-outline-danger px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer">
+                <i class="fa-solid fa-rotate-left"></i> Usar Carpeta Descargas
+            </button>
+        </div>
+    </div>
+
+    <!-- Tarjeta Secundaria: Espacio Local de la Aplicación (PWA) -->
+    <div class="p-6 md:p-8 rounded-[28px] bg-card border border-card shadow-lg transition-all duration-300 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+                <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0 flex items-center gap-2">
+                    <i class="fa-solid fa-chart-pie text-primary"></i>
+                    <span>Espacio Reservado por el Navegador</span>
+                </h3>
+                <p class="text-xs text-muted-custom m-0 mt-1">
+                    Memoria utilizada localmente por esta aplicación para carga rápida y funcionamiento PWA en este equipo.
+                </p>
+            </div>
+            <span id="quota-badge" class="px-3 py-1 rounded-full text-xs font-extrabold bg-slate-500/10 text-title-custom w-fit">
+                Calculando...
+            </span>
+        </div>
+
+        <div class="w-full h-2.5 rounded-full bg-slate-500/15 overflow-hidden">
+            <div id="quota-bar" class="h-full bg-primary rounded-full transition-all duration-500" style="width: 0%"></div>
+        </div>
+
+        <div class="flex items-center justify-between text-[11px] text-muted-custom font-medium">
+            <span id="quota-used-label">Uso actual: —</span>
+            <a href="{% url 'configuracion_mantenimiento' %}" class="text-primary font-bold hover:underline no-underline flex items-center gap-1">
+                <i class="fa-solid fa-broom"></i> Ir a Optimización para liberar caché
+            </a>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', async function() {
+    const storageApi = window.CentroMedicoStorage;
+    const badgeEl = document.getElementById('storage-mode-badge');
+    const iconEl = document.getElementById('folder-state-icon');
+    const nameEl = document.getElementById('folder-name-label');
+    const descEl = document.getElementById('folder-desc-label');
+    const unsupportedEl = document.getElementById('fs-unsupported-alert');
+    const btnSelect = document.getElementById('btn-select-folder');
+    const btnGrant = document.getElementById('btn-grant-permission');
+    const btnReset = document.getElementById('btn-reset-folder');
+
+    async function refreshFolderUI() {
+        if (!storageApi) return;
+        const state = await storageApi.getFolderState();
+
+        if (!state.supported) {
+            unsupportedEl.classList.remove('hidden');
+            btnSelect.classList.add('hidden');
+            btnGrant.classList.add('hidden');
+            btnReset.classList.add('hidden');
+            badgeEl.textContent = 'Descargas por defecto';
+            iconEl.className = 'fa-solid fa-download';
+            nameEl.textContent = 'Descargas (Carpeta del Navegador)';
+            descEl.textContent = 'Todas tus fichas y comprobantes se descargan en la carpeta Descargas estándar de tu dispositivo.';
+            return;
+        }
+
+        unsupportedEl.classList.add('hidden');
+        btnSelect.classList.remove('hidden');
+
+        if (state.configured) {
+            btnReset.classList.remove('hidden');
+            if (state.permission === 'granted') {
+                badgeEl.textContent = 'Carpeta Personalizada Activa';
+                iconEl.className = 'fa-solid fa-folder-check';
+                nameEl.textContent = state.name;
+                descEl.textContent = 'Autorizada en este dispositivo. Las descargas de fichas y respaldos se guardarán directamente aquí.';
+                btnGrant.classList.add('hidden');
+            } else {
+                badgeEl.textContent = 'Permiso Pendiente';
+                iconEl.className = 'fa-solid fa-folder-lock';
+                nameEl.textContent = state.name;
+                descEl.textContent = 'Tu carpeta está recordada, pero el navegador requiere reconfirmar acceso para escribir nuevos archivos.';
+                btnGrant.classList.remove('hidden');
+            }
+        } else {
+            badgeEl.textContent = 'Descargas por defecto';
+            iconEl.className = 'fa-solid fa-download';
+            nameEl.textContent = 'Carpeta predeterminada del navegador (Descargas)';
+            descEl.textContent = 'Puedes elegir una carpeta personalizada o dejar Descargas como destino automático.';
+            btnGrant.classList.add('hidden');
+            btnReset.classList.add('hidden');
+        }
+    }
+
+    btnSelect?.addEventListener('click', async function() {
+        try {
+            const handle = await storageApi.selectFolder();
+            await refreshFolderUI();
+            Swal.fire({
+                icon: 'success',
+                title: 'Carpeta Configurada',
+                text: `A partir de ahora tus descargas se guardarán en "${handle.name}".`,
+                confirmButtonText: 'Aceptar',
+            });
+        } catch (err) {
+            if (err && err.name === 'AbortError') return;
+            Swal.fire({
+                icon: 'info',
+                title: 'Sin carpeta personalizada',
+                text: err.message || 'Se continuará usando la carpeta Descargas del navegador.',
+                confirmButtonText: 'Entendido',
+            });
+        }
+    });
+
+    btnGrant?.addEventListener('click', async function() {
+        try {
+            const granted = await storageApi.verifyPermission();
+            await refreshFolderUI();
+            if (granted) {
+                Swal.fire({ icon: 'success', title: 'Permiso Restablecido', text: 'La carpeta está lista para recibir descargas.' });
+            }
+        } catch (err) {
+            Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo autorizar el acceso a la carpeta.' });
+        }
+    });
+
+    btnReset?.addEventListener('click', async function() {
+        await storageApi.clearFolder();
+        await refreshFolderUI();
+        Swal.fire({
+            icon: 'success',
+            title: 'Restablecido a Descargas',
+            text: 'Las descargas volverán a guardarse en la carpeta predeterminada del navegador.',
+        });
+    });
+
+    await refreshFolderUI();
+
+    // Estimación real de almacenamiento del navegador
+    if (navigator.storage && navigator.storage.estimate) {
+        try {
+            const est = await navigator.storage.estimate();
+            const usageMb = ((est.usage || 0) / (1024 * 1024)).toFixed(2);
+            const quotaMb = ((est.quota || 0) / (1024 * 1024)).toFixed(0);
+            const pct = est.quota ? Math.min(100, Math.max(1, ((est.usage || 0) / est.quota) * 100)) : 1;
+            document.getElementById('quota-badge').textContent = `${usageMb} MB usados`;
+            document.getElementById('quota-used-label').textContent = `Uso actual: ${usageMb} MB de ${quotaMb} MB disponibles para este sitio`;
+            document.getElementById('quota-bar').style.width = `${pct.toFixed(1)}%`;
+        } catch (e) {
+            document.getElementById('quota-badge').textContent = 'No disponible';
+        }
+    } else {
+        document.getElementById('quota-badge').textContent = 'No disponible';
+    }
+});
+</script>
+{% endblock %}

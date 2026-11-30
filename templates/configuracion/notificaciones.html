@@ -1,176 +1,262 @@
-{% extends 'base.html' %}
+{% extends "base.html" %}
 {% load static %}
 
-{% block title %}Notificaciones - Centro Médico Escóbar{% endblock %}
+{% block title %}Notificaciones del Sistema - Centro Médico Escóbar{% endblock %}
 {% block breadcrumb %}Ajustes / Notificaciones{% endblock %}
 
 {% block hero_icon %}<i class="fa-solid fa-bell"></i>{% endblock %}
-{% block hero_title %}Preferencias de Notificaciones{% endblock %}
-{% block hero_subtitle %}Configura qué alertas y recordatorios deseas recibir en tu cuenta.{% endblock %}
+{% block hero_title %}Notificaciones del Sistema{% endblock %}
+{% block hero_subtitle %}Avisos de fichas generadas, recordatorios de horario de citas y actualizaciones de tu atención.{% endblock %}
+
+{% block extra_css %}{% endblock %}
 
 {% block content %}
 <div class="max-w-4xl mx-auto space-y-6">
-    <div class="p-6 md:p-8 rounded-[28px] bg-card border border-card shadow-lg transition-all duration-300 space-y-6">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-card pb-4">
+
+    <!-- Bandeja de Notificaciones -->
+    <div class="p-6 md:p-8 rounded-[28px] bg-card border border-card shadow-lg transition-all duration-300 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-card pb-4">
             <div class="space-y-1">
-                <h2 class="text-lg md:text-xl font-black text-title-custom m-0 flex items-center gap-2">
-                    <i class="fa-solid fa-sliders text-primary"></i>
-                    <span>Canales y Alertas de tu Portal</span>
+                <h2 class="text-lg font-black text-title-custom m-0 flex items-center gap-2.5">
+                    <span>Centro de Avisos</span>
+                    <span id="inbox-unread-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-primary-rgba text-primary border border-primary/20">
+                        {{ unread_count }} sin leer
+                    </span>
                 </h2>
-                <p class="text-xs text-muted-custom font-medium m-0">
-                    Estas preferencias aplican únicamente a tu usuario ({{ request.user.email }}).
+                <p class="text-xs text-muted-custom m-0">
+                    Aquí recibes avisos cuando se emite una ficha de cita o cuando se acerca la hora de tu consulta.
                 </p>
             </div>
-            <span class="px-3 py-1 rounded-full text-[10px] font-black uppercase bg-primary-rgba text-primary border border-primary/20 w-fit">
-                {{ request.user.get_role_display }}
-            </span>
+
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <button type="button" id="btn-marcar-todas"
+                        class="btn btn-sm btn-outline-primary rounded-xl px-3.5 py-2 text-xs font-bold flex items-center gap-1.5 cursor-pointer {% if unread_count == 0 %}opacity-60{% endif %}">
+                    <i class="fa-solid fa-check-double"></i> Marcar todo leído
+                </button>
+                <button type="button" id="btn-limpiar-leidas"
+                        class="btn btn-sm btn-outline-secondary rounded-xl px-3.5 py-2 text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+                    <i class="fa-solid fa-trash-can"></i> Limpiar leídas
+                </button>
+            </div>
         </div>
 
-        <form id="form-preferencias-notif" method="POST" class="space-y-4">
-            {% csrf_token %}
+        <!-- Filtros -->
+        <div class="flex items-center gap-2 flex-wrap">
+            <a href="{% url 'ajustes_notificaciones' %}?filtro=todas"
+               class="px-4 py-1.5 rounded-full text-xs font-bold no-underline transition-all border {% if filtro_actual != 'no_leidas' %}bg-primary text-white border-primary shadow-sm{% else %}bg-slate-500/5 text-subtitle-custom border-card hover:text-primary{% endif %}">
+                Todas ({{ total_count }})
+            </a>
+            <a href="{% url 'ajustes_notificaciones' %}?filtro=no_leidas"
+               class="px-4 py-1.5 rounded-full text-xs font-bold no-underline transition-all border {% if filtro_actual == 'no_leidas' %}bg-primary text-white border-primary shadow-sm{% else %}bg-slate-500/5 text-subtitle-custom border-card hover:text-primary{% endif %}">
+                Sin leer ({{ unread_count }})
+            </a>
+        </div>
 
-            <!-- Opción 1 -->
-            <label class="p-4 rounded-2xl border border-card bg-slate-500/5 hover:border-primary/40 transition-all flex items-center justify-between gap-4 cursor-pointer">
+        <!-- Listado -->
+        {% if notificaciones %}
+        <div id="notificaciones-lista" class="space-y-3">
+            {% for n in notificaciones %}
+            <div data-notif-id="{{ n.id }}"
+                 class="notif-item p-4 rounded-2xl border transition-all duration-200 flex flex-col sm:flex-row sm:items-start justify-between gap-4 {% if not n.leida %}bg-primary-rgba border-primary/30 shadow-xs{% else %}bg-slate-500/5 border-card opacity-85{% endif %}">
                 <div class="flex items-start gap-3.5 min-w-0">
-                    <div class="w-10 h-10 rounded-xl bg-primary-rgba text-primary flex items-center justify-center text-base shrink-0">
-                        <i class="fa-solid fa-envelope-open-text"></i>
+                    <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-sm {% if n.tipo == 'RECORDATORIO' %}bg-amber-500/15 text-amber-600 dark:text-amber-400{% elif n.tipo == 'FICHA' %}bg-primary/15 text-primary{% elif n.tipo == 'CITA' %}bg-emerald-500/15 text-emerald-600 dark:text-emerald-400{% else %}bg-slate-500/15 text-subtitle-custom{% endif %}">
+                        {% if n.tipo == 'RECORDATORIO' %}
+                            <i class="fa-solid fa-clock"></i>
+                        {% elif n.tipo == 'FICHA' %}
+                            <i class="fa-solid fa-ticket"></i>
+                        {% elif n.tipo == 'CITA' %}
+                            <i class="fa-solid fa-calendar-check"></i>
+                        {% else %}
+                            <i class="fa-solid fa-bell"></i>
+                        {% endif %}
                     </div>
-                    <div class="space-y-0.5">
-                        <span class="block text-sm font-extrabold text-title-custom">
-                            {% if es_paciente %}Recordatorios y Tickets de Citas por Correo{% else %}Notificaciones de Citas y Movimientos por Correo{% endif %}
-                        </span>
-                        <span class="block text-xs text-muted-custom">
-                            Recibe confirmación al emitir, reprogramar o cancelar una ficha médica.
-                        </span>
+
+                    <div class="min-w-0 space-y-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-card border border-card text-primary">
+                                {{ n.get_tipo_display }}
+                            </span>
+                            {% if not n.leida %}
+                                <span class="notif-new-pill inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-primary text-white">
+                                    Nueva
+                                </span>
+                            {% endif %}
+                            <span class="text-[11px] font-semibold text-muted-custom">
+                                {{ n.fecha_creacion|date:"d/m/Y H:i" }}
+                            </span>
+                        </div>
+                        <h3 class="text-sm font-black text-title-custom m-0">{{ n.titulo }}</h3>
+                        <p class="text-xs text-subtitle-custom m-0 leading-relaxed">{{ n.mensaje }}</p>
                     </div>
                 </div>
-                <input type="checkbox" name="notificar_correo_citas" id="chk-correo-citas"
-                       {% if preferencias.notificar_correo_citas %}checked{% endif %}
-                       class="form-check-input w-5 h-5 accent-primary shrink-0 cursor-pointer">
-            </label>
 
-            <!-- Opción 2 -->
-            <label class="p-4 rounded-2xl border border-card bg-slate-500/5 hover:border-primary/40 transition-all flex items-center justify-between gap-4 cursor-pointer">
-                <div class="flex items-start gap-3.5 min-w-0">
-                    <div class="w-10 h-10 rounded-xl bg-primary-rgba text-primary flex items-center justify-center text-base shrink-0">
-                        <i class="fa-solid fa-bullhorn"></i>
-                    </div>
-                    <div class="space-y-0.5">
-                        <span class="block text-sm font-extrabold text-title-custom">Avisos Institucionales y Campañas de Salud</span>
-                        <span class="block text-xs text-muted-custom">
-                            Información sobre campañas preventivas, jornadas médicas y horarios especiales.
-                        </span>
-                    </div>
+                <div class="flex items-center gap-2 shrink-0 sm:pt-1">
+                    {% if n.url_accion %}
+                    <a href="{{ n.url_accion }}" class="btn btn-sm btn-primary rounded-xl px-3 py-1.5 text-xs font-bold flex items-center gap-1.5 no-underline">
+                        <i class="fa-solid fa-receipt"></i> Ver Ficha
+                    </a>
+                    {% endif %}
+                    {% if not n.leida %}
+                    <button type="button"
+                            class="btn-mark-read btn btn-sm btn-outline-primary rounded-xl px-3 py-1.5 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                            data-id="{{ n.id }}">
+                        <i class="fa-solid fa-check"></i> Leída
+                    </button>
+                    {% endif %}
                 </div>
-                <input type="checkbox" name="notificar_campanas" id="chk-campanas"
-                       {% if preferencias.notificar_campanas %}checked{% endif %}
-                       class="form-check-input w-5 h-5 accent-primary shrink-0 cursor-pointer">
-            </label>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="p-8 rounded-2xl bg-slate-500/5 border border-dashed border-card text-center space-y-2">
+            <div class="w-12 h-12 mx-auto rounded-2xl bg-primary-rgba text-primary flex items-center justify-center text-xl">
+                <i class="fa-regular fa-bell-slash"></i>
+            </div>
+            <h3 class="text-sm font-black text-title-custom m-0">
+                {% if filtro_actual == 'no_leidas' %}No tienes notificaciones sin leer{% else %}Tu bandeja de notificaciones está al día{% endif %}
+            </h3>
+            <p class="text-xs text-muted-custom m-0 max-w-md mx-auto">
+                Cuando se emita una ficha de cita médica, se confirme tu llegada o esté próxima tu hora de atención, recibirás el aviso aquí.
+            </p>
+        </div>
+        {% endif %}
+    </div>
 
-            <!-- Opción 3 -->
-            <label class="p-4 rounded-2xl border border-card bg-slate-500/5 hover:border-primary/40 transition-all flex items-center justify-between gap-4 cursor-pointer">
-                <div class="flex items-start gap-3.5 min-w-0">
-                    <div class="w-10 h-10 rounded-xl bg-primary-rgba text-primary flex items-center justify-center text-base shrink-0">
-                        <i class="fa-solid fa-volume-high"></i>
-                    </div>
-                    <div class="space-y-0.5">
-                        <span class="block text-sm font-extrabold text-title-custom">Alertas Visuales y Sonoras en Pantalla</span>
-                        <span class="block text-xs text-muted-custom">
-                            Avisos interactivos dentro del panel ante cambios de turno o confirmaciones rápidas.
-                        </span>
-                    </div>
-                </div>
-                <input type="checkbox" name="alertas_sonoras" id="chk-sonoras"
-                       {% if preferencias.alertas_sonoras %}checked{% endif %}
-                       class="form-check-input w-5 h-5 accent-primary shrink-0 cursor-pointer">
-            </label>
-
-            <!-- Opción 4 -->
-            <label class="p-4 rounded-2xl border border-card bg-slate-500/5 hover:border-primary/40 transition-all flex items-center justify-between gap-4 cursor-pointer">
-                <div class="flex items-start gap-3.5 min-w-0">
-                    <div class="w-10 h-10 rounded-xl bg-primary-rgba text-primary flex items-center justify-center text-base shrink-0">
-                        <i class="fa-solid fa-calendar-week"></i>
-                    </div>
-                    <div class="space-y-0.5">
-                        <span class="block text-sm font-extrabold text-title-custom">
-                            {% if es_paciente %}Resumen Semanal de Mis Citas{% else %}Resumen Diario de Agenda{% endif %}
-                        </span>
-                        <span class="block text-xs text-muted-custom">
-                            Consolidado automático de atenciones programadas y pendientes.
-                        </span>
-                    </div>
-                </div>
-                <input type="checkbox" name="resumen_diario" id="chk-resumen"
-                       {% if preferencias.resumen_diario %}checked{% endif %}
-                       class="form-check-input w-5 h-5 accent-primary shrink-0 cursor-pointer">
-            </label>
-
-            <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-card">
-                <span class="text-[11px] text-muted-custom font-semibold">
-                    Última actualización: {{ preferencias.fecha_actualizacion|date:"d/m/Y H:i" }}
+    <!-- Preferencias Secundarias (Compacto / Plegable) -->
+    <details class="p-6 rounded-[28px] bg-card border border-card shadow-sm group">
+        <summary class="list-none flex items-center justify-between cursor-pointer select-none">
+            <div class="flex items-center gap-3">
+                <span class="w-9 h-9 rounded-xl bg-primary-rgba text-primary flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-sliders"></i>
                 </span>
-                <button type="submit" id="btn-guardar-notif" class="w-full sm:w-auto btn btn-primary px-6 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-sm flex items-center justify-center gap-2">
-                    <i class="fa-solid fa-floppy-disk"></i>
-                    <span>Guardar Preferencias</span>
+                <div>
+                    <h3 class="text-sm font-black text-title-custom m-0">Preferencias de Envío y Alertas</h3>
+                    <p class="text-xs text-muted-custom m-0">Configura correo electrónico y sonido para tus avisos.</p>
+                </div>
+            </div>
+            <i class="fa-solid fa-chevron-down text-muted-custom transition-transform group-open:rotate-180"></i>
+        </summary>
+
+        <form id="form-preferencias-notif" method="POST" class="mt-5 pt-4 border-t border-card space-y-3">
+            {% csrf_token %}
+            <label class="p-3.5 rounded-2xl bg-slate-500/5 border border-card flex items-center justify-between gap-3 cursor-pointer">
+                <div>
+                    <span class="block text-xs font-extrabold text-title-custom">Comprobantes y Recordatorios por Correo</span>
+                    <span class="block text-[11px] text-muted-custom">Recibir respaldo en tu correo electrónico cuando se emita o reprograme una ficha.</span>
+                </div>
+                <input type="checkbox" name="notificar_correo_citas" class="form-check-input h-5 w-9 cursor-pointer" {% if preferencias.notificar_correo_citas %}checked{% endif %}>
+            </label>
+
+            <label class="p-3.5 rounded-2xl bg-slate-500/5 border border-card flex items-center justify-between gap-3 cursor-pointer">
+                <div>
+                    <span class="block text-xs font-extrabold text-title-custom">Alertas Sonoras en Pantalla</span>
+                    <span class="block text-[11px] text-muted-custom">Emitir aviso sonoro en llamados de consultorio o eventos urgentes.</span>
+                </div>
+                <input type="checkbox" name="alertas_sonoras" class="form-check-input h-5 w-9 cursor-pointer" {% if preferencias.alertas_sonoras %}checked{% endif %}>
+            </label>
+
+            <label class="p-3.5 rounded-2xl bg-slate-500/5 border border-card flex items-center justify-between gap-3 cursor-pointer">
+                <div>
+                    <span class="block text-xs font-extrabold text-title-custom">Avisos y Campañas Institucionales</span>
+                    <span class="block text-[11px] text-muted-custom">Comunicados de nuevos horarios y campañas de salud.</span>
+                </div>
+                <input type="checkbox" name="notificar_campanas" class="form-check-input h-5 w-9 cursor-pointer" {% if preferencias.notificar_campanas %}checked{% endif %}>
+            </label>
+
+            {% if not es_paciente %}
+            <label class="p-3.5 rounded-2xl bg-slate-500/5 border border-card flex items-center justify-between gap-3 cursor-pointer">
+                <div>
+                    <span class="block text-xs font-extrabold text-title-custom">Resumen Diario de Agenda</span>
+                    <span class="block text-[11px] text-muted-custom">Recibir resumen de tus citas programadas al iniciar la jornada.</span>
+                </div>
+                <input type="checkbox" name="resumen_diario" class="form-check-input h-5 w-9 cursor-pointer" {% if preferencias.resumen_diario %}checked{% endif %}>
+            </label>
+            {% endif %}
+
+            <div class="flex justify-end pt-1">
+                <button type="submit" class="btn btn-primary px-5 py-2 rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer">
+                    <i class="fa-solid fa-floppy-disk mr-1"></i> Guardar Preferencias
                 </button>
             </div>
         </form>
-    </div>
+    </details>
+
 </div>
 {% endblock %}
 
 {% block extra_js %}
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    const form = document.getElementById('form-preferencias-notif');
-    if (!form) return;
+    const endpoint = "{% url 'ajustes_notificaciones' %}";
+    const csrfToken = document.querySelector('#form-preferencias-notif [name=csrfmiddlewaretoken]')?.value || '';
 
-    form.addEventListener('submit', async function(e) {
-        e.preventDefault();
-        const btn = document.getElementById('btn-guardar-notif');
-        const originalHtml = btn.innerHTML;
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Guardando...';
+    async function postJson(body) {
+        const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken,
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            body: JSON.stringify(body),
+        });
+        return await res.json();
+    }
 
-        try {
-            const payload = {
-                notificar_correo_citas: document.getElementById('chk-correo-citas').checked,
-                notificar_campanas: document.getElementById('chk-campanas').checked,
-                alertas_sonoras: document.getElementById('chk-sonoras').checked,
-                resumen_diario: document.getElementById('chk-resumen').checked,
-            };
-            const resp = await fetch("{% url 'ajustes_notificaciones' %}", {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRFToken': '{{ csrf_token }}'
-                },
-                body: JSON.stringify(payload)
-            });
-            const data = await resp.json();
-            if (resp.ok && data.ok) {
-                Swal.fire({
-                    icon: 'success',
-                    title: 'Preferencias Guardadas',
-                    text: data.mensaje,
-                    confirmButtonColor: 'var(--primary)',
-                    customClass: { popup: 'rounded-[24px]' }
-                });
-            } else {
-                throw new Error(data.mensaje || 'No se pudo guardar.');
+    document.querySelectorAll('.btn-mark-read').forEach(btn => {
+        btn.addEventListener('click', async function() {
+            const id = this.dataset.id;
+            const data = await postJson({ accion: 'marcar_leida', notificacion_id: id });
+            if (data.ok) {
+                const row = this.closest('.notif-item');
+                if (row) {
+                    row.classList.remove('bg-primary-rgba', 'border-primary/30');
+                    row.classList.add('bg-slate-500/5', 'border-card', 'opacity-85');
+                    row.querySelector('.notif-new-pill')?.remove();
+                }
+                this.remove();
+                const badge = document.getElementById('inbox-unread-badge');
+                if (badge) badge.textContent = `${data.data.unread_count} sin leer`;
+                const sideBadge = document.getElementById('sidebar-notif-badge');
+                if (sideBadge) {
+                    if (data.data.unread_count > 0) sideBadge.textContent = data.data.unread_count;
+                    else sideBadge.remove();
+                }
             }
-        } catch (err) {
-            Swal.fire({
-                icon: 'error',
-                title: 'Error',
-                text: err.message || 'No se pudieron actualizar las preferencias.',
-                confirmButtonColor: 'var(--primary)',
-                customClass: { popup: 'rounded-[24px]' }
-            });
-        } finally {
-            btn.disabled = false;
-            btn.innerHTML = originalHtml;
+        });
+    });
+
+    document.getElementById('btn-marcar-todas')?.addEventListener('click', async function() {
+        const data = await postJson({ accion: 'marcar_todas' });
+        if (data.ok) {
+            Swal.fire({ icon: 'success', title: 'Listo', text: data.mensaje, timer: 1400, showConfirmButton: false })
+                .then(() => window.location.reload());
         }
+    });
+
+    document.getElementById('btn-limpiar-leidas')?.addEventListener('click', async function() {
+        const data = await postJson({ accion: 'eliminar_leidas' });
+        if (data.ok) {
+            Swal.fire({ icon: 'success', title: 'Bandeja limpia', text: data.mensaje, timer: 1400, showConfirmButton: false })
+                .then(() => window.location.reload());
+        }
+    });
+
+    const formPref = document.getElementById('form-preferencias-notif');
+    formPref?.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const payload = {
+            notificar_correo_citas: !!formPref.querySelector('[name=notificar_correo_citas]')?.checked,
+            notificar_campanas: !!formPref.querySelector('[name=notificar_campanas]')?.checked,
+            alertas_sonoras: !!formPref.querySelector('[name=alertas_sonoras]')?.checked,
+            resumen_diario: !!formPref.querySelector('[name=resumen_diario]')?.checked,
+        };
+        const data = await postJson(payload);
+        Swal.fire({
+            icon: data.ok ? 'success' : 'error',
+            title: data.ok ? 'Guardado' : 'Error',
+            text: data.mensaje || 'Preferencias actualizadas.',
+        });
     });
 });
 </script>

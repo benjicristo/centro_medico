@@ -349,3 +349,77 @@ class PreferenciaUsuario(models.Model):
 
     def __str__(self):
         return f"Preferencias de {self.user.email}"
+
+
+class NotificacionUsuario(models.Model):
+    """Bandeja personal de notificaciones del sistema (fichas emitidas, recordatorios y estado de citas)."""
+
+    class Tipos(models.TextChoices):
+        FICHA = 'FICHA', 'Ficha Generada'
+        RECORDATORIO = 'RECORDATORIO', 'Recordatorio de Cita'
+        CITA = 'CITA', 'Estado de Cita'
+        SISTEMA = 'SISTEMA', 'Aviso del Sistema'
+
+    id = models.BigAutoField(primary_key=True, db_column='idNotificacionUsuario')
+    user = models.ForeignKey(
+        CustomUser,
+        on_delete=models.CASCADE,
+        related_name='notificaciones',
+        db_column='idUsuario',
+    )
+    tipo = models.CharField(
+        'Tipo',
+        max_length=20,
+        choices=Tipos.choices,
+        default=Tipos.SISTEMA,
+        db_column='tipo',
+    )
+    titulo = models.CharField('Título', max_length=160, db_column='titulo')
+    mensaje = models.TextField('Mensaje', db_column='mensaje')
+    codigo_referencia = models.CharField(
+        'Código de Referencia',
+        max_length=100,
+        blank=True,
+        null=True,
+        db_index=True,
+        db_column='codigoReferencia',
+    )
+    url_accion = models.CharField(
+        'Enlace de Acción',
+        max_length=255,
+        blank=True,
+        null=True,
+        db_column='urlAccion',
+    )
+    leida = models.BooleanField('Leída', default=False, db_index=True, db_column='leida')
+    fecha_creacion = models.DateTimeField(
+        'Fecha de Creación',
+        default=timezone.now,
+        db_index=True,
+        db_column='fechaCreacion',
+    )
+    fecha_lectura = models.DateTimeField(
+        'Fecha de Lectura',
+        blank=True,
+        null=True,
+        db_column='fechaLectura',
+    )
+
+    class Meta:
+        db_table = 'tblNotificacionUsuario'
+        verbose_name = 'Notificación de Usuario'
+        verbose_name_plural = 'Notificaciones de Usuarios'
+        ordering = ['-fecha_creacion']
+        indexes = [
+            models.Index(fields=['user', 'leida', '-fecha_creacion'], name='idx_notif_user_leida_fecha'),
+        ]
+
+    def marcar_leida(self):
+        if not self.leida:
+            self.leida = True
+            self.fecha_lectura = timezone.now()
+            self.save(update_fields=['leida', 'fecha_lectura'])
+
+    def __str__(self):
+        return f"[{self.tipo}] {self.user.email}: {self.titulo}"
+

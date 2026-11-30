@@ -19,7 +19,7 @@
             <a href="{% url 'citas_programadas' %}" class="btn btn-sm btn-outline-primary px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5">
                 <i class="fa-solid fa-clock-rotate-left"></i> Ver Citas Programadas
             </a>
-            <a href="{% url 'cita_ticket_png' cita.codigo_cita %}" download class="btn btn-sm btn-outline-success px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm hover:scale-105 active:scale-95 transition-all">
+            <a href="{% url 'cita_ticket_png' cita.codigo_cita %}" download="Ficha_{{ cita.codigo_cita }}.png" data-cm-folder-download class="btn btn-sm btn-outline-success px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm hover:scale-105 active:scale-95 transition-all">
                 <i class="fa-solid fa-file-image"></i> Descargar PNG
             </a>
             <button type="button" onclick="imprimirTicketTermico()" class="btn btn-sm btn-primary px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider shadow-md shadow-primary/20 flex items-center gap-1.5 cursor-pointer hover:scale-105 active:scale-95 transition-all">

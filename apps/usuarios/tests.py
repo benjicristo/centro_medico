@@ -653,6 +653,7 @@ class AjustesVsConfiguracionTests(TestCase):
         rutas_ajustes = [
             'configuracion_diseno',
             'configuracion_mantenimiento',
+            'ajustes_almacenamiento',
             'ajustes_notificaciones',
             'ajustes_acerca',
         ]
@@ -666,50 +667,87 @@ class AjustesVsConfiguracionTests(TestCase):
                     f"El rol {role_code} debería poder acceder a {route_name}",
                 )
 
-    def test_mi_perfil_get_and_post_updates_contact_and_password(self):
+    def test_mi_perfil_reutiliza_detalle_usuario_existente(self):
         pac = self.roles_usuarios['pac']
         self.client.force_login(pac)
 
-        res_get = self.client.get(reverse('mi_perfil'))
-        self.assertEqual(res_get.status_code, 200)
-        self.assertContains(res_get, 'Paciente')
+        res = self.client.get(reverse('mi_perfil'))
+        self.assertEqual(res.status_code, 200)
+        self.assertTemplateUsed(res, 'usuarios/detalle.html')
+        self.assertTrue(res.context['es_mi_perfil'])
+        self.assertFalse(res.context['puede_editar_ficha'])
+        self.assertContains(res, 'Ficha Oficial del Paciente')
+        self.assertContains(res, 'Volver al Panel')
+        self.assertNotContains(res, 'Editar Ficha')
 
-        res_post = self.client.post(
-            reverse('mi_perfil'),
-            {
-                'telefono_principal': '79988776',
-                'telefono_secundario': '22112233',
-                'departamento_residencia': 'LP',
-                'direccion_residencia': 'Sopocachi Calle 4',
-                'emergencia_nombres': 'Ana Prueba',
-                'emergencia_parentesco': 'Madre',
-                'emergencia_telefono': '71234567',
-                'password_actual': 'password123',
-                'nueva_password': 'nuevaPassword2026',
-                'confirmar_password': 'nuevaPassword2026',
-            },
-        )
-        self.assertRedirects(res_post, reverse('mi_perfil'))
+    def test_ajustes_almacenamiento_renders_device_folder_picker(self):
+        self.client.force_login(self.roles_usuarios['pac'])
+        res = self.client.get(reverse('ajustes_almacenamiento'))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, 'Carpeta de Descargas y Archivos Generados')
+        self.assertContains(res, 'Seleccionar Carpeta en Dispositivo')
 
-        self.pac_persona.refresh_from_db()
-        pac.refresh_from_db()
-        self.assertEqual(self.pac_persona.telefono_principal, '79988776')
-        self.assertEqual(self.pac_persona.direccion_residencia, 'Sopocachi Calle 4')
-        self.assertEqual(self.pac_persona.contacto_emergencia.nombres, 'Ana Prueba')
-        self.assertTrue(pac.check_password('nuevaPassword2026'))
-
-        # La sesión debe seguir activa tras update_session_auth_hash
-        res_after = self.client.get(reverse('mi_perfil'))
-        self.assertEqual(res_after.status_code, 200)
-
-    def test_ajustes_notificaciones_json_persists_preferences(self):
+    def test_ajustes_notificaciones_inbox_reminders_and_preferences(self):
         import json
-        from apps.usuarios.models import PreferenciaUsuario
+        from datetime import timedelta
+        from apps.clinica.models import CitaMedica
+        from apps.usuarios.models import PreferenciaUsuario, NotificacionUsuario
+        from apps.usuarios.notifications import notificar_cita_emitida
 
         pac = self.roles_usuarios['pac']
-        self.client.force_login(pac)
+        med = self.roles_usuarios['medico']
+        ahora_local = timezone.localtime(timezone.now())
+        en_una_hora = ahora_local + timedelta(minutes=45)
+        cita = CitaMedica.objects.create(
+            codigo_cita='FCH-TEST-NOTIF-01',
+            numero_ficha=1,
+            paciente=pac,
+            medico=med,
+            fecha=en_una_hora.date(),
+            hora_inicio=en_una_hora.time(),
+            hora_fin=(en_una_hora + timedelta(minutes=20)).time(),
+        )
+        notificar_cita_emitida(cita)
 
-        res = self.client.post(
+        self.client.force_login(pac)
+        res_get = self.client.get(reverse('ajustes_notificaciones'))
+        self.assertEqual(res_get.status_code, 200)
+        self.assertContains(res_get, 'Se generó su Ficha Médica #01')
+
+        notif = NotificacionUsuario.objects.filter(user=pac).first()
+        self.assertIsNotNone(notif)
+        self.assertFalse(notif.leida)
+
+        # Marcar una notificación como leída vía JSON
+        res_read = self.client.post(
+            reverse('ajustes_notificaciones'),
+            data=json.dumps({'accion': 'marcar_leida', 'notificacion_id': notif.id}),
+            content_type='application/json',
+        )
+        self.assertEqual(res_read.status_code, 200)
+        self.assertTrue(res_read.json()['ok'])
+        notif.refresh_from_db()
+        self.assertTrue(notif.leida)
+
+        # Marcar todas y limpiar leídas
+        res_all = self.client.post(
+            reverse('ajustes_notificaciones'),
+            data=json.dumps({'accion': 'marcar_todas'}),
+            content_type='application/json',
+        )
+        self.assertEqual(res_all.status_code, 200)
+        self.assertEqual(res_all.json()['data']['unread_count'], 0)
+
+        res_clean = self.client.post(
+            reverse('ajustes_notificaciones'),
+            data=json.dumps({'accion': 'eliminar_leidas'}),
+            content_type='application/json',
+        )
+        self.assertEqual(res_clean.status_code, 200)
+        self.assertEqual(NotificacionUsuario.objects.filter(user=pac).count(), 0)
+
+        # Preferencias de aviso (compatibilidad)
+        res_pref = self.client.post(
             reverse('ajustes_notificaciones'),
             data=json.dumps({
                 'notificar_correo_citas': False,
@@ -719,8 +757,8 @@ class AjustesVsConfiguracionTests(TestCase):
             }),
             content_type='application/json',
         )
-        self.assertEqual(res.status_code, 200)
-        payload = res.json()
+        self.assertEqual(res_pref.status_code, 200)
+        payload = res_pref.json()
         self.assertTrue(payload['ok'])
         self.assertFalse(payload['data']['notificar_correo_citas'])
         self.assertTrue(payload['data']['resumen_diario'])
@@ -730,16 +768,18 @@ class AjustesVsConfiguracionTests(TestCase):
         self.assertFalse(pref.alertas_sonoras)
         self.assertTrue(pref.resumen_diario)
 
-    def test_mantenimiento_hides_admin_purge_from_paciente_and_exposes_to_admin(self):
+    def test_mantenimiento_only_optimization_and_admin_guard(self):
         self.client.force_login(self.roles_usuarios['pac'])
         res_pac = self.client.get(reverse('configuracion_mantenimiento'))
         self.assertEqual(res_pac.status_code, 200)
         self.assertFalse(res_pac.context['es_admin'])
+        self.assertNotIn('comprobantes_recientes', res_pac.context)
 
         self.client.force_login(self.roles_usuarios['admin'])
         res_admin = self.client.get(reverse('configuracion_mantenimiento'))
         self.assertEqual(res_admin.status_code, 200)
         self.assertTrue(res_admin.context['es_admin'])
+        self.assertNotIn('comprobantes_recientes', res_admin.context)
 
     def test_configuracion_sistema_only_admin_and_sidebar_separation(self):
         rutas_admin = [
@@ -762,6 +802,7 @@ class AjustesVsConfiguracionTests(TestCase):
 
         res_pac_view = self.client.get(reverse('configuracion_diseno'))
         self.assertContains(res_pac_view, 'Ajustes')
+        self.assertContains(res_pac_view, 'Almacenamiento')
         self.assertContains(res_pac_view, 'Acerca del Sistema')
         self.assertNotContains(res_pac_view, 'Configuración del Sistema')
 

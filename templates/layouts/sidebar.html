@@ -105,6 +105,44 @@
             </div>
         </div>
         {% endif %}
+
+        <!-- Categoría Desplegable: AJUSTES PERSONALES (Todos los Roles y Pacientes) -->
+        {% if user.is_authenticated %}
+        <div class="sidebar-dropdown">
+            <button type="button" class="sidebar-dropdown-toggle w-full flex items-center justify-between sidebar-link m3-nav-item px-4 py-3 text-sm font-bold transition-all duration-200 whitespace-nowrap" 
+                    data-bs-toggle="collapse" data-bs-target="#menu-ajustes" aria-expanded="false">
+                <span class="flex items-center gap-3 truncate">
+                    <i class="fa-solid fa-gears text-base"></i>
+                    <span>Ajustes</span>
+                </span>
+                <i class="fa-solid fa-chevron-down text-[10px] transition-transform duration-200 arrow-icon"></i>
+            </button>
+            <div id="menu-ajustes" class="collapse px-1 mt-1 space-y-1 border-l-2 border-primary/20 ml-3.5">
+                <a href="{% url 'mi_perfil' %}" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Mi Perfil">
+                    <i class="fa-solid fa-id-card mr-1.5"></i> Mi Perfil
+                </a>
+                <a href="{% url 'configuracion_diseno' %}" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Apariencia Visual">
+                    <i class="fa-solid fa-palette mr-1.5"></i> Apariencia Visual
+                </a>
+                <a href="{% url 'configuracion_mantenimiento' %}" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Optimización del Sistema">
+                    <i class="fa-solid fa-broom mr-1.5"></i> Optimización
+                </a>
+                <a href="{% url 'ajustes_almacenamiento' %}" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Carpeta de Almacenamiento y Descargas">
+                    <i class="fa-solid fa-folder-open mr-1.5"></i> Almacenamiento
+                </a>
+                <a href="{% url 'ajustes_notificaciones' %}" class="sidebar-sublink flex items-center justify-between py-1.5 pl-2.5 pr-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Notificaciones">
+                    <span><i class="fa-solid fa-bell mr-1.5"></i> Notificaciones</span>
+                    {% if notificaciones_no_leidas > 0 %}
+                    <span id="sidebar-notif-badge" class="px-1.5 py-0.5 rounded-full text-[9px] font-black bg-primary text-white leading-none">{{ notificaciones_no_leidas }}</span>
+                    {% endif %}
+                </a>
+                <a href="{% url 'ajustes_acerca' %}" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Acerca del Sistema">
+                    <i class="fa-solid fa-circle-info mr-1.5"></i> Acerca del Sistema
+                </a>
+            </div>
+        </div>
+        {% endif %}
+
         <!-- Categoría Desplegable: CONFIGURACIÓN DEL SISTEMA (Solo ADMIN) -->
         {% if user.role == 'ADMIN' or user.is_superuser %}
         <div class="sidebar-dropdown">
@@ -128,37 +166,6 @@
                 </a>
                 <a href="{% url 'panel_respaldos' %}" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Copias de Seguridad">
                     <i class="fa-solid fa-database mr-1.5"></i> Copias de Seguridad
-                </a>
-            </div>
-        </div>
-        {% endif %}
-
-        <!-- Categoría Desplegable: AJUSTES PERSONALES (Todos los Roles y Pacientes) -->
-        {% if user.is_authenticated %}
-        <div class="sidebar-dropdown">
-            <button type="button" class="sidebar-dropdown-toggle w-full flex items-center justify-between sidebar-link m3-nav-item px-4 py-3 text-sm font-bold transition-all duration-200 whitespace-nowrap" 
-                    data-bs-toggle="collapse" data-bs-target="#menu-ajustes" aria-expanded="false">
-                <span class="flex items-center gap-3 truncate">
-                    <i class="fa-solid fa-gears text-base"></i>
-                    <span>Ajustes</span>
-                </span>
-                <i class="fa-solid fa-chevron-down text-[10px] transition-transform duration-200 arrow-icon"></i>
-            </button>
-            <div id="menu-ajustes" class="collapse px-1 mt-1 space-y-1 border-l-2 border-primary/20 ml-3.5">
-                <a href="{% url 'mi_perfil' %}" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Mi Perfil">
-                    <i class="fa-solid fa-id-card mr-1.5"></i> Mi Perfil
-                </a>
-                <a href="{% url 'configuracion_diseno' %}" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Apariencia Visual">
-                    <i class="fa-solid fa-palette mr-1.5"></i> Apariencia Visual
-                </a>
-                <a href="{% url 'configuracion_mantenimiento' %}" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Almacenamiento y Optimización">
-                    <i class="fa-solid fa-broom mr-1.5"></i> Almacenamiento
-                </a>
-                <a href="{% url 'ajustes_notificaciones' %}" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Notificaciones">
-                    <i class="fa-solid fa-bell mr-1.5"></i> Notificaciones
-                </a>
-                <a href="{% url 'ajustes_acerca' %}" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Acerca del Sistema">
-                    <i class="fa-solid fa-circle-info mr-1.5"></i> Acerca del Sistema
                 </a>
             </div>
         </div>

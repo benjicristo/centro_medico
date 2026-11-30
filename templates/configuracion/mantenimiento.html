@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Almacenamiento y Optimización - Centro Médico Escóbar{% endblock %}
-{% block breadcrumb %}Ajustes / Almacenamiento y Optimización{% endblock %}
+{% block title %}Optimización del Sistema - Centro Médico Escóbar{% endblock %}
+{% block breadcrumb %}Ajustes / Optimización{% endblock %}
 
 {% block hero_icon %}<i class="fa-solid fa-broom"></i>{% endblock %}
-{% block hero_title %}Almacenamiento y Optimización{% endblock %}
-{% block hero_subtitle %}Gestión de caché local, descargas recientes de comprobantes y rendimiento de tu navegador.{% endblock %}
+{% block hero_title %}Optimización del Sistema{% endblock %}
+{% block hero_subtitle %}Limpieza de archivos temporales, actualización de estilos y sincronización de caché local en tu navegador.{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -231,64 +231,6 @@
 
         </div>
 
-    </div>
-
-    <!-- Sección de Almacenamiento Local y Comprobantes Recientes -->
-    <div class="mt-6 p-6 md:p-8 rounded-[28px] bg-card border border-card shadow-lg space-y-5">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-card pb-4">
-            <div class="space-y-1">
-                <h3 class="text-base font-black text-title-custom m-0 flex items-center gap-2">
-                    <i class="fa-solid fa-folder-arrow-down text-primary"></i>
-                    <span>Almacenamiento y Comprobantes Recientes</span>
-                </h3>
-                <p class="text-xs text-muted-custom font-medium m-0">
-                    Acceso directo a tus últimas fichas emitidas y comprobantes descargables en PNG.
-                </p>
-            </div>
-            <span id="storage-usage-badge" class="px-3 py-1 rounded-full text-[11px] font-black bg-primary-rgba text-primary border border-primary/20 w-fit">
-                Calculando espacio...
-            </span>
-        </div>
-
-        {% if comprobantes_recientes %}
-        <div class="space-y-2.5">
-            {% for c in comprobantes_recientes %}
-            <div class="p-3.5 rounded-2xl bg-slate-500/5 border border-card flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div class="flex items-center gap-3 min-w-0">
-                    <span class="w-10 h-10 rounded-xl bg-primary-rgba text-primary font-black text-xs flex items-center justify-center shrink-0">
-                        #{{ c.numero_ficha|stringformat:"02d" }}
-                    </span>
-                    <div class="min-w-0">
-                        <span class="block text-xs font-extrabold text-title-custom truncate">
-                            {{ c.especialidad_nombre|default:"Consulta Médica" }} · {{ c.fecha|date:"d/m/Y" }} ({{ c.hora_inicio|time:"H:i" }})
-                        </span>
-                        <span class="block text-[11px] text-muted-custom truncate">
-                            {% if request.user.role == 'PACIENTE' %}
-                                Dr(a). {{ c.medico.persona.get_nombre_completo|default:c.medico.email }} · {{ c.consultorio.nombre|default:"Consultorio" }}
-                            {% else %}
-                                Paciente: {{ c.paciente.persona.get_nombre_completo|default:c.paciente.email }} · Cód: {{ c.codigo_cita }}
-                            {% endif %}
-                        </span>
-                    </div>
-                </div>
-                <div class="flex items-center gap-2 shrink-0">
-                    <a href="{% url 'cita_ticket_view' c.codigo_cita %}" class="btn btn-sm btn-outline-primary rounded-xl px-3 py-1.5 text-xs font-bold flex items-center gap-1.5">
-                        <i class="fa-solid fa-receipt"></i> Ver
-                    </a>
-                    <a href="{% url 'cita_ticket_png' c.codigo_cita %}" download class="btn btn-sm btn-primary rounded-xl px-3 py-1.5 text-xs font-bold flex items-center gap-1.5">
-                        <i class="fa-solid fa-download"></i> PNG
-                    </a>
-                </div>
-            </div>
-            {% endfor %}
-        </div>
-        {% else %}
-        <div class="p-6 rounded-2xl bg-slate-500/5 border border-dashed border-card text-center space-y-1">
-            <i class="fa-solid fa-box-open text-xl text-muted-custom"></i>
-            <p class="text-xs font-bold text-title-custom m-0">No hay comprobantes recientes registrados aún.</p>
-            <p class="text-[11px] text-muted-custom m-0">Cuando emitas o atiendas citas médicas, aparecerán aquí para descarga rápida.</p>
-        </div>
-        {% endif %}
     </div>
 
 </div>

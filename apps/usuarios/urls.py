@@ -32,6 +32,7 @@ urlpatterns = [
     # Ruta para ajustes personales (todos) y configuración administrativa (ADMIN)
     path('configuracion/diseno/', views.configuracion_diseno, name='configuracion_diseno'),
     path('configuracion/mantenimiento/', views.configuracion_mantenimiento, name='configuracion_mantenimiento'),
+    path('ajustes/almacenamiento/', views.ajustes_almacenamiento, name='ajustes_almacenamiento'),
     path('ajustes/notificaciones/', views.ajustes_notificaciones, name='ajustes_notificaciones'),
     path('ajustes/acerca/', views.ajustes_acerca, name='ajustes_acerca'),
     path('usuarios/purga-cache/', views.purga_cache, name='purga_cache'),
