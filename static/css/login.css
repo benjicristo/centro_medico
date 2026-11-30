@@ -1,0 +1,448 @@
+/* ==========================================================================
+   LOGIN · CENTRO MÉDICO ESCÓBAR (Enfoque Editorial / Glassmorphism Anclado)
+   ========================================================================== */
+
+:root {
+    --login-primary: var(--primary, #0f766e);
+    --login-surface-light: rgba(255, 255, 255, 0.84);
+    --login-surface-dark: rgba(7, 13, 28, 0.78);
+    --login-radius-input: 0.75rem;
+}
+
+html,
+body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    min-height: 100dvh;
+}
+
+/* Fondo base sincronizado con el tema para que el desvanecimiento móvil sea imperceptible */
+:root:not(.dark) #monticulo-banner-container {
+    background-color: #e2e8f0;
+}
+
+:root.dark #monticulo-banner-container {
+    background-color: #020617;
+}
+
+#monticulo-banner-container {
+    isolation: isolate;
+    min-height: 100dvh;
+    width: 100%;
+    transition: background-color 0.3s ease;
+}
+
+@media (min-width: 1024px) {
+    #monticulo-banner-container {
+        height: 100dvh;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   Capas Fotográficas y Canvas (Compatible con monticulo-banner.js)
+   Sin transición CSS en opacity para cambio instantáneo día/noche
+   -------------------------------------------------------------------------- */
+.monticulo-bg-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center center;
+    will-change: opacity, transform;
+    transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1);
+    backface-visibility: hidden;
+}
+
+.monticulo-canvas-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+/* Encuadre exclusivo para Móvil/Tablet: evita el zoom excesivo y muestra el arco completo */
+@media (max-width: 1023.98px) {
+    .monticulo-bg-layer {
+        inset: 0 0 auto 0;
+        height: 54dvh;
+        object-position: 48% 22%;
+        -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
+        mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
+    }
+
+    .monticulo-canvas-layer {
+        inset: 0 0 auto 0;
+        height: 50dvh;
+    }
+}
+
+/* Viñetas sutiles sobre el paisaje */
+.hero-vignette-top {
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 112px;
+    background: linear-gradient(to bottom, rgba(2, 6, 23, 0.55) 0%, rgba(2, 6, 23, 0) 100%);
+}
+
+.hero-vignette-bottom {
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 260px;
+    background: linear-gradient(
+        to top,
+        rgba(2, 6, 23, 0.82) 0%,
+        rgba(2, 6, 23, 0.36) 52%,
+        rgba(2, 6, 23, 0) 100%
+    );
+}
+
+.hero-title-shadow {
+    text-shadow: 0 4px 20px rgba(2, 6, 23, 0.45);
+}
+
+/* Pastilla de marca y botones sobre la fotografía */
+.brand-pill {
+    padding: 0.4rem 0.75rem 0.4rem 0.45rem;
+    border-radius: 1rem;
+    background-color: rgba(2, 6, 23, 0.48);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.brand-pill:hover {
+    background-color: rgba(2, 6, 23, 0.64);
+    border-color: rgba(255, 255, 255, 0.28);
+}
+
+.hero-action-btn {
+    background-color: rgba(2, 6, 23, 0.52);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    transition: background-color 0.2s ease, transform 0.15s ease;
+}
+
+.hero-action-btn:hover {
+    background-color: rgba(2, 6, 23, 0.72);
+}
+
+/* --------------------------------------------------------------------------
+   Panel de Formulario: Bottom Sheet (Móvil) / Sidebar Anclado (Desktop)
+   -------------------------------------------------------------------------- */
+.login-glass-panel {
+    backdrop-filter: blur(24px) saturate(150%);
+    -webkit-backdrop-filter: blur(24px) saturate(150%);
+    transition: background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+/* Modo Día */
+:root:not(.dark) .login-glass-panel {
+    background-color: rgba(255, 255, 255, 0.9);
+    border-top: 1px solid rgba(255, 255, 255, 0.85);
+    color: #0f172a;
+    box-shadow: 0 -12px 36px rgba(15, 23, 42, 0.16);
+}
+
+/* Modo Noche */
+:root.dark .login-glass-panel {
+    background-color: rgba(7, 13, 28, 0.88);
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    color: #f8fafc;
+    box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.55);
+}
+
+/* Desktop: anclado al borde derecho, solo borde y curva izquierdos */
+@media (min-width: 1024px) {
+    :root:not(.dark) .login-glass-panel {
+        background-color: var(--login-surface-light);
+        border-top: 0;
+        border-left: 1px solid rgba(255, 255, 255, 0.78);
+        box-shadow: -18px 0 48px rgba(15, 23, 42, 0.18);
+    }
+
+    :root.dark .login-glass-panel {
+        background-color: var(--login-surface-dark);
+        border-top: 0;
+        border-left: 1px solid rgba(255, 255, 255, 0.11);
+        box-shadow: -20px 0 56px rgba(0, 0, 0, 0.62);
+    }
+}
+
+.sheet-handle {
+    display: block;
+    width: 2.5rem;
+    height: 0.25rem;
+    border-radius: 9999px;
+    background-color: rgba(100, 116, 139, 0.32);
+}
+
+:root.dark .sheet-handle {
+    background-color: rgba(148, 163, 184, 0.28);
+}
+
+/* Entrada sutil del bloque central */
+.login-form-block {
+    animation: fadeSlideUp 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes fadeSlideUp {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Tipografía adaptable */
+:root:not(.dark) .panel-title { color: #0f172a; }
+:root.dark .panel-title { color: #ffffff; }
+
+:root:not(.dark) .panel-subtitle { color: #475569; }
+:root.dark .panel-subtitle { color: #94a3b8; }
+
+:root:not(.dark) .panel-label { color: #334155; }
+:root.dark .panel-label { color: #cbd5e1; }
+
+:root:not(.dark) .panel-link { color: #334155; }
+:root.dark .panel-link { color: #cbd5e1; }
+
+.panel-footer {
+    border-top: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+/* Botón de cambio de tema dentro del panel (Desktop) */
+:root:not(.dark) .panel-control-btn {
+    background-color: rgba(255, 255, 255, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    color: #1e293b;
+}
+
+:root:not(.dark) .panel-control-btn:hover {
+    background-color: #ffffff;
+    border-color: rgba(15, 118, 110, 0.4);
+}
+
+:root.dark .panel-control-btn {
+    background-color: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    color: #e2e8f0;
+}
+
+:root.dark .panel-control-btn:hover {
+    background-color: rgba(30, 41, 59, 0.9);
+    border-color: rgba(94, 234, 212, 0.35);
+}
+
+/* Caja discreta para Acceso Demo */
+:root:not(.dark) .demo-box {
+    background-color: rgba(15, 118, 110, 0.06);
+    border: 1px dashed rgba(15, 118, 110, 0.28);
+}
+
+:root.dark .demo-box {
+    background-color: rgba(15, 118, 110, 0.12);
+    border: 1px dashed rgba(94, 234, 212, 0.26);
+}
+
+/* --------------------------------------------------------------------------
+   Inputs, Select e Iconos Reactivos al Foco
+   -------------------------------------------------------------------------- */
+.field-wrapper,
+.select-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+}
+
+.field-icon {
+    position: absolute;
+    left: 0.95rem;
+    font-size: 0.875rem;
+    color: #94a3b8;
+    pointer-events: none;
+    transition: color 0.2s ease;
+}
+
+.field-wrapper:focus-within .field-icon {
+    color: var(--login-primary);
+}
+
+.adaptive-input,
+.adaptive-select {
+    width: 100%;
+    border-radius: var(--login-radius-input);
+    font-size: 0.875rem;
+    outline: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.25s ease;
+}
+
+.adaptive-input {
+    padding: 0.8rem 1rem 0.8rem 2.65rem;
+}
+
+.adaptive-input.has-trailing-btn {
+    padding-right: 2.85rem;
+}
+
+.adaptive-select {
+    appearance: none;
+    -webkit-appearance: none;
+    padding: 0.65rem 2.3rem 0.65rem 0.85rem;
+    font-size: 0.8125rem;
+}
+
+.select-chevron {
+    position: absolute;
+    right: 0.85rem;
+    font-size: 0.7rem;
+    color: #64748b;
+    pointer-events: none;
+}
+
+:root:not(.dark) .adaptive-input,
+:root:not(.dark) .adaptive-select {
+    background-color: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    color: #0f172a;
+}
+
+:root:not(.dark) .adaptive-input::placeholder {
+    color: #94a3b8;
+    opacity: 1;
+}
+
+:root.dark .adaptive-input,
+:root.dark .adaptive-select {
+    background-color: rgba(15, 23, 42, 0.86);
+    border: 1.5px solid rgba(148, 163, 184, 0.24);
+    color: #f8fafc;
+}
+
+:root.dark .adaptive-input::placeholder {
+    color: #64748b;
+    opacity: 1;
+}
+
+.adaptive-input:focus,
+.adaptive-select:focus {
+    border-color: var(--login-primary);
+    box-shadow: 0 0 0 3.5px rgba(15, 118, 110, 0.18);
+}
+
+/* Estado de error por campo */
+.adaptive-input.is-invalid {
+    border-color: #e11d48;
+    box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.14);
+}
+
+.field-error {
+    margin: 0;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #e11d48;
+}
+
+:root.dark .field-error {
+    color: #fda4af;
+}
+
+/* Aviso de Bloq Mayús */
+.caps-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.15rem 0.45rem;
+    border-radius: 0.4rem;
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: #b45309;
+    background-color: rgba(245, 158, 11, 0.16);
+}
+
+:root.dark .caps-badge {
+    color: #fcd34d;
+    background-color: rgba(245, 158, 11, 0.2);
+}
+
+/* Anulación limpia de autofill en Chrome/Edge/Samsung */
+:root:not(.dark) .adaptive-input:-webkit-autofill,
+:root:not(.dark) .adaptive-input:-webkit-autofill:hover,
+:root:not(.dark) .adaptive-input:-webkit-autofill:focus {
+    -webkit-text-fill-color: #0f172a;
+    -webkit-box-shadow: 0 0 0 1000px #ffffff inset;
+}
+
+:root.dark .adaptive-input:-webkit-autofill,
+:root.dark .adaptive-input:-webkit-autofill:hover,
+:root.dark .adaptive-input:-webkit-autofill:focus {
+    -webkit-text-fill-color: #f8fafc;
+    -webkit-box-shadow: 0 0 0 1000px #0f172a inset;
+}
+
+/* Botón mostrar/ocultar contraseña */
+.eye-toggle-btn {
+    position: absolute;
+    right: 0.55rem;
+    background: transparent;
+    border: none;
+    color: #64748b;
+    cursor: pointer;
+    padding: 0.45rem;
+    border-radius: 0.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+:root.dark .eye-toggle-btn {
+    color: #94a3b8;
+}
+
+.eye-toggle-btn:hover {
+    color: var(--login-primary);
+    background-color: rgba(15, 118, 110, 0.08);
+}
+
+/* Botón principal de acceso */
+.login-submit-btn {
+    background-color: var(--login-primary);
+    color: #ffffff;
+    border: 0;
+    box-shadow: 0 10px 24px -8px rgba(15, 118, 110, 0.55);
+    transition: filter 0.18s ease, transform 0.16s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+
+.login-submit-btn:hover:not(:disabled) {
+    filter: brightness(1.07);
+    transform: translateY(-1px);
+    box-shadow: 0 14px 28px -8px rgba(15, 118, 110, 0.62);
+}
+
+.login-submit-btn:active:not(:disabled) {
+    transform: translateY(0);
+}
+
+.login-submit-btn:disabled {
+    opacity: 0.78;
+    cursor: wait;
+}
+
+/* Respeto a usuarios con movimiento reducido */
+@media (prefers-reduced-motion: reduce) {
+    .login-form-block,
+    .monticulo-bg-layer,
+    .login-submit-btn {
+        animation: none;
+        transition: none;
+    }
+}
