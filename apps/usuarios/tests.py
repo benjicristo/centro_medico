@@ -805,14 +805,29 @@ class AjustesVsConfiguracionTests(TestCase):
         self.assertContains(res_pac_view, 'Almacenamiento')
         self.assertContains(res_pac_view, 'Acerca del Sistema')
         self.assertNotContains(res_pac_view, 'Configuración del Sistema')
+        self.assertNotContains(res_pac_view, 'Instalaciones')
 
-        # Administrador sí ve Configuración del Sistema y Ajustes, y accede a las rutas ADMIN
+        # Ningún rol no-ADMIN debe ver Instalaciones ni acceder a sedes/consultorios
+        for role_code in ('medico', 'recep', 'enf', 'pac'):
+            self.client.force_login(self.roles_usuarios[role_code])
+            res_nav = self.client.get(reverse('configuracion_diseno'))
+            self.assertNotContains(res_nav, 'Instalaciones')
+            self.assertRedirects(self.client.get(reverse('clinica_sedes')), reverse('dashboard'), fetch_redirect_response=False)
+            self.assertRedirects(self.client.get(reverse('clinica_consultorios')), reverse('dashboard'), fetch_redirect_response=False)
+
+        # Administrador sí ve Configuración del Sistema, Instalaciones y Ajustes, y accede a las rutas ADMIN
+        from apps.clinica.models import CentroMedico
+        CentroMedico.objects.get_or_create(
+            nombre='Sede Prueba Instalaciones',
+            defaults={'direccion': 'Av. Principal 100', 'es_principal': True, 'activo': True},
+        )
         self.client.force_login(self.roles_usuarios['admin'])
         res_admin_view = self.client.get(reverse('configuracion_diseno'))
         self.assertContains(res_admin_view, 'Configuración del Sistema')
+        self.assertContains(res_admin_view, 'Instalaciones')
         self.assertContains(res_admin_view, 'Ajustes')
 
-        for route_name in rutas_admin:
+        for route_name in rutas_admin + ['clinica_sedes', 'clinica_consultorios']:
             res = self.client.get(reverse(route_name))
             self.assertEqual(res.status_code, 200)
 

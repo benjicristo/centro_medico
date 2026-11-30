@@ -164,6 +164,7 @@
             </a>
             {% endif %}
 
+            {% if user.role == 'ADMIN' or user.is_superuser %}
             <a href="{% url 'clinica_consultorios' %}" class="p-4 rounded-2xl bg-card border border-card shadow-xs hover:shadow-md hover:border-primary/40 transition-all flex flex-col justify-between group">
                 <div class="w-10 h-10 rounded-xl bg-violet-500/10 text-violet-600 dark:text-violet-400 flex items-center justify-center text-lg mb-3 border border-violet-500/20 group-hover:scale-105 transition-transform">
                     <i class="fa-solid fa-door-open"></i>
@@ -173,6 +174,7 @@
                     <p class="text-[11px] text-muted-custom m-0 mt-0.5 line-clamp-1">Salas y distribución</p>
                 </div>
             </a>
+            {% endif %}
         </div>
     </div>
 

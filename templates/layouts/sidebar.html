@@ -61,7 +61,8 @@
         </div>
         {% endif %}
 
-        <!-- Categoría Desplegable: INSTALACIONES -->
+        <!-- Categoría Desplegable: INSTALACIONES (Solo ADMIN) -->
+        {% if user.role == 'ADMIN' or user.is_superuser %}
         <div class="sidebar-dropdown">
             <button type="button" class="sidebar-dropdown-toggle w-full flex items-center justify-between sidebar-link m3-nav-item px-4 py-3 text-sm font-bold transition-all duration-200 whitespace-nowrap" 
                     data-bs-toggle="collapse" data-bs-target="#menu-clinica" aria-expanded="false">
@@ -80,6 +81,7 @@
                 </a>
             </div>
         </div>
+        {% endif %}
 
         <!-- Categoría Desplegable: PLANTEL MÉDICO -->
         {% if user.role == 'ADMIN' or user.role == 'MEDICO' or user.is_superuser %}
