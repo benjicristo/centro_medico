@@ -1,3 +1,4 @@
+from django.conf import settings
 import json
 from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import reverse
@@ -77,6 +78,8 @@ def login_usuario(request):
     if request.user.is_authenticated:
         return redirect('dashboard')
 
+    next_url = (request.POST.get('next') or request.GET.get('next') or '').strip()
+
     if request.method == 'POST':
         email = request.POST.get('username')
         password = request.POST.get('password')
@@ -95,13 +98,46 @@ def login_usuario(request):
                     metadatos={'email': user.email, 'rol': user.get_role_display()},
                     user=user
                 )
+                if next_url and url_has_allowed_host_and_scheme(
+                    next_url,
+                    allowed_hosts={request.get_host()},
+                    require_https=request.is_secure(),
+                ):
+                    return redirect(next_url)
                 return redirect('dashboard')
             else:
                 messages.error(request, 'Cuenta desactivada. Contacte al administrador.')
         else:
             messages.error(request, 'Correo o contraseña incorrectos.')
 
-    return render(request, 'usuarios/login.html')
+    cuentas_rapidas = []
+    if settings.DEBUG:
+        orden_roles = {
+            CustomUser.Roles.ADMIN: 1,
+            CustomUser.Roles.MEDICO: 2,
+            CustomUser.Roles.RECEPCIONISTA: 3,
+            CustomUser.Roles.ENFERMERIA: 4,
+            CustomUser.Roles.PACIENTE: 5,
+        }
+        usuarios_demo = (
+            CustomUser.objects.filter(is_active=True, eliminado=False)
+            .select_related('persona')
+            .order_by('id')
+        )
+        for u in sorted(usuarios_demo, key=lambda x: (orden_roles.get(x.role, 99), x.id)):
+            persona_u = getattr(u, 'persona', None)
+            nombre_u = persona_u.get_nombre_completo() if persona_u else u.email
+            cuentas_rapidas.append({
+                'email': u.email,
+                'role': u.role,
+                'role_display': u.get_role_display(),
+                'nombre': nombre_u,
+            })
+
+    return render(request, 'usuarios/login.html', {
+        'cuentas_rapidas': cuentas_rapidas,
+        'next_url': next_url,
+    })
 
 
 @require_POST

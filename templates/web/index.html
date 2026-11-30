@@ -211,7 +211,7 @@
                 <a href="#noticias" class="mobile-nav-link block px-4 py-2.5 rounded-lg text-sm font-bold text-[#0a192f] hover:bg-slate-50">Campañas y Noticias</a>
                 <a href="#faq" class="mobile-nav-link block px-4 py-2.5 rounded-lg text-sm font-bold text-[#0a192f] hover:bg-slate-50">Preguntas Frecuentes</a>
                 <div class="pt-3 border-t border-slate-200 space-y-2">
-                    <a href="/login/?next=/clinica/agenda/" class="ai-btn-primary w-full text-center">
+                    <a href="{% url 'login_usuario' %}?next=/clinica/agenda/" class="ai-btn-primary w-full text-center">
                         <i class="fa-solid fa-calendar-check mr-1"></i> Reservar en Línea
                     </a>
                     <a href="https://wa.me/59175993320?text=Hola,%20deseo%20agendar%20una%20cita%20m%C3%A9dica" target="_blank" rel="noopener" class="ai-btn-outline w-full text-center">
@@ -265,7 +265,7 @@
 
                         <!-- BOTONES DE ACCIÓN (ESTILO VECTORIAL VIBRANTE) -->
                         <div class="flex flex-wrap items-center gap-3.5 pt-1">
-                            <a href="/login/?next=/clinica/agenda/" class="ai-btn-primary">
+                            <a href="{% url 'login_usuario' %}?next=/clinica/agenda/" class="ai-btn-primary">
                                 <i class="fa-solid fa-calendar-check text-base"></i>
                                 <span>Reservar en Línea</span>
                             </a>
@@ -1513,7 +1513,7 @@
                             <i class="fa-solid fa-chevron-down text-[#0f766e]"></i>
                         </button>
                         <div class="ai-faq-body hidden">
-                            Puede agendar su cita directamente desde <a href="/login/?next=/clinica/agenda/" class="text-[#0f766e] font-bold underline">Reservar en Línea</a>, escribiendo a nuestro WhatsApp oficial (<strong>75993320</strong>) o apersonándose a recepción en la Zona Santiago II (Mall Oscar). Nuestro personal registrará su turno y le indicará los requisitos previos según la especialidad.
+                            Puede agendar su cita directamente desde <a href="{% url 'login_usuario' %}?next=/clinica/agenda/" class="text-[#0f766e] font-bold underline">Reservar en Línea</a>, escribiendo a nuestro WhatsApp oficial (<strong>75993320</strong>) o apersonándose a recepción en la Zona Santiago II (Mall Oscar). Nuestro personal registrará su turno y le indicará los requisitos previos según la especialidad.
                         </div>
                     </div>
 

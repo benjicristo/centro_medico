@@ -108,6 +108,37 @@ class CustomUserViewsTest(TestCase):
         response = self.client.post('/usuarios/logout/')
         self.assertRedirects(response, '/usuarios/login/')
 
+    @override_settings(DEBUG=True)
+    def test_login_renders_monticulo_and_quick_role_when_debug(self):
+        response = self.client.get('/usuarios/login/')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'monticulo-banner-container')
+        self.assertContains(response, 'quick-role-select')
+        self.assertContains(response, 'testuser@centroescobar.com')
+
+    @override_settings(DEBUG=False)
+    def test_login_hides_quick_role_when_debug_false(self):
+        response = self.client.get('/usuarios/login/')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'monticulo-banner-container')
+        self.assertNotContains(response, 'quick-role-select')
+
+    def test_login_respects_safe_next_url_only(self):
+        response = self.client.post('/usuarios/login/?next=/clinica/agenda/', {
+            'username': 'testuser@centroescobar.com',
+            'password': 'password123',
+            'next': '/clinica/agenda/',
+        })
+        self.assertRedirects(response, '/clinica/agenda/', fetch_redirect_response=False)
+
+        self.client.logout()
+        response_unsafe = self.client.post('/usuarios/login/?next=https://evil.example.com', {
+            'username': 'testuser@centroescobar.com',
+            'password': 'password123',
+            'next': 'https://evil.example.com',
+        })
+        self.assertRedirects(response_unsafe, '/dashboard/')
+
 
 class PacienteClinicaFormTest(TestCase):
     def test_form_validation_success(self):
