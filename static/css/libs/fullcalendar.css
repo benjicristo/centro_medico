@@ -125,10 +125,57 @@
     border-color: var(--card-border) !important;
 }
 
-.fc-col-header-cell {
+.fc .fc-scrollgrid,
+.fc .fc-scrollgrid-section > td,
+.fc .fc-scrollgrid-section-body > td,
+.fc .fc-timegrid-body,
+.fc .fc-timegrid-slots,
+.fc .fc-timegrid-cols,
+.fc .fc-daygrid-body {
+    background-color: transparent !important;
+}
+
+.fc .fc-scrollgrid-section-header > th,
+.fc .fc-scrollgrid-section-header > td,
+.fc .fc-col-header,
+.fc .fc-col-header-cell,
+.fc .fc-timegrid-axis,
+.fc .fc-timegrid-divider,
+.fc .fc-scroller-harness,
+.fc .fc-scrollgrid-section-sticky > * {
     background-color: var(--bg-main) !important;
     color: var(--text-title) !important;
     border-color: var(--card-border) !important;
+}
+
+.fc .fc-timegrid-axis-frame,
+.fc .fc-col-header-cell-cushion {
+    background-color: transparent !important;
+    color: var(--text-title) !important;
+}
+
+.fc .fc-col-header,
+.fc .fc-timegrid-body,
+.fc .fc-daygrid-body,
+.fc .fc-scrollgrid-sync-table {
+    width: 100% !important;
+}
+
+.fc .fc-timegrid-col.fc-day-today,
+.fc .fc-daygrid-day.fc-day-today {
+    background-color: var(--primary-rgba, rgba(15, 118, 110, 0.08)) !important;
+}
+
+.fc .fc-list,
+.fc .fc-list-table td,
+.fc .fc-list-day-cushion {
+    background-color: var(--card-bg) !important;
+    color: var(--text-title) !important;
+    border-color: var(--card-border) !important;
+}
+
+.fc .fc-list-day-cushion {
+    background-color: var(--bg-main) !important;
 }
 
 .fc-timegrid-slot {

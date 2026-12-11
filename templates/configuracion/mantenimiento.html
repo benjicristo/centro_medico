@@ -6,11 +6,16 @@
 
 {% block hero_icon %}<i class="fa-solid fa-broom"></i>{% endblock %}
 {% block hero_title %}Optimización del Sistema{% endblock %}
-{% block hero_subtitle %}Limpieza de archivos temporales, actualización de estilos y sincronización de caché local en tu navegador.{% endblock %}
+{% block hero_subtitle %}Limpieza de archivos temporales y actualización del sistema en este dispositivo.{% endblock %}
+{% block hero_actions %}
+<a href="{% url 'ajustes_hub' %}" class="btn bg-white hover:bg-white/95 text-primary font-black px-4 sm:px-5 py-2.5 rounded-2xl text-xs uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 border-0 transition-all hover:scale-105 min-h-[40px] no-underline">
+    <i class="fa-solid fa-arrow-left"></i> Volver a Ajustes
+</a>
+{% endblock %}
 
 {% block extra_css %}
 <style>
-    /* Animaciones estilo Clean Master (Turbina, Radar, Partículas y Onda Expansiva) */
+    /* Animaciones del optimizador */
     @keyframes spinSlow {
         from { transform: rotate(0deg); }
         to { transform: rotate(360deg); }
@@ -106,9 +111,8 @@
         </div>
 
         <!-- ========================================================== -->
-        <!-- BOTÓN CENTRAL INTERACTIVO ESTILO CLEAN MASTER              -->
-        <!-- ========================================================== -->
-        <div id="cm-orb-wrapper" class="cm-orb-wrapper relative group cursor-pointer my-2 select-none flex items-center justify-center w-64 h-64 sm:w-72 sm:h-72" onclick="iniciarMotorCleanMaster()">
+        <!-- BOTÓN CENTRAL INTERACTIVO -->
+        <div id="cm-orb-wrapper" class="cm-orb-wrapper relative group cursor-pointer my-2 select-none flex items-center justify-center w-64 h-64 sm:w-72 sm:h-72" onclick="iniciarOptimizacionSistema()">
 
             <!-- Halo de resplandor dinámico -->
             <div id="cm-glow" class="absolute inset-4 rounded-full bg-primary/20 blur-2xl opacity-75 group-hover:opacity-100 group-hover:scale-105 transition-all duration-500"></div>
@@ -149,7 +153,7 @@
                         class="text-primary drop-shadow-sm"></circle>
             </svg>
 
-            <!-- Núcleo del Botón -->
+            <!-- Botón central -->
             <div id="cm-core" class="relative z-10 w-44 h-44 sm:w-48 sm:h-48 rounded-full bg-card border-2 border-primary/20 shadow-xl flex flex-col items-center justify-center group-hover:scale-105 active:scale-95 transition-all duration-300">
                 
                 <!-- Ícono central (Cambia de Escoba -> Turbina/Cohete -> Check) -->
@@ -176,7 +180,7 @@
                 Optimización y Rendimiento del Sistema
             </h2>
             <p id="cm-subtitle" class="text-xs sm:text-sm text-muted-custom font-medium m-0 leading-relaxed">
-                Presiona el núcleo central para liberar archivos temporales, refrescar estilos y sincronizar el servidor manteniendo tu sesión activa.
+                Presiona el botón central para limpiar archivos temporales y actualizar la vista sin cerrar tu sesión.
             </p>
         </div>
 
@@ -196,35 +200,35 @@
                 </div>
             </div>
 
-            <!-- Módulo 2: Cache Storage -->
+            <!-- Módulo 2: Archivos temporales -->
             <div id="mod-2" class="p-3 rounded-2xl bg-slate-500/5 border border-card flex items-center gap-2.5 transition-all duration-300">
                 <div id="mod-icon-2" class="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center text-xs shrink-0 transition-colors">
                     <i class="fa-solid fa-layer-group"></i>
                 </div>
                 <div class="min-w-0">
-                    <span class="block text-[11px] font-bold text-title-custom truncate">Cache Storage</span>
+                    <span class="block text-[11px] font-bold text-title-custom truncate">Archivos Temporales</span>
                     <span id="mod-status-2" class="block text-[10px] font-semibold text-muted-custom truncate">Listo</span>
                 </div>
             </div>
 
-            <!-- Módulo 3: Service Workers -->
+            <!-- Módulo 3: Procesos en segundo plano -->
             <div id="mod-3" class="p-3 rounded-2xl bg-slate-500/5 border border-card flex items-center gap-2.5 transition-all duration-300">
                 <div id="mod-icon-3" class="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center text-xs shrink-0 transition-colors">
                     <i class="fa-solid fa-gears"></i>
                 </div>
                 <div class="min-w-0">
-                    <span class="block text-[11px] font-bold text-title-custom truncate">Service Workers</span>
+                    <span class="block text-[11px] font-bold text-title-custom truncate">Procesos en Segundo Plano</span>
                     <span id="mod-status-3" class="block text-[10px] font-semibold text-muted-custom truncate">Listo</span>
                 </div>
             </div>
 
-            <!-- Módulo 4: Servidor Django o Sincronización Personal -->
+            <!-- Módulo 4: Memoria del servidor o preferencias locales -->
             <div id="mod-4" class="p-3 rounded-2xl bg-slate-500/5 border border-card flex items-center gap-2.5 transition-all duration-300">
                 <div id="mod-icon-4" class="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center text-xs shrink-0 transition-colors">
                     <i class="fa-solid {% if es_admin %}fa-server{% else %}fa-sliders{% endif %}"></i>
                 </div>
                 <div class="min-w-0">
-                    <span class="block text-[11px] font-bold text-title-custom truncate">{% if es_admin %}Servidor Django{% else %}Preferencias Locales{% endif %}</span>
+                    <span class="block text-[11px] font-bold text-title-custom truncate">{% if es_admin %}Memoria del Servidor{% else %}Preferencias Locales{% endif %}</span>
                     <span id="mod-status-4" class="block text-[10px] font-semibold text-muted-custom truncate">Listo</span>
                 </div>
             </div>
@@ -329,11 +333,11 @@
                 kbUsed = ((est.usage || 0) / 1024).toFixed(1);
             }
 
-            topText.textContent = `Detectado: ${kbUsed} KB en uso · ${cacheCount} cachés · ${swCount} SW · Sesión protegida`;
+            topText.textContent = `Espacio temporal en uso: ${kbUsed} KB · Sesión activa protegida`;
             const storageBadge = document.getElementById('storage-usage-badge');
-            if (storageBadge) storageBadge.textContent = `${kbUsed} KB en caché local`;
+            if (storageBadge) storageBadge.textContent = `${kbUsed} KB temporales`;
             document.getElementById('mod-status-1').textContent = `${sessionStorage.length} temporales`;
-            document.getElementById('mod-status-2').textContent = `${cacheCount} contenedores`;
+            document.getElementById('mod-status-2').textContent = `${cacheCount} paquetes`;
             document.getElementById('mod-status-3').textContent = `${swCount} activos`;
             document.getElementById('mod-status-4').textContent = 'Sincronizado';
         } catch {
@@ -343,8 +347,8 @@
 
     const IS_ADMIN_USER = {% if es_admin %}true{% else %}false{% endif %};
 
-    // Motor Principal de Limpieza estilo Clean Master
-    async function iniciarMotorCleanMaster() {
+    // Función principal de limpieza
+    async function iniciarOptimizacionSistema() {
         if (isCleaning) return;
         isCleaning = true;
 
@@ -367,10 +371,10 @@
         setRingProgress(0);
 
         icon.className = 'fa-solid fa-fan fa-spin text-2xl sm:text-3xl text-primary';
-        actionBadge.textContent = 'Purgando...';
+        actionBadge.textContent = 'Limpiando...';
         actionBadge.className = 'mt-1.5 px-3 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-primary/15 text-primary';
-        title.textContent = 'Analizando y Acelerando Sistema...';
-        topText.textContent = 'Ejecutando secuencia de limpieza profunda...';
+        title.textContent = 'Optimizando el sistema...';
+        topText.textContent = 'Limpiando archivos temporales...';
 
         try {
             // ETAPA 1: Memoria de Sesión (0% -> 25%)
@@ -380,17 +384,17 @@
             await animateProgressRange(0, 25, 380);
             setModuleState(1, 'done', 'Liberado');
 
-            // ETAPA 2: Cache Storage API (25% -> 55%)
-            setModuleState(2, 'active', 'Purgando...');
-            subtitle.textContent = 'Eliminando hojas de estilo y scripts antiguos en caché...';
+            // ETAPA 2: Archivos temporales (25% -> 55%)
+            setModuleState(2, 'active', 'Limpiando...');
+            subtitle.textContent = 'Actualizando archivos temporales del navegador...';
             if ('caches' in window) {
                 const keys = await caches.keys();
                 await Promise.all(keys.map(k => caches.delete(k)));
             }
             await animateProgressRange(25, 55, 420);
-            setModuleState(2, 'done', 'Purgado');
+            setModuleState(2, 'done', 'Limpio');
 
-            // ETAPA 3: Service Workers (55% -> 80%)
+            // ETAPA 3: Procesos en segundo plano (55% -> 80%)
             setModuleState(3, 'active', 'Reiniciando...');
             subtitle.textContent = 'Desvinculando procesos antiguos en segundo plano...';
             if ('serviceWorker' in navigator) {
@@ -400,10 +404,10 @@
             await animateProgressRange(55, 80, 380);
             setModuleState(3, 'done', 'Reiniciado');
 
-            // ETAPA 4: Purga en Servidor Django (solo ADMIN) o Sincronización Local
+            // ETAPA 4: Memoria del servidor o sincronización local
             setModuleState(4, 'active', 'Sincronizando...');
             if (IS_ADMIN_USER) {
-                subtitle.textContent = 'Sincronizando caché con el servidor de Centro Médico Escóbar...';
+                subtitle.textContent = 'Actualizando memoria del servidor...';
                 const csrfCookie = document.cookie.split('; ').find(r => r.startsWith('csrftoken='))?.split('=')[1] || '';
                 const fetchPromise = fetch('/usuarios/purga-cache/', {
                     method: 'POST',
@@ -433,8 +437,8 @@
             actionBadge.className = 'mt-1.5 px-3.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-600 text-white shadow-sm';
 
             title.textContent = '¡Sistema 100% Optimizado!';
-            subtitle.textContent = 'Caché liberada con éxito. Aplicando cambios...';
-            topText.textContent = 'Limpieza completada · Recargando interfaz...';
+            subtitle.textContent = 'Limpieza completada. Recargando...';
+            topText.textContent = 'Optimización finalizada · Actualizando...';
 
             await new Promise(r => setTimeout(r, 850));
 

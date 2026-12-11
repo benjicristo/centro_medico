@@ -1,30 +1,47 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}{% if edit_mode %}Modificar Personal{% else %}Registrar Personal de la Clínica{% endif %} - Centro Médico{% endblock %}
-{% block breadcrumb %}Personal / {% if edit_mode %}Modificar Personal{% else %}Registrar Personal{% endif %}{% endblock %}
+{% block title %}{% if es_mi_perfil %}Editar Mi Perfil{% elif edit_mode %}Modificar Personal{% else %}Registrar Personal de la Clínica{% endif %} - Centro Médico{% endblock %}
+{% block breadcrumb %}{% if es_mi_perfil %}Ajustes / Mi Perfil / Editar{% else %}Personal / {% if edit_mode %}Modificar Personal{% else %}Registrar Personal{% endif %}{% endif %}{% endblock %}
 
-{% block hero_icon %}<i class="fa-solid fa-user-doctor"></i>{% endblock %}
-{% block hero_title %}{% if edit_mode %}Modificar Personal de Clínica{% else %}Registro de Personal del Centro Médico{% endif %}{% endblock %}
-{% block hero_subtitle %}Formulario estructurado en 4 nodos de verificación clínica y administrativa.{% endblock %}
+{% block hero_icon %}<i class="fa-solid {% if es_mi_perfil %}fa-id-card{% else %}fa-user-doctor{% endif %}"></i>{% endblock %}
+{% block hero_title %}{% if es_mi_perfil %}Editar Mi Perfil{% elif edit_mode %}Modificar Personal de Clínica{% else %}Registro de Personal del Centro Médico{% endif %}{% endblock %}
+{% block hero_subtitle %}{% if es_mi_perfil %}Actualice sus datos personales, ubicación, credenciales de acceso y firma.{% else %}Complete los datos personales, ubicación, rol de acceso y firma del trabajador.{% endif %}{% endblock %}
 {% block hero_actions %}
+{% if es_mi_perfil %}
+<a href="{% url 'mi_perfil' %}" class="btn bg-white hover:bg-white/95 text-primary font-black px-4 sm:px-5 py-2.5 rounded-2xl text-xs uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 border-0 transition-all hover:scale-105 min-h-[42px] no-underline">
+    <i class="fa-solid fa-arrow-left"></i> Volver a Mi Perfil
+</a>
+{% else %}
 <a href="{% url 'gestion_usuarios' %}" class="btn bg-white hover:bg-white/95 text-primary font-black px-4 sm:px-5 py-2.5 rounded-2xl text-xs uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 border-0 transition-all hover:scale-105 min-h-[42px]">
     <i class="fa-solid fa-arrow-left"></i> Volver al Personal
 </a>
+{% endif %}
 {% endblock %}
 
 {% block extra_css %}
 <!-- Leaflet CSS CDN -->
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <style>
-    /* Estilos del Stepper Wizard M3 por Nodos */
+    /* Estilos del formulario por pasos clicables */
     .stepper-node {
-        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        border: 1.5px solid var(--card-border, rgba(148, 163, 184, 0.25));
+        background-color: var(--bg-main);
+        cursor: pointer;
+        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .stepper-node:hover {
+        border-color: var(--primary);
+        transform: translateY(-1px);
+    }
+    .stepper-node.active {
+        border-color: var(--primary);
+        background-color: var(--primary-rgba, rgba(15, 118, 110, 0.1));
+        box-shadow: 0 4px 12px -4px var(--primary-rgba, rgba(15, 118, 110, 0.25));
     }
     .stepper-node.active .stepper-icon {
-        background-color: var(--primary-color, #0284c7);
+        background-color: var(--primary);
         color: #ffffff;
-        box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.2);
     }
     .stepper-node.completed .stepper-icon {
         background-color: #10b981;
@@ -52,11 +69,16 @@
 {% block content %}
 <div class="max-w-5xl mx-auto space-y-6">
     <!-- Stepper Navigation Bar -->
-    <div class="p-3 sm:p-4 rounded-2xl bg-card border border-card shadow-sm">
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-4">
-            <!-- Node 1 -->
-            <button type="button" class="stepper-node active relative flex items-center gap-2 sm:gap-3 p-2 sm:p-3 rounded-xl hover:bg-slate-500/5 transition-all text-left" id="step-btn-1" onclick="switchStep(1)">
-                <div class="stepper-icon w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-extrabold flex items-center justify-center text-xs sm:text-sm shrink-0">
+    <div class="p-3 sm:p-4 rounded-2xl bg-card border border-card shadow-sm space-y-2.5">
+        <div class="flex items-center justify-between px-1">
+            <span class="text-[11px] font-bold text-muted-custom flex items-center gap-1.5">
+                <i class="fa-solid fa-hand-pointer text-primary"></i> Selecciona cualquier sección para ir directo
+            </span>
+        </div>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-3">
+            <!-- Paso 1 -->
+            <button type="button" class="stepper-node active relative flex items-center gap-2 sm:gap-3 p-2.5 sm:p-3 rounded-xl transition-all text-left" id="step-btn-1" onclick="switchStep(1)">
+                <div class="stepper-icon w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-extrabold flex items-center justify-center text-xs sm:text-sm shrink-0">
                     1
                 </div>
                 <div class="min-w-0 flex-1">
@@ -68,9 +90,9 @@
                 {% endif %}
             </button>
 
-            <!-- Node 2 -->
-            <button type="button" class="stepper-node relative flex items-center gap-2 sm:gap-3 p-2 sm:p-3 rounded-xl hover:bg-slate-500/5 transition-all text-left opacity-60" id="step-btn-2" onclick="switchStep(2)">
-                <div class="stepper-icon w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-extrabold flex items-center justify-center text-xs sm:text-sm shrink-0">
+            <!-- Paso 2 -->
+            <button type="button" class="stepper-node relative flex items-center gap-2 sm:gap-3 p-2.5 sm:p-3 rounded-xl transition-all text-left" id="step-btn-2" onclick="switchStep(2)">
+                <div class="stepper-icon w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-extrabold flex items-center justify-center text-xs sm:text-sm shrink-0">
                     2
                 </div>
                 <div class="min-w-0 flex-1">
@@ -82,22 +104,22 @@
                 {% endif %}
             </button>
 
-            <!-- Node 3 -->
-            <button type="button" class="stepper-node relative flex items-center gap-2 sm:gap-3 p-2 sm:p-3 rounded-xl hover:bg-slate-500/5 transition-all text-left opacity-60" id="step-btn-3" onclick="switchStep(3)">
-                <div class="stepper-icon w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-extrabold flex items-center justify-center text-xs sm:text-sm shrink-0">
+            <!-- Paso 3 -->
+            <button type="button" class="stepper-node relative flex items-center gap-2 sm:gap-3 p-2.5 sm:p-3 rounded-xl transition-all text-left" id="step-btn-3" onclick="switchStep(3)">
+                <div class="stepper-icon w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-extrabold flex items-center justify-center text-xs sm:text-sm shrink-0">
                     3
                 </div>
                 <div class="min-w-0 flex-1">
                     <h4 class="text-[11px] sm:text-xs font-black text-title-custom m-0 uppercase tracking-wide truncate">Rol & Acceso</h4>
-                    <p class="hidden sm:block text-[10px] text-muted-custom font-medium m-0 truncate">Password & Sede</p>
+                    <p class="hidden sm:block text-[10px] text-muted-custom font-medium m-0 truncate">Contraseña y Sede</p>
                 </div>
                 {% if form.centro_medico.errors or form.role.errors or form.email.errors or form.password.errors or form.confirm_password.errors %}
                 <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse shrink-0" title="Revise los errores en este paso"></span>
                 {% endif %}
             </button>
 
-            <!-- Node 4 -->
-            <button type="button" class="stepper-node relative flex items-center gap-2 sm:gap-3 p-2 sm:p-3 rounded-xl hover:bg-slate-500/5 transition-all text-left opacity-60" id="step-btn-4" onclick="switchStep(4)">
+            <!-- Paso 4 -->
+            <button type="button" class="stepper-node relative flex items-center gap-2 sm:gap-3 p-2.5 sm:p-3 rounded-xl transition-all text-left" id="step-btn-4" onclick="switchStep(4)">
                 <div class="stepper-icon w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-extrabold flex items-center justify-center text-xs sm:text-sm shrink-0">
                     4
                 </div>
@@ -149,14 +171,14 @@
             <input type="hidden" name="edit_id" value="{{ persona_obj.pk }}">
         {% endif %}
 
-        <!-- ==================== NODO 1: IDENTIFICACIÓN ==================== -->
+        <!-- ==================== PASO 1: IDENTIFICACIÓN ==================== -->
         <div class="step-pane p-4 sm:p-6 rounded-2xl bg-card border border-card shadow-sm space-y-4 sm:space-y-6" id="step-pane-1">
             <div class="flex items-center gap-3 pb-4 border-b border-card">
                 <div class="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-bold">
                     <i class="fa-solid fa-id-card"></i>
                 </div>
                 <div>
-                    <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0">Nodo 1: Identificación y Perfil Personal</h3>
+                    <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0">Paso 1: Datos Personales</h3>
                     <p class="text-xs text-muted-custom font-medium m-0">Registre nombres completos, documento de identidad (nacional o extranjero) y fotografía.</p>
                 </div>
             </div>
@@ -289,9 +311,9 @@
                 </div>
             </div>
 
-            <!-- Foto de Perfil con Optimización Automática Backend -->
+            <!-- Foto de perfil -->
             <div class="space-y-2">
-                <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Foto de Perfil (Optimización & Compresión Automática WebP/JPG)</label>
+                <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Foto de Perfil</label>
                 <div class="flex items-center gap-4">
                     <div class="flex-1">
                         {{ form.foto_perfil }}
@@ -307,24 +329,24 @@
                     {% endif %}
                 </div>
                 <p class="text-[10px] text-muted-custom font-semibold">
-                    * Puede subir fotos de cualquier resolución (incluso 4K). El sistema las optimizará y comprimirá automáticamente a ~100KB sin pérdida de calidad.
+                    * Formatos admitidos: JPG, PNG o WebP. La imagen se ajustará automáticamente al guardarse.
                 </p>
             </div>
             <div class="flex justify-end pt-4 border-t border-card">
                 <button type="button" onclick="switchStep(2)" class="w-full sm:w-auto btn btn-primary px-6 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 min-h-[42px]">
-                    Continuar a Ubicación <i class="fa-solid fa-arrow-right"></i>
+                    Siguiente <i class="fa-solid fa-arrow-right"></i>
                 </button>
             </div>
         </div>
 
-        <!-- ==================== NODO 2: UBICACIÓN Y MAPA LEAFLET DEPARTAMENTO ==================== -->
+        <!-- ==================== PASO 2: UBICACIÓN Y CONTACTO ==================== -->
         <div class="step-pane hidden p-4 sm:p-6 rounded-2xl bg-card border border-card shadow-sm space-y-4 sm:space-y-6" id="step-pane-2">
             <div class="flex items-center gap-3 pb-4 border-b border-card">
                 <div class="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-bold">
                     <i class="fa-solid fa-map-location-dot"></i>
                 </div>
                 <div>
-                    <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0">Nodo 2: Ubicación de Residencia y Contacto Directo</h3>
+                    <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0">Paso 2: Ubicación y Contacto</h3>
                     <p class="text-xs text-muted-custom font-medium m-0">Ingrese teléfonos de contacto y seleccione el departamento para enfocar el mapa interactivo.</p>
                 </div>
             </div>
@@ -407,20 +429,20 @@
                         <i class="fa-solid fa-arrow-left"></i> Anterior
                     </button>
                     <button type="button" onclick="switchStep(3)" class="w-full sm:w-auto btn btn-primary px-6 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 min-h-[42px]">
-                        Continuar a Rol & Acceso <i class="fa-solid fa-arrow-right"></i>
+                        Siguiente <i class="fa-solid fa-arrow-right"></i>
                     </button>
                 </div>
             </div>
         </div>
 
-        <!-- ==================== NODO 3: ROL & ACCESO CON VERIFICADOR OJO Y LÍNEA ==================== -->
+        <!-- ==================== PASO 3: ROL Y ACCESO ==================== -->
         <div class="step-pane hidden p-4 sm:p-6 rounded-2xl bg-card border border-card shadow-sm space-y-4 sm:space-y-6" id="step-pane-3">
             <div class="flex items-center gap-3 pb-4 border-b border-card">
                 <div class="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-bold">
                     <i class="fa-solid fa-shield-halved"></i>
                 </div>
                 <div>
-                    <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0">Nodo 3: Asignación de Rol, Credenciales y Verificación de Password</h3>
+                    <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0">Paso 3: Rol y Credenciales de Acceso</h3>
                     <p class="text-xs text-muted-custom font-medium m-0">Asigne el rol en la clínica y configure contraseña con verificador visual e icono de ojo.</p>
                 </div>
             </div>
@@ -428,16 +450,32 @@
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Establecimiento / Sede Asignada</label>
-                    {{ form.centro_medico }}
-                    {% if form.centro_medico.errors %}
-                        <p class="text-rose-500 text-[11px] font-bold mt-1 flex items-center gap-1 m-0"><i class="fa-solid fa-circle-exclamation"></i> {{ form.centro_medico.errors.0 }}</p>
+                    {% if es_mi_perfil %}
+                        <input type="hidden" name="centro_medico" value="{{ persona_obj.centro_medico_id|default:'' }}">
+                        <div class="px-3 py-2.5 rounded-xl bg-main border border-card text-xs font-bold text-title-custom flex items-center gap-2">
+                            <i class="fa-solid fa-hospital text-primary"></i>
+                            <span>{{ persona_obj.centro_medico.nombre|default:"Sin sede asignada" }}</span>
+                        </div>
+                    {% else %}
+                        {{ form.centro_medico }}
+                        {% if form.centro_medico.errors %}
+                            <p class="text-rose-500 text-[11px] font-bold mt-1 flex items-center gap-1 m-0"><i class="fa-solid fa-circle-exclamation"></i> {{ form.centro_medico.errors.0 }}</p>
+                        {% endif %}
                     {% endif %}
                 </div>
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Rol en la Clínica *</label>
-                    {{ form.role }}
-                    {% if form.role.errors %}
-                        <p class="text-rose-500 text-[11px] font-bold mt-1 flex items-center gap-1 m-0"><i class="fa-solid fa-circle-exclamation"></i> {{ form.role.errors.0 }}</p>
+                    {% if es_mi_perfil %}
+                        <input type="hidden" name="role" value="{{ persona_obj.user.role }}">
+                        <div class="px-3 py-2.5 rounded-xl bg-main border border-card text-xs font-bold text-title-custom flex items-center gap-2">
+                            <i class="fa-solid fa-shield-halved text-primary"></i>
+                            <span>{{ persona_obj.user.get_role_display }}</span>
+                        </div>
+                    {% else %}
+                        {{ form.role }}
+                        {% if form.role.errors %}
+                            <p class="text-rose-500 text-[11px] font-bold mt-1 flex items-center gap-1 m-0"><i class="fa-solid fa-circle-exclamation"></i> {{ form.role.errors.0 }}</p>
+                        {% endif %}
                     {% endif %}
                 </div>
                 <div>
@@ -508,20 +546,20 @@
                     <i class="fa-solid fa-arrow-left"></i> Anterior
                 </button>
                 <button type="button" onclick="switchStep(4)" class="w-full sm:w-auto btn btn-primary px-6 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 min-h-[42px]">
-                    Continuar a Firma Digital <i class="fa-solid fa-arrow-right"></i>
+                    Siguiente <i class="fa-solid fa-arrow-right"></i>
                 </button>
             </div>
         </div>
 
-        <!-- ==================== NODO 4: CONFIDENCIALIDAD & FIRMA EN BLANCO + CARGA ARCHIVO ==================== -->
+        <!-- ==================== PASO 4: CONFIDENCIALIDAD Y FIRMA ==================== -->
         <div class="step-pane hidden p-4 sm:p-6 rounded-2xl bg-card border border-card shadow-sm space-y-4 sm:space-y-6" id="step-pane-4">
             <div class="flex items-center gap-3 pb-4 border-b border-card">
                 <div class="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-bold">
                     <i class="fa-solid fa-file-contract"></i>
                 </div>
                 <div>
-                    <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0">Sección 4: Contacto de Emergencia y Firma de Confidencialidad</h3>
-                    <p class="text-xs text-muted-custom font-medium m-0">Registro de contacto de emergencia y pad de firma manuscrita con opción de importar imagen PNG/JPG.</p>
+                    <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0">Paso 4: Contacto de Emergencia y Firma</h3>
+                    <p class="text-xs text-muted-custom font-medium m-0">Registro de contacto de emergencia y registro de firma manuscrita o desde archivo de imagen.</p>
                 </div>
             </div>
 
@@ -638,11 +676,21 @@
                 <button type="button" onclick="switchStep(3)" class="w-full sm:w-auto btn btn-outline-secondary px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 min-h-[42px]">
                     <i class="fa-solid fa-arrow-left"></i> Anterior
                 </button>
-                <button type="submit" id="btn-save" class="w-full sm:w-auto btn btn-success px-8 py-3 rounded-xl text-xs font-black uppercase tracking-wider shadow-lg bg-emerald-600 hover:bg-emerald-700 text-white border-0 flex items-center justify-center gap-2 min-h-[44px]">
+                {% if not edit_mode %}
+                <button type="submit" id="btn-save" class="w-full sm:w-auto btn btn-primary px-8 py-3 rounded-xl text-xs font-black uppercase tracking-wider shadow-lg border-0 flex items-center justify-center gap-2 min-h-[44px] cursor-pointer">
                     <i class="fa-solid fa-floppy-disk text-sm"></i> Guardar Personal
                 </button>
+                {% endif %}
             </div>
         </div>
+
+        {% if edit_mode %}
+        <!-- Botón Flotante Fijo (Siempre visible en cualquier paso, adaptado al color del tema) -->
+        <button type="submit" id="btn-save" class="fixed bottom-5 right-6 z-40 btn btn-primary px-6 py-3 rounded-full text-xs font-black uppercase tracking-wider shadow-2xl border-0 flex items-center gap-2 cursor-pointer hover:scale-105 active:scale-95 transition-all">
+            <i class="fa-solid fa-floppy-disk text-sm"></i>
+            <span>Guardar Cambios</span>
+        </button>
+        {% endif %}
     </form>
 </div>
 {% endblock %}
@@ -679,11 +727,9 @@
             if (i === currentStep) {
                 pane.classList.remove('hidden');
                 btn.classList.add('active');
-                btn.classList.remove('opacity-60');
             } else {
                 pane.classList.add('hidden');
                 btn.classList.remove('active');
-                if (i > currentStep) btn.classList.add('opacity-60');
             }
         }
 
@@ -1227,7 +1273,7 @@
             syncExpedidoField();
             saveSignature();
 
-            // Validar Nodo 1 (Nombres y Documento Obligatorios)
+            // Validar Paso 1 (Nombres y Documento Obligatorios)
             const nombres = document.getElementsByName('nombres')[0];
             const numDoc = document.getElementsByName('numero_documento')[0];
 
@@ -1237,7 +1283,7 @@
                 nombres.focus();
                 Swal.fire({
                     icon: 'warning',
-                    title: 'Nodo 1 Incompleto',
+                    title: 'Paso 1 incompleto',
                     text: 'Por favor ingrese los Nombres del personal.',
                     confirmButtonText: 'Entendido',
                     customClass: { confirmButton: 'btn btn-primary rounded-xl px-4 py-2' }
@@ -1250,7 +1296,7 @@
                 numDoc.focus();
                 Swal.fire({
                     icon: 'warning',
-                    title: 'Nodo 1 Incompleto',
+                    title: 'Paso 1 incompleto',
                     text: 'Por favor ingrese el Número de Documento de Identidad.',
                     confirmButtonText: 'Entendido',
                     customClass: { confirmButton: 'btn btn-primary rounded-xl px-4 py-2' }
@@ -1258,7 +1304,7 @@
                 return false;
             }
 
-            // Validar Nodo 3 (Email, Rol y Password)
+            // Validar Paso 3 (Email, Rol y Contraseña)
             const email = document.getElementsByName('email')[0];
             const role = document.getElementsByName('role')[0];
             const pass = document.getElementById('password-input');
@@ -1271,7 +1317,7 @@
                 email.focus();
                 Swal.fire({
                     icon: 'warning',
-                    title: 'Nodo 3 Incompleto',
+                    title: 'Paso 3 incompleto',
                     text: 'Por favor ingrese el Correo Electrónico del personal.',
                     confirmButtonText: 'Entendido',
                     customClass: { confirmButton: 'btn btn-primary rounded-xl px-4 py-2' }
@@ -1284,7 +1330,7 @@
                 role.focus();
                 Swal.fire({
                     icon: 'warning',
-                    title: 'Nodo 3 Incompleto',
+                    title: 'Paso 3 incompleto',
                     text: 'Por favor seleccione el Rol en la clínica.',
                     confirmButtonText: 'Entendido',
                     customClass: { confirmButton: 'btn btn-primary rounded-xl px-4 py-2' }
@@ -1298,7 +1344,7 @@
                 pass.focus();
                 Swal.fire({
                     icon: 'warning',
-                    title: 'Nodo 3 Incompleto',
+                    title: 'Paso 3 incompleto',
                     text: 'Por favor ingrese la Contraseña de acceso.',
                     confirmButtonText: 'Entendido',
                     customClass: { confirmButton: 'btn btn-primary rounded-xl px-4 py-2' }

@@ -88,7 +88,7 @@
     }
 
     /* ================================================================
-       BUSCADOR DE PACIENTE — ESTADOS VISUALES M3
+       BUSCADOR DE PACIENTE — ESTADOS VISUALES
        ================================================================ */
 
     /* Input de búsqueda con animación de foco */
@@ -171,7 +171,7 @@
     }
     .btn-nuevo-paciente:active { transform: translateY(0); }
 
-    /* Grilla de Turnos M3 */
+    /* Grilla de Turnos */
     .turno-item {
         display: flex;
         border-radius: 1rem;
@@ -236,27 +236,27 @@
 
     {% if cita_reprogramar %}
     <!-- Banner de Reprogramación Activa -->
-    <div class="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-4 shadow-sm">
-        <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-600 flex items-center justify-center font-bold text-lg shrink-0">
+    <div class="p-4 rounded-2xl bg-card border-2 border-amber-500/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
+        <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/25 flex items-center justify-center font-bold text-lg shrink-0">
                 <i class="fa-solid fa-arrows-rotate"></i>
             </div>
-            <div>
-                <span class="text-xs font-black text-amber-700 dark:text-amber-300 uppercase tracking-wider block">
+            <div class="min-w-0">
+                <span class="text-xs font-black text-amber-700 dark:text-amber-400 uppercase tracking-wider block">
                     Modo Reprogramación: Ficha #{{ cita_reprogramar.numero_ficha|stringformat:"02d" }} ({{ cita_reprogramar.codigo_cita }})
                 </span>
-                <span class="text-[11px] text-muted-custom block">
+                <span class="text-xs text-subtitle-custom font-medium block mt-0.5">
                     Seleccione a continuación la nueva fecha y turno para reasignar la cita del paciente.
                 </span>
             </div>
         </div>
-        <a href="{% url 'citas_programadas' %}" class="btn btn-sm btn-outline-secondary text-xs font-bold px-3 py-1.5 rounded-xl">
-            <i class="fa-solid fa-xmark mr-1"></i> Cancelar
+        <a href="{% url 'citas_programadas' %}" class="btn btn-sm bg-amber-500/15 hover:bg-amber-500 text-amber-700 dark:text-amber-300 hover:text-white border border-amber-500/30 text-xs font-bold px-3.5 py-2 rounded-xl shrink-0 inline-flex items-center justify-center gap-1.5 transition-all no-underline">
+            <i class="fa-solid fa-xmark"></i> Cancelar
         </a>
     </div>
     {% endif %}
 
-    <!-- Tarjeta Contenedora Principal Hope UI -->
+    <!-- Tarjeta contenedora principal -->
     <div class="p-3.5 sm:p-6 md:p-8 rounded-2xl sm:rounded-[28px] bg-card border border-card shadow-lg transition-all duration-300 space-y-5 sm:space-y-6">
 
         <!-- Cabecera Unificada: Paciente Asignado + Emisión de Ficha -->
@@ -303,7 +303,7 @@
         </div>
 
         <!-- ===================================================================== -->
-        <!-- 2. TARJETA: DISPONIBILIDAD DE ATENCIÓN Y MÉDICO ASIGNADO              -->
+        <!-- 2. TARJETA: DISPONIBILIDAD DE ATENCIÓN Y SELECCIÓN DE MÉDICO          -->
         <!-- ===================================================================== -->
         {% if not medico_seleccionado %}
         <div class="p-10 sm:p-14 rounded-2xl bg-slate-500/5 border border-dashed border-card text-center space-y-4">
@@ -324,45 +324,47 @@
             </div>
         </div>
         {% else %}
-        <div class="p-4 sm:p-5 rounded-2xl bg-card border border-card shadow-xs space-y-3">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-card pb-3">
-                <h3 class="text-xs font-black uppercase tracking-wider text-title-custom m-0 flex items-center gap-2">
-                    <i class="fa-solid fa-clock text-primary"></i> Disponibilidad de Atención · {{ servicio_nombre }}
-                </h3>
-                {% if medicos_lista|length > 1 %}
-                <div class="flex items-center gap-2">
-                    <label class="text-[11px] font-bold text-muted-custom">Cambiar Médico:</label>
-                    <select id="select_medico_switch" class="text-xs font-bold py-1.5 px-3 rounded-xl border border-card bg-slate-500/5 text-subtitle-custom focus:ring-2 focus:ring-primary outline-none" onchange="cambiarMedico(this.value)">
-                        {% for m in medicos_lista %}
-                        <option value="{{ m.id }}" {% if m.id == medico_seleccionado.id %}selected{% endif %}>Dr. {{ m.nombre }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                {% endif %}
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 text-xs">
-                <div class="flex items-center gap-2.5 font-bold text-title-custom bg-slate-500/5 p-3 rounded-xl border border-card">
-                    <i class="fa-solid fa-user-doctor text-primary text-base"></i>
-                    <div>
-                        <span class="text-[10px] uppercase font-black text-muted-custom block">Médico de Turno</span>
-                        <span id="display_medico_nombre" class="uppercase">Dr. {{ medico_seleccionado.nombre }}</span>
+        <div class="p-3.5 sm:p-4 rounded-2xl bg-card border border-card shadow-xs">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch text-xs">
+                <div class="lg:col-span-7 flex items-center gap-3 font-bold text-title-custom bg-primary-rgba p-3 sm:p-3.5 rounded-xl border border-primary/25">
+                    <div class="w-10 h-10 rounded-xl bg-primary text-white flex items-center justify-center shrink-0 shadow-xs">
+                        <i class="fa-solid fa-user-doctor text-base"></i>
+                    </div>
+                    <div class="min-w-0 flex-1 space-y-1">
+                        <div class="flex items-center justify-between gap-2 flex-wrap">
+                            <label for="select_medico_switch" class="text-[10px] uppercase font-black tracking-wider text-primary m-0">
+                                Médico de Turno · {{ servicio_nombre }}
+                            </label>
+                            {% if medicos_lista|length > 1 %}
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-card text-primary border border-primary/25 uppercase">
+                                <i class="fa-solid fa-arrows-rotate mr-1"></i>{{ medicos_lista|length }} disponibles · Elegir
+                            </span>
+                            {% endif %}
+                        </div>
+                        <span id="display_medico_nombre" class="hidden">Dr. {{ medico_seleccionado.nombre }}</span>
+                        {% if medicos_lista|length > 1 %}
+                        <select id="select_medico_switch"
+                                class="form-select w-full text-xs sm:text-sm font-black uppercase py-1.5 px-3 rounded-xl border border-primary/35 bg-card text-title-custom focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none cursor-pointer shadow-2xs"
+                                onchange="cambiarMedico(this.value)">
+                            {% for m in medicos_lista %}
+                            <option value="{{ m.id }}" {% if m.id == medico_seleccionado.id %}selected{% endif %}>Dr. {{ m.nombre }}</option>
+                            {% endfor %}
+                        </select>
+                        {% else %}
+                        <span class="uppercase text-sm font-black truncate block">Dr. {{ medico_seleccionado.nombre }}</span>
+                        {% endif %}
                     </div>
                 </div>
 
-                <div class="flex items-center gap-2.5 font-bold text-title-custom bg-slate-500/5 p-3 rounded-xl border border-card">
-                    <i class="fa-solid fa-door-open text-primary text-base"></i>
-                    <div>
-                        <span class="text-[10px] uppercase font-black text-muted-custom block">Ubicación / Consultorio</span>
-                        <span id="display_consultorio" class="uppercase">{{ medico_seleccionado.consultorio|default:"Consultorio 101" }}</span>
+                <div class="lg:col-span-5 flex items-center gap-3 font-bold text-title-custom bg-slate-500/5 p-3 sm:p-3.5 rounded-xl border border-card">
+                    <div class="w-10 h-10 rounded-xl bg-primary-rgba text-primary flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-door-open text-base"></i>
                     </div>
-                </div>
-
-                <div class="flex items-center gap-2.5 font-bold text-title-custom bg-slate-500/5 p-3 rounded-xl border border-card">
-                    <i class="fa-regular fa-clock text-primary text-base"></i>
-                    <div>
-                        <span class="text-[10px] uppercase font-black text-muted-custom block">Horario Semanal</span>
-                        <span id="display_horario">{{ medico_seleccionado.horario|default:"08:30 - 13:00 (L-V)" }}</span>
+                    <div class="min-w-0 flex-1 space-y-0.5">
+                        <span class="text-[10px] uppercase font-black tracking-wider text-muted-custom block">Ubicación / Consultorio</span>
+                        <span id="display_consultorio" class="uppercase text-sm font-black truncate block" title="{{ medico_seleccionado.consultorio|default:'Consultorio asignado' }}">
+                            {{ medico_seleccionado.consultorio|default:"Consultorio asignado" }}
+                        </span>
                     </div>
                 </div>
             </div>
@@ -376,7 +378,7 @@
 
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
 
-                <!-- Columna Izquierda: Mini Calendario Mensual M3 (5 cols) -->
+                <!-- Columna Izquierda: Mini calendario mensual (5 cols) -->
                 <div class="lg:col-span-5 p-2.5 sm:p-4 rounded-2xl bg-slate-500/5 border border-card space-y-3 overflow-hidden">
                     <div class="flex items-center justify-between px-1 sm:px-2">
                         <button type="button" onclick="navegarMes(-1)" class="w-8 h-8 rounded-xl hover:bg-slate-500/10 flex items-center justify-center text-subtitle-custom font-bold transition-colors">
@@ -458,7 +460,7 @@
 </div>
 
 <!-- ============================================================================== -->
-<!-- MODAL 1: CONFIRMAR CITA MÉDICA (M3 Clean Modal)                                -->
+<!-- MODAL 1: CONFIRMAR CITA MÉDICA -->
 <!-- ============================================================================== -->
 <div id="modal_confirmar_cita" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs hidden flex items-center justify-center p-3 sm:p-4">
     <div class="w-full max-w-md p-4 sm:p-6 md:p-8 rounded-2xl sm:rounded-[28px] bg-card border border-card shadow-2xl space-y-4 sm:space-y-5 animate-scale-in mx-2 sm:mx-0">
@@ -518,7 +520,7 @@
 </div>
 
 <!-- ============================================================================== -->
-<!-- MODAL 2: CITA PROGRAMADA CON ÉXITO (M3 Clean Modal)                            -->
+<!-- MODAL 2: CITA PROGRAMADA CON ÉXITO -->
 <!-- ============================================================================== -->
 <div id="modal_exito_cita" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs hidden flex items-center justify-center p-3 sm:p-4">
     <div class="w-full max-w-md p-5 sm:p-6 md:p-8 rounded-2xl sm:rounded-[28px] bg-card border border-card shadow-2xl space-y-4 sm:space-y-5 text-center animate-scale-in mx-2 sm:mx-0">
@@ -662,8 +664,10 @@
 
     // 1. INICIALIZACIÓN
     document.addEventListener('DOMContentLoaded', function() {
-        actualizarMiniCalendario();
-        cargarDisponibilidadMes();
+        if (currentMedicoId) {
+            actualizarMiniCalendario();
+            cargarDisponibilidadMes();
+        }
     });
 
     // 2. MINI CALENDARIO MENSUAL
@@ -1088,7 +1092,9 @@
     // 4. CAMBIO DE MÉDICO
     function cambiarMedico(medicoId) {
         currentMedicoId = medicoId;
-        window.location.href = `?medico_id=${medicoId}`;
+        const params = new URLSearchParams(window.location.search);
+        params.set('medico_id', medicoId);
+        window.location.search = params.toString();
     }
 
     // 5. SELECCIÓN DE PACIENTE (Para actualización inmediata tras registro rápido)
@@ -1253,7 +1259,7 @@
         window.location.href = "{% url 'citas_programadas' %}";
     }
 
-    // 8. REGISTRO RÁPIDO DE PACIENTE AJAX EN RESERVA
+    // 8. REGISTRO RÁPIDO DE PACIENTE EN RESERVA
     function guardarNuevoPacienteAjaxReserva(e) {
         e.preventDefault();
         const form = e.target;

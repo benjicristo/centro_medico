@@ -30,6 +30,7 @@ from apps.usuarios.notifications import (
     notificar_cita_cancelada,
     notificar_cita_emitida,
     notificar_paciente_en_sala,
+    notificar_paciente_llamado,
     procesar_inasistencias_vencidas,
 )
 from apps.auditoria.services import registrar_log_auditoria
@@ -41,6 +42,32 @@ from .models import (
     TicketConfig, CitaMedica, Especialidad, MedicoEspecialidad
 )
 from .helpers import obtener_sede_activa, obtener_host_qr, obtener_url_qr, generar_ticket_png
+from .realtime import notificar_cita_en_sala_espera
+
+
+def _filtro_sede_citas(sede):
+    """Retorna el filtro Q de citas pertenecientes a una sede médica."""
+    if not sede:
+        return Q()
+    return Q(centro_medico=sede) | Q(consultorio__centro_medico=sede)
+
+
+def _filtrar_pacientes_sede(qs, sede):
+    """Filtra pacientes adscritos a la sede activa o con citas registradas en ella."""
+    if not sede:
+        return qs
+    pacientes_con_citas_sede = CitaMedica.objects.filter(_filtro_sede_citas(sede)).values('paciente_id')
+    return qs.filter(Q(persona__centro_medico=sede) | Q(id__in=pacientes_con_citas_sede))
+
+
+def _medicos_activos_sede(sede):
+    """Retorna el queryset de médicos activos vinculados a la sede o con horarios en ella."""
+    qs = CustomUser.objects.filter(role=CustomUser.Roles.MEDICO, is_active=True, eliminado=False).select_related('persona')
+    if sede:
+        qs = qs.filter(
+            Q(persona__centro_medico=sede) | Q(horarios_atencion__consultorio__centro_medico=sede)
+        ).distinct()
+    return qs
 
 
 def formatear_dias_semana_cns(dias_list):
@@ -164,10 +191,15 @@ def agenda_hub(request):
     sede_actual = obtener_sede_activa(request)
     hoy = timezone.localdate()
 
+    procesar_inasistencias_vencidas(
+        user=user if is_paciente else None,
+        sede=sede_actual if not is_paciente else None,
+    )
+
     paciente_user, paciente_seleccionado = obtener_paciente_activo(request)
 
     # Filtro estricto por sede activa para el aislamiento operativo
-    filtro_sede_citas = (Q(centro_medico=sede_actual) | Q(consultorio__centro_medico=sede_actual)) if sede_actual else Q()
+    filtro_sede_citas = _filtro_sede_citas(sede_actual)
 
     # Conteo de citas activas del paciente seleccionado o personales en esta sede
     total_pendientes = 0
@@ -204,10 +236,9 @@ def agenda_hub(request):
                 Q(citas_paciente__centro_medico=sede_actual)
                 | Q(citas_paciente__consultorio__centro_medico=sede_actual)
             )
-            activos_qs = activos_qs.annotate(
+            activos_qs = _filtrar_pacientes_sede(activos_qs, sede_actual).annotate(
                 total_citas=Count('citas_paciente', filter=filtro_citas_paciente_sede),
-                es_sede_actual=Count('persona', filter=Q(persona__centro_medico=sede_actual)),
-            ).order_by('-es_sede_actual', '-date_joined')
+            ).order_by('-date_joined')
         else:
             activos_qs = activos_qs.annotate(
                 total_citas=Count('citas_paciente')
@@ -349,8 +380,8 @@ def agenda_servicios(request):
 
     servicios_lista = []
 
-    # Añadir Consulta General a la grilla si tiene cobertura en esta sede o si no se ha filtrado por sede
-    if (len(medicos_general) > 0 and len(dias_gen) > 0) or not sede_actual:
+    # Añadir Consulta General siempre como servicio base predeterminado
+    if esp_general and esp_general.activo and not esp_general.eliminado:
         servicios_lista.append({
             'id': esp_general.id,
             'nombre': 'Consulta General',
@@ -447,9 +478,14 @@ def agenda_servicios(request):
             'es_consulta_general': False
         })
 
+    consulta_general = next((s for s in servicios_lista if s.get('es_consulta_general')), None)
+    especialidades_lista = [s for s in servicios_lista if not s.get('es_consulta_general')]
+
     context = {
         'sede_actual': sede_actual,
         'servicios_lista': servicios_lista,
+        'consulta_general': consulta_general,
+        'especialidades_lista': especialidades_lista,
         'is_paciente': is_paciente,
         'is_admin_recep': is_admin_recep,
         'paciente_seleccionado': paciente_seleccionado
@@ -677,12 +713,13 @@ def api_buscar_pacientes(request):
     if len(q) < 2:
         return JsonResponse({'ok': True, 'pacientes': []})
 
+    sede_actual = obtener_sede_activa(request)
     qs = CustomUser.objects.filter(
         role=CustomUser.Roles.PACIENTE,
         is_active=True,
         eliminado=False,
-    ).select_related('persona')
-    
+    ).select_related('persona', 'persona__centro_medico')
+
     # Filtrar por documento, nombres o apellidos
     qs = qs.filter(
         Q(persona__numero_documento__icontains=q) |
@@ -690,11 +727,21 @@ def api_buscar_pacientes(request):
         Q(persona__apellido_paterno__icontains=q) |
         Q(persona__apellido_materno__icontains=q) |
         Q(email__icontains=q)
-    )[:12]
+    )
+
+    if sede_actual:
+        qs = qs.annotate(
+            es_sede_actual=Count('persona', filter=Q(persona__centro_medico=sede_actual)),
+        ).order_by('-es_sede_actual', '-date_joined')
+    else:
+        qs = qs.order_by('-date_joined')
+
+    qs = qs[:12]
 
     pacientes = []
     for u in qs:
         p = getattr(u, 'persona', None)
+        sede_p = getattr(p, 'centro_medico', None) if p else None
         nombre = p.get_nombre_completo() if p else u.email
         ci_str = p.get_documento_formateado() if p else 'Sin documento'
         tel_str = p.telefono_principal if p else ''
@@ -706,7 +753,9 @@ def api_buscar_pacientes(request):
             'telefono': tel_str,
             'email': u.email,
             'email_verificado': u.email_verificado,
-            'genero': p.get_genero_display() if p else 'No especificado'
+            'genero': p.get_genero_display() if p else 'No especificado',
+            'sede_nombre': sede_p.nombre if sede_p else 'Sin sede asignada',
+            'es_sede_actual': bool(sede_actual and sede_p and sede_p.id == sede_actual.id),
         })
 
     return JsonResponse({'ok': True, 'pacientes': pacientes})
@@ -1020,6 +1069,7 @@ def api_citas_cupos_dia(request):
         ag_nombre = (sch.tipo_atencion or 'Consulta General').strip()
         ag_color = getattr(sch, 'color_efectivo', sch.color or '#0b8043')
         duracion = sch.duracion_consulta or 30
+        receso = getattr(sch, 'receso_minutos', 0) or 0
         consultorio_txt = sch.consultorio_display
 
         # Etiqueta de turno
@@ -1099,7 +1149,7 @@ def api_citas_cupos_dia(request):
             bloque_cupos.append(cupo_item)
             lista_cupos_global.append(cupo_item)
             numero_ficha_global += 1
-            hora_actual += timedelta(minutes=duracion)
+            hora_actual += timedelta(minutes=duracion + receso)
 
         # Estadísticas de la agenda
         if ag_nombre not in conteo_agendas:
@@ -1374,6 +1424,9 @@ def api_citas_emitir(request):
                 metadatos={'codigo_cita': codigo_cita, 'ficha': numero_ficha, 'paciente_id': paciente.id, 'medico_id': medico.id}
             )
             notificar_cita_emitida(nueva_cita, cita_antigua=cita_antigua)
+            notificar_cita_en_sala_espera(nueva_cita, evento='cita_emitida')
+            if cita_antigua:
+                notificar_cita_en_sala_espera(cita_antigua, evento='cita_reprogramada')
 
         # Envío de correo FUERA de la transacción atómica para no bloquear registros por latencia de red SMTP
         email_enviado = False
@@ -1553,6 +1606,7 @@ def cita_verificar_qr_view(request, codigo_cita):
                 metadatos={'codigo_cita': cita.codigo_cita, 'hora_llegada': cita.fecha_confirmacion_llegada.isoformat()}
             )
             notificar_paciente_en_sala(cita)
+            notificar_cita_en_sala_espera(cita, evento='llegada_confirmada')
             messages.success(request, f'¡Llegada confirmada! El paciente de la Ficha #{cita.numero_ficha:02d} está ahora en Sala de Espera.')
             return redirect(url_qr_segura)
 
@@ -1661,6 +1715,10 @@ def citas_programadas(request):
     accion = request.GET.get('accion', '')
     hoy = timezone.localdate()
 
+    # La Sala de Espera de Hoy ahora cuenta con su propio apartado independiente
+    if modo == 'hoy' and is_admin_recep:
+        return redirect('sala_espera')
+
     # Métricas de hoy en la sede física activa
     total_hoy_sala = base_qs.filter(fecha=hoy).count()
     total_hoy_espera = base_qs.filter(fecha=hoy, estado=CitaMedica.Estados.EN_ESPERA).count()
@@ -1712,7 +1770,7 @@ def citas_programadas(request):
     except EmptyPage:
         citas = paginator.page(paginator.num_pages)
 
-    medicos = CustomUser.objects.filter(role=CustomUser.Roles.MEDICO, is_active=True).select_related('persona')
+    medicos = _medicos_activos_sede(sede_actual)
 
     return render(request, 'clinica/citas/programadas.html', {
         'citas': citas,
@@ -1808,6 +1866,8 @@ def citas_historial(request):
                 qs = qs.filter(fecha__lte=fecha_hasta)
         elif paciente_user:
             qs = base_qs.filter(paciente=paciente_user)
+            if sede_actual and not request.GET.get('todas_sedes'):
+                qs = qs.filter(filtro_sede_citas)
             modo = 'paciente'
             stats_paciente = qs.aggregate(
                 total=Count('id'),
@@ -1839,7 +1899,7 @@ def citas_historial(request):
     except EmptyPage:
         citas = paginator.page(paginator.num_pages)
 
-    medicos = CustomUser.objects.filter(role=CustomUser.Roles.MEDICO, is_active=True).select_related('persona')
+    medicos = _medicos_activos_sede(None if request.GET.get('todas_sedes') else sede_actual)
 
     return render(request, 'clinica/citas/historial.html', {
         'citas': citas,
@@ -1896,6 +1956,7 @@ def api_cita_cancelar(request, codigo_cita):
         metadatos={'codigo_cita': cita.codigo_cita, 'motivo': motivo}
     )
     notificar_cita_cancelada(cita, motivo=motivo)
+    notificar_cita_en_sala_espera(cita, evento='cita_cancelada')
 
     return JsonResponse({'ok': True, 'mensaje': f'La Ficha Médica #{cita.numero_ficha:02d} ha sido cancelada.'})
 
@@ -1924,6 +1985,7 @@ def api_cita_confirmar_llegada(request, codigo_cita):
         metadatos={'codigo_cita': cita.codigo_cita, 'hora_llegada': cita.fecha_confirmacion_llegada.isoformat()}
     )
     notificar_paciente_en_sala(cita)
+    notificar_cita_en_sala_espera(cita, evento='llegada_confirmada')
 
     return JsonResponse({
         'ok': True,
@@ -1935,7 +1997,276 @@ def api_cita_confirmar_llegada(request, codigo_cita):
 
 
 # ==============================================================================
-# 8. DIRECTORIO DE PACIENTES (RECEPCIÓN Y ADMIN)
+# 8. SALA DE ESPERA DE HOY (TABLERO DE TURNOS TIPO BANCO / TV)
+# ==============================================================================
+
+def _nombre_paciente_sala(cita, puede_gestionar):
+    """Retorna el nombre completo para personal operativo o versión abreviada para pacientes."""
+    persona = getattr(cita.paciente, 'persona', None)
+    if not persona:
+        return cita.paciente.email if puede_gestionar else 'Paciente'
+    if puede_gestionar:
+        return persona.get_nombre_completo()
+    primer_nombre = (persona.nombres or '').strip().split(' ')[0]
+    inicial_ap = f" {persona.apellido_paterno[0].upper()}." if persona.apellido_paterno else ''
+    return f"{primer_nombre}{inicial_ap}".strip() or 'Paciente'
+
+
+def _serializar_ficha_sala(cita, puede_gestionar):
+    """Serializa una cita del día para el tablero de Sala de Espera."""
+    med_persona = getattr(cita.medico, 'persona', None)
+    medico_nombre = med_persona.get_nombre_completo() if med_persona else cita.medico.email
+    servicio = cita.especialidad.nombre if cita.especialidad else (cita.tipo_atencion or 'Consulta General')
+    consultorio = cita.consultorio.nombre if cita.consultorio else 'Consultorio General'
+    piso = f"Piso {cita.consultorio.piso}" if cita.consultorio else ''
+    return {
+        'codigo_cita': cita.codigo_cita,
+        'numero_ficha': cita.numero_ficha,
+        'ficha_label': f"#{cita.numero_ficha:02d}",
+        'estado': cita.estado,
+        'estado_display': cita.get_estado_display(),
+        'hora_inicio': cita.hora_inicio.strftime('%H:%M'),
+        'hora_fin': cita.hora_fin.strftime('%H:%M'),
+        'servicio': servicio,
+        'consultorio': consultorio,
+        'piso': piso,
+        'medico': f"Dr. {medico_nombre}",
+        'paciente': _nombre_paciente_sala(cita, puede_gestionar),
+        'hora_actualizacion': timezone.localtime(cita.fecha_actualizacion).strftime('%H:%M'),
+    }
+
+
+def _construir_payload_sala_espera(request):
+    """Construye los datos en tiempo real de la Sala de Espera de Hoy para la sede activa."""
+    user = request.user
+    rol = getattr(user, 'role', '')
+    puede_gestionar = (
+        rol in [
+            CustomUser.Roles.ADMIN,
+            CustomUser.Roles.RECEPCIONISTA,
+            CustomUser.Roles.ENFERMERIA,
+            CustomUser.Roles.MEDICO,
+        ]
+        or user.is_superuser
+    )
+    sede_actual = obtener_sede_activa(request)
+    hoy = timezone.localdate()
+
+    procesar_inasistencias_vencidas(sede=sede_actual)
+
+    qs = CitaMedica.objects.select_related(
+        'paciente__persona',
+        'medico__persona',
+        'consultorio',
+        'especialidad',
+    ).filter(
+        fecha=hoy,
+    ).exclude(
+        estado__in=[CitaMedica.Estados.CANCELADA, CitaMedica.Estados.REPROGRAMADA]
+    )
+
+    if sede_actual:
+        qs = qs.filter(_filtro_sede_citas(sede_actual))
+
+    medico_id = (request.GET.get('medico_id') or '').strip()
+    consultorio_id = (request.GET.get('consultorio_id') or '').strip()
+    if medico_id.isdigit():
+        qs = qs.filter(medico_id=int(medico_id))
+    if consultorio_id.isdigit():
+        qs = qs.filter(consultorio_id=int(consultorio_id))
+
+    citas_hoy = list(qs)
+
+    en_atencion = sorted(
+        [c for c in citas_hoy if c.estado == CitaMedica.Estados.EN_ATENCION],
+        key=lambda c: (c.fecha_actualizacion, c.hora_inicio, c.numero_ficha),
+        reverse=True,
+    )
+    en_espera = sorted(
+        [c for c in citas_hoy if c.estado == CitaMedica.Estados.EN_ESPERA],
+        key=lambda c: (c.fecha_confirmacion_llegada or c.fecha_creacion, c.hora_inicio, c.numero_ficha),
+    )
+    programadas = sorted(
+        [c for c in citas_hoy if c.estado == CitaMedica.Estados.PROGRAMADA],
+        key=lambda c: (c.hora_inicio, c.numero_ficha),
+    )
+    por_pasar = en_espera + programadas
+
+    ya_pasaron = sorted(
+        [c for c in citas_hoy if c.estado in [CitaMedica.Estados.ATENDIDA, CitaMedica.Estados.NO_ASISTIO]],
+        key=lambda c: (c.fecha_actualizacion, c.hora_inicio, c.numero_ficha),
+        reverse=True,
+    )
+
+    return {
+        'sede_nombre': sede_actual.nombre if sede_actual else 'Centro Médico Escóbar',
+        'fecha': hoy.strftime('%d/%m/%Y'),
+        'hora_servidor': timezone.localtime(timezone.now()).strftime('%H:%M:%S'),
+        'puede_gestionar': puede_gestionar,
+        'en_atencion': [_serializar_ficha_sala(c, puede_gestionar) for c in en_atencion],
+        'por_pasar': [_serializar_ficha_sala(c, puede_gestionar) for c in por_pasar],
+        'ya_pasaron': [_serializar_ficha_sala(c, puede_gestionar) for c in ya_pasaron],
+        'conteos': {
+            'en_atencion': len(en_atencion),
+            'en_espera': len(en_espera),
+            'programadas': len(programadas),
+            'por_pasar': len(por_pasar),
+            'atendidas': sum(1 for c in ya_pasaron if c.estado == CitaMedica.Estados.ATENDIDA),
+            'no_asistio': sum(1 for c in ya_pasaron if c.estado == CitaMedica.Estados.NO_ASISTIO),
+            'ya_pasaron': len(ya_pasaron),
+            'total_hoy': len(citas_hoy),
+        },
+    }
+
+
+@login_required
+@requiere_roles(
+    CustomUser.Roles.ADMIN,
+    CustomUser.Roles.RECEPCIONISTA,
+    CustomUser.Roles.ENFERMERIA,
+    CustomUser.Roles.MEDICO,
+)
+def sala_espera_view(request):
+    """
+    Apartado dedicado de Sala de Espera de Hoy con tablero tipo pantalla de banco/hospital.
+    Muestra el turno actual en atención, las próximas fichas por pasar y las fichas que ya pasaron.
+    """
+    sede_actual = obtener_sede_activa(request)
+    hoy = timezone.localdate()
+    procesar_inasistencias_vencidas(sede=sede_actual)
+    payload = _construir_payload_sala_espera(request)
+
+    medicos = _medicos_activos_sede(sede_actual)
+    consultorios = Consultorio.objects.filter(activo=True, eliminado=False)
+    if sede_actual:
+        consultorios = consultorios.filter(centro_medico=sede_actual)
+    consultorios = consultorios.order_by('piso', 'nombre')
+
+    return render(request, 'clinica/agenda/sala_espera.html', {
+        'sede_actual': sede_actual,
+        'hoy': hoy,
+        'sala_data': payload,
+        'sala_data_json': json.dumps(payload, ensure_ascii=False),
+        'puede_gestionar': payload['puede_gestionar'],
+        'medicos': medicos,
+        'consultorios': consultorios,
+        'medico_filtro': (request.GET.get('medico_id') or '').strip(),
+        'consultorio_filtro': (request.GET.get('consultorio_id') or '').strip(),
+    })
+
+
+@login_required
+@requiere_roles(
+    CustomUser.Roles.ADMIN,
+    CustomUser.Roles.RECEPCIONISTA,
+    CustomUser.Roles.ENFERMERIA,
+    CustomUser.Roles.MEDICO,
+)
+def api_sala_espera_datos(request):
+    """Retorna el estado en tiempo real de las fichas del día para refresco del tablero."""
+    payload = _construir_payload_sala_espera(request)
+    return JsonResponse({
+        'ok': True,
+        'mensaje': 'Tablero actualizado.',
+        'data': payload,
+    })
+
+
+@login_required
+@requiere_roles(
+    CustomUser.Roles.ADMIN,
+    CustomUser.Roles.RECEPCIONISTA,
+    CustomUser.Roles.ENFERMERIA,
+    CustomUser.Roles.MEDICO,
+)
+@require_POST
+@transaction.atomic
+def api_sala_espera_cambiar_estado(request, codigo_cita):
+    """
+    Actualiza el estado de una ficha en la Sala de Espera de Hoy con bloqueo de concurrencia.
+    Permite confirmar llegada (EN_ESPERA), llamar a consultorio (EN_ATENCION), finalizar (ATENDIDA)
+    o marcar inasistencia (NO_ASISTIO).
+    """
+    try:
+        body = json.loads(request.body.decode('utf-8')) if request.body else {}
+    except Exception:
+        body = request.POST
+    nuevo_estado = str(body.get('estado') or request.POST.get('estado') or '').strip().upper()
+
+    transiciones = {
+        CitaMedica.Estados.PROGRAMADA: {
+            CitaMedica.Estados.EN_ESPERA,
+            CitaMedica.Estados.EN_ATENCION,
+            CitaMedica.Estados.NO_ASISTIO,
+        },
+        CitaMedica.Estados.EN_ESPERA: {
+            CitaMedica.Estados.PROGRAMADA,
+            CitaMedica.Estados.EN_ATENCION,
+            CitaMedica.Estados.NO_ASISTIO,
+        },
+        CitaMedica.Estados.EN_ATENCION: {
+            CitaMedica.Estados.ATENDIDA,
+            CitaMedica.Estados.EN_ESPERA,
+            CitaMedica.Estados.NO_ASISTIO,
+        },
+    }
+
+    cita = get_object_or_404(
+        CitaMedica.objects.select_for_update().select_related('consultorio', 'paciente__persona', 'medico__persona'),
+        codigo_cita=codigo_cita,
+    )
+
+    sede_actual = obtener_sede_activa(request)
+    sede_cita_id = cita.centro_medico_id or (cita.consultorio.centro_medico_id if cita.consultorio else None)
+    if sede_actual and sede_cita_id and sede_cita_id != sede_actual.id:
+        return JsonResponse({'ok': False, 'mensaje': 'La ficha seleccionada pertenece a otra sede.'}, status=403)
+
+    permitidos = transiciones.get(cita.estado, set())
+    if nuevo_estado not in permitidos:
+        return JsonResponse(
+            {'ok': False, 'mensaje': f'No se puede pasar la ficha #{cita.numero_ficha:02d} de {cita.get_estado_display()} a {nuevo_estado}.'},
+            status=400,
+        )
+
+    ahora = timezone.now()
+    cita.estado = nuevo_estado
+    campos = ['estado', 'fecha_actualizacion']
+    if nuevo_estado in (CitaMedica.Estados.EN_ESPERA, CitaMedica.Estados.EN_ATENCION) and not cita.fecha_confirmacion_llegada:
+        cita.fecha_confirmacion_llegada = ahora
+        campos.append('fecha_confirmacion_llegada')
+    cita.save(update_fields=campos)
+
+    mensajes_estado = {
+        CitaMedica.Estados.PROGRAMADA: f'Ficha #{cita.numero_ficha:02d} devuelta a estado Programada.',
+        CitaMedica.Estados.EN_ESPERA: f'Ficha #{cita.numero_ficha:02d} confirmada en Sala de Espera.',
+        CitaMedica.Estados.EN_ATENCION: f'Llamando a Ficha #{cita.numero_ficha:02d} a consultorio.',
+        CitaMedica.Estados.ATENDIDA: f'Atención de Ficha #{cita.numero_ficha:02d} finalizada.',
+        CitaMedica.Estados.NO_ASISTIO: f'Ficha #{cita.numero_ficha:02d} marcada como No Asistió.',
+    }
+
+    registrar_log_auditoria(
+        request,
+        accion=LogAuditoria.Acciones.MODIFICACION,
+        modulo='Sala de Espera',
+        descripcion=f"Actualizó Ficha #{cita.numero_ficha:02d} ({cita.codigo_cita}) a estado {cita.get_estado_display()}",
+        metadatos={'codigo_cita': cita.codigo_cita, 'nuevo_estado': nuevo_estado},
+    )
+    if nuevo_estado == CitaMedica.Estados.EN_ESPERA:
+        notificar_paciente_en_sala(cita)
+    elif nuevo_estado == CitaMedica.Estados.EN_ATENCION:
+        notificar_paciente_llamado(cita)
+
+    notificar_cita_en_sala_espera(cita, evento='estado_actualizado')
+
+    return JsonResponse({
+        'ok': True,
+        'mensaje': mensajes_estado.get(nuevo_estado, 'Estado actualizado.'),
+        'data': _construir_payload_sala_espera(request),
+    })
+
+
+# ==============================================================================
+# 9. DIRECTORIO DE PACIENTES (RECEPCIÓN Y ADMIN)
 # ==============================================================================
 
 @login_required

@@ -278,12 +278,36 @@ document.addEventListener('DOMContentLoaded', function () {
 
     calendar.render();
 
+    // Recalcular tamaño del calendario automáticamente al colapsar/expandir el sidebar
+    if (typeof ResizeObserver !== 'undefined') {
+        let resizeRaf = null;
+        const calendarResizeObserver = new ResizeObserver(() => {
+            if (resizeRaf) cancelAnimationFrame(resizeRaf);
+            resizeRaf = requestAnimationFrame(() => {
+                calendar.updateSize();
+            });
+        });
+        calendarResizeObserver.observe(calendarEl);
+    }
+
     // Observador para cambios de modo Claro / Oscuro en tiempo real sin recargar página
     const themeObserver = new MutationObserver(function (mutations) {
         mutations.forEach(function (mutation) {
             if (mutation.attributeName === 'data-mode' || mutation.attributeName === 'class' || mutation.attributeName === 'data-theme') {
                 if (calendar) {
                     calendar.render();
+
+    // Recalcular tamaño del calendario automáticamente al colapsar/expandir el sidebar
+    if (typeof ResizeObserver !== 'undefined') {
+        let resizeRaf = null;
+        const calendarResizeObserver = new ResizeObserver(() => {
+            if (resizeRaf) cancelAnimationFrame(resizeRaf);
+            resizeRaf = requestAnimationFrame(() => {
+                calendar.updateSize();
+            });
+        });
+        calendarResizeObserver.observe(calendarEl);
+    }
                 }
             }
         });

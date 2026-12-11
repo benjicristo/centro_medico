@@ -1,17 +1,22 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Notificaciones del Sistema - Centro Médico Escóbar{% endblock %}
+{% block title %}Notificaciones - Centro Médico Escóbar{% endblock %}
 {% block breadcrumb %}Ajustes / Notificaciones{% endblock %}
 
 {% block hero_icon %}<i class="fa-solid fa-bell"></i>{% endblock %}
-{% block hero_title %}Notificaciones del Sistema{% endblock %}
-{% block hero_subtitle %}Avisos de fichas generadas, recordatorios de horario de citas y actualizaciones de tu atención.{% endblock %}
+{% block hero_title %}Notificaciones{% endblock %}
+{% block hero_subtitle %}Avisos de tus fichas, llamados a consultorio y actualizaciones de tu atención.{% endblock %}
+{% block hero_actions %}
+<a href="{% url 'ajustes_hub' %}" class="btn bg-white hover:bg-white/95 text-primary font-black px-4 sm:px-5 py-2.5 rounded-2xl text-xs uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 border-0 transition-all hover:scale-105 min-h-[40px] no-underline">
+    <i class="fa-solid fa-arrow-left"></i> Volver a Ajustes
+</a>
+{% endblock %}
 
 {% block extra_css %}{% endblock %}
 
 {% block content %}
-<div class="max-w-4xl mx-auto space-y-6">
+<div id="notificaciones-contenedor" class="max-w-4xl mx-auto space-y-6" data-endpoint="{% url 'ajustes_notificaciones' %}">
 
     <!-- Bandeja de Notificaciones -->
     <div class="p-6 md:p-8 rounded-[28px] bg-card border border-card shadow-lg transition-all duration-300 space-y-5">
@@ -24,7 +29,7 @@
                     </span>
                 </h2>
                 <p class="text-xs text-muted-custom m-0">
-                    Aquí recibes avisos cuando se emite una ficha de cita o cuando se acerca la hora de tu consulta.
+                    Pulsa cualquier notificación para ver el detalle completo del aviso.
                 </p>
             </div>
 
@@ -47,18 +52,29 @@
                 Todas ({{ total_count }})
             </a>
             <a href="{% url 'ajustes_notificaciones' %}?filtro=no_leidas"
+               id="filter-unread-label"
                class="px-4 py-1.5 rounded-full text-xs font-bold no-underline transition-all border {% if filtro_actual == 'no_leidas' %}bg-primary text-white border-primary shadow-sm{% else %}bg-slate-500/5 text-subtitle-custom border-card hover:text-primary{% endif %}">
                 Sin leer ({{ unread_count }})
             </a>
         </div>
 
-        <!-- Listado -->
+        <!-- Listado Compacto (abre modal al hacer clic) -->
         {% if notificaciones %}
-        <div id="notificaciones-lista" class="space-y-3">
+        <div id="notificaciones-lista" class="space-y-2.5">
             {% for n in notificaciones %}
-            <div data-notif-id="{{ n.id }}"
-                 class="notif-item p-4 rounded-2xl border transition-all duration-200 flex flex-col sm:flex-row sm:items-start justify-between gap-4 {% if not n.leida %}{% if n.tipo == 'EXPIRADA' %}bg-rose-500/10 border-rose-500/30 shadow-xs{% else %}bg-primary-rgba border-primary/30 shadow-xs{% endif %}{% else %}bg-slate-500/5 border-card opacity-85{% endif %}">
-                <div class="flex items-start gap-3.5 min-w-0">
+            <div role="button"
+                 tabindex="0"
+                 data-notif-id="{{ n.id }}"
+                 data-leida="{% if n.leida %}true{% else %}false{% endif %}"
+                 data-tipo="{{ n.tipo }}"
+                 data-tipo-label="{{ n.get_tipo_display }}"
+                 data-fecha="{{ n.fecha_creacion|date:'d/m/Y H:i' }}"
+                 data-titulo="{{ n.titulo }}"
+                 data-mensaje="{{ n.mensaje }}"
+                 data-url="{{ n.url_accion|default:'' }}"
+                 data-action-label="{% if n.tipo == 'EXPIRADA' %}Reprogramar / Nueva Ficha{% else %}Ver Ficha{% endif %}"
+                 class="notif-item p-3.5 sm:p-4 rounded-2xl border transition-all duration-200 flex items-center justify-between gap-3 cursor-pointer hover:border-primary/50 {% if not n.leida %}{% if n.tipo == 'EXPIRADA' %}bg-rose-500/10 border-rose-500/30 shadow-xs{% else %}bg-primary-rgba border-primary/30 shadow-xs{% endif %}{% else %}bg-slate-500/5 border-card opacity-85{% endif %}">
+                <div class="flex items-center gap-3 min-w-0 flex-1">
                     <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-sm {% if n.tipo == 'EXPIRADA' %}bg-rose-500/15 text-rose-600 dark:text-rose-400{% elif n.tipo == 'RECORDATORIO' %}bg-amber-500/15 text-amber-600 dark:text-amber-400{% elif n.tipo == 'FICHA' %}bg-primary/15 text-primary{% elif n.tipo == 'CITA' %}bg-emerald-500/15 text-emerald-600 dark:text-emerald-400{% else %}bg-slate-500/15 text-subtitle-custom{% endif %}">
                         {% if n.tipo == 'EXPIRADA' %}
                             <i class="fa-solid fa-calendar-xmark"></i>
@@ -73,7 +89,7 @@
                         {% endif %}
                     </div>
 
-                    <div class="min-w-0 space-y-1">
+                    <div class="min-w-0 flex-1 space-y-0.5">
                         <div class="flex flex-wrap items-center gap-2">
                             <span class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-card border border-card {% if n.tipo == 'EXPIRADA' %}text-rose-600 dark:text-rose-400{% else %}text-primary{% endif %}">
                                 {{ n.get_tipo_display }}
@@ -87,28 +103,24 @@
                                 {{ n.fecha_creacion|date:"d/m/Y H:i" }}
                             </span>
                         </div>
-                        <h3 class="text-sm font-black text-title-custom m-0">{{ n.titulo }}</h3>
-                        <p class="text-xs text-subtitle-custom m-0 leading-relaxed">{{ n.mensaje }}</p>
+                        <h3 class="text-sm font-black text-title-custom m-0 truncate">{{ n.titulo }}</h3>
+                        <p class="text-xs text-subtitle-custom m-0 truncate">{{ n.mensaje|truncatechars:95 }}</p>
                     </div>
                 </div>
 
-                <div class="flex items-center gap-2 shrink-0 sm:pt-1">
-                    {% if n.url_accion %}
-                    <a href="{{ n.url_accion }}" class="btn btn-sm {% if n.tipo == 'EXPIRADA' %}btn-warning text-slate-900{% else %}btn-primary{% endif %} rounded-xl px-3 py-1.5 text-xs font-bold flex items-center gap-1.5 no-underline">
-                        {% if n.tipo == 'EXPIRADA' %}
-                            <i class="fa-solid fa-arrows-rotate"></i> Reprogramar / Nueva Ficha
-                        {% else %}
-                            <i class="fa-solid fa-receipt"></i> Ver Ficha
-                        {% endif %}
-                    </a>
-                    {% endif %}
+                <div class="flex items-center gap-2 shrink-0">
                     {% if not n.leida %}
                     <button type="button"
                             class="btn-mark-read btn btn-sm btn-outline-primary rounded-xl px-3 py-1.5 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                            data-id="{{ n.id }}">
-                        <i class="fa-solid fa-check"></i> Leída
+                            data-id="{{ n.id }}"
+                            title="Marcar como leída">
+                        <i class="fa-solid fa-check"></i>
+                        <span class="hidden sm:inline">Leída</span>
                     </button>
                     {% endif %}
+                    <span class="w-7 h-7 rounded-lg bg-slate-500/10 text-muted-custom flex items-center justify-center text-xs shrink-0" aria-hidden="true">
+                        <i class="fa-solid fa-chevron-right"></i>
+                    </span>
                 </div>
             </div>
             {% endfor %}
@@ -122,7 +134,7 @@
                 {% if filtro_actual == 'no_leidas' %}No tienes notificaciones sin leer{% else %}Tu bandeja de notificaciones está al día{% endif %}
             </h3>
             <p class="text-xs text-muted-custom m-0 max-w-md mx-auto">
-                Cuando se emita una ficha de cita médica, se confirme tu llegada o esté próxima tu hora de atención, recibirás el aviso aquí.
+                Cuando se emita una ficha, te llamen en sala de espera o cambie el estado de tu cita, recibirás el aviso aquí.
             </p>
         </div>
         {% endif %}
@@ -190,80 +202,42 @@
 </div>
 {% endblock %}
 
+{% block modals %}
+<!-- Modal de Detalle de Notificación -->
+<div class="modal fade" id="modalDetalleNotificacion" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-[24px] bg-card border border-card shadow-2xl p-6 space-y-4">
+            <div class="flex items-start justify-between gap-3 border-b border-card pb-3.5">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div id="notif-modal-icon-wrap" class="w-10 h-10 rounded-xl bg-primary-rgba text-primary flex items-center justify-center shrink-0 text-sm">
+                        <i id="notif-modal-icon" class="fa-solid fa-bell"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <span id="notif-modal-tipo" class="text-[10px] font-black uppercase tracking-wider text-primary block">Aviso</span>
+                        <span id="notif-modal-fecha" class="text-[11px] font-semibold text-muted-custom block"></span>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+
+            <div class="space-y-2">
+                <h5 id="notif-modal-titulo" class="text-base font-black text-title-custom m-0 leading-snug"></h5>
+                <p id="notif-modal-mensaje" class="text-xs sm:text-sm text-subtitle-custom m-0 leading-relaxed"></p>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-end gap-2.5 pt-3 border-t border-card">
+                <a id="notif-modal-accion" href="#" class="hidden btn btn-sm btn-primary rounded-xl px-4 py-2 text-xs font-bold flex items-center gap-1.5 no-underline">
+                    <i class="fa-solid fa-receipt"></i> <span>Ver Ficha</span>
+                </a>
+                <button type="button" class="btn btn-sm btn-outline-secondary rounded-xl px-5 py-2 text-xs font-bold uppercase tracking-wider cursor-pointer" data-bs-dismiss="modal">
+                    Cerrar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
 {% block extra_js %}
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    const endpoint = "{% url 'ajustes_notificaciones' %}";
-    const csrfToken = document.querySelector('#form-preferencias-notif [name=csrfmiddlewaretoken]')?.value || '';
-
-    async function postJson(body) {
-        const res = await fetch(endpoint, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRFToken': csrfToken,
-                'X-Requested-With': 'XMLHttpRequest',
-            },
-            body: JSON.stringify(body),
-        });
-        return await res.json();
-    }
-
-    document.querySelectorAll('.btn-mark-read').forEach(btn => {
-        btn.addEventListener('click', async function() {
-            const id = this.dataset.id;
-            const data = await postJson({ accion: 'marcar_leida', notificacion_id: id });
-            if (data.ok) {
-                const row = this.closest('.notif-item');
-                if (row) {
-                    row.classList.remove('bg-primary-rgba', 'border-primary/30');
-                    row.classList.add('bg-slate-500/5', 'border-card', 'opacity-85');
-                    row.querySelector('.notif-new-pill')?.remove();
-                }
-                this.remove();
-                const badge = document.getElementById('inbox-unread-badge');
-                if (badge) badge.textContent = `${data.data.unread_count} sin leer`;
-                const sideBadge = document.getElementById('sidebar-notif-badge');
-                if (sideBadge) {
-                    if (data.data.unread_count > 0) sideBadge.textContent = data.data.unread_count;
-                    else sideBadge.remove();
-                }
-            }
-        });
-    });
-
-    document.getElementById('btn-marcar-todas')?.addEventListener('click', async function() {
-        const data = await postJson({ accion: 'marcar_todas' });
-        if (data.ok) {
-            Swal.fire({ icon: 'success', title: 'Listo', text: data.mensaje, timer: 1400, showConfirmButton: false })
-                .then(() => window.location.reload());
-        }
-    });
-
-    document.getElementById('btn-limpiar-leidas')?.addEventListener('click', async function() {
-        const data = await postJson({ accion: 'eliminar_leidas' });
-        if (data.ok) {
-            Swal.fire({ icon: 'success', title: 'Bandeja limpia', text: data.mensaje, timer: 1400, showConfirmButton: false })
-                .then(() => window.location.reload());
-        }
-    });
-
-    const formPref = document.getElementById('form-preferencias-notif');
-    formPref?.addEventListener('submit', async function(e) {
-        e.preventDefault();
-        const payload = {
-            notificar_correo_citas: !!formPref.querySelector('[name=notificar_correo_citas]')?.checked,
-            notificar_campanas: !!formPref.querySelector('[name=notificar_campanas]')?.checked,
-            alertas_sonoras: !!formPref.querySelector('[name=alertas_sonoras]')?.checked,
-            resumen_diario: !!formPref.querySelector('[name=resumen_diario]')?.checked,
-        };
-        const data = await postJson(payload);
-        Swal.fire({
-            icon: data.ok ? 'success' : 'error',
-            title: data.ok ? 'Guardado' : 'Error',
-            text: data.mensaje || 'Preferencias actualizadas.',
-        });
-    });
-});
-</script>
+<script src="{% static 'js/notificaciones.js' %}?v=1.0.0"></script>
 {% endblock %}

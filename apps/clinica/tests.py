@@ -1216,6 +1216,13 @@ class Phase2NormalizationAndORMTest(TestCase):
         from apps.usuarios.models import CustomUser, Persona
         from django.urls import reverse
 
+        Persona.objects.create(
+            user=self.paciente,
+            nombres='Paciente Activo Uno',
+            numero_documento='77700001',
+            centro_medico=self.sede1,
+        )
+
         paciente_papelera = CustomUser.objects.create_user(
             email='papelera@centroescobar.com',
             password='password123',
@@ -1250,7 +1257,7 @@ class Phase2NormalizationAndORMTest(TestCase):
         self.client.force_login(admin_user)
         resp_hub = self.client.get(reverse('agenda_hub'))
         self.assertEqual(resp_hub.status_code, 200)
-        self.assertContains(resp_hub, 'pac_p2@test.com')
+        self.assertContains(resp_hub, 'Paciente Activo Uno')
         self.assertNotContains(resp_hub, 'Maria Papelera')
 
         resp_search = self.client.get(reverse('api_buscar_pacientes'), {'q': 'Maria'})
@@ -1260,6 +1267,588 @@ class Phase2NormalizationAndORMTest(TestCase):
         resp_select = self.client.get(reverse('agenda_hub'), {'paciente_id': paciente_papelera.id})
         self.assertEqual(resp_select.status_code, 200)
         self.assertIsNone(resp_select.context['paciente_seleccionado'])
+
+    def test_agenda_hub_and_cambiar_sede_isolate_patients_by_sede(self):
+        from apps.usuarios.models import CustomUser, Persona
+        from django.urls import reverse
+
+        Persona.objects.create(
+            user=self.paciente,
+            nombres='Carlos Sede Uno',
+            numero_documento='88800001',
+            centro_medico=self.sede1,
+        )
+        paciente_sede2 = CustomUser.objects.create_user(
+            email='pac_sede2@test.com',
+            password='password123',
+            role=CustomUser.Roles.PACIENTE,
+            is_active=True,
+        )
+        Persona.objects.create(
+            user=paciente_sede2,
+            nombres='Lucia Sede Dos',
+            numero_documento='88800002',
+            centro_medico=self.sede2,
+        )
+
+        admin_user = CustomUser.objects.create_user(
+            email='admin_sede_iso@centroescobar.com',
+            password='password123',
+            role=CustomUser.Roles.ADMIN,
+            is_active=True,
+        )
+        self.client.force_login(admin_user)
+
+        # Sede 1: solo aparece Carlos Sede Uno
+        resp_s1 = self.client.get(reverse('agenda_hub'))
+        self.assertEqual(resp_s1.status_code, 200)
+        self.assertContains(resp_s1, 'Carlos Sede Uno')
+        self.assertNotContains(resp_s1, 'Lucia Sede Dos')
+        self.assertEqual(resp_s1.context['total_pacientes_activos'], 1)
+
+        # Seleccionar paciente en Sede 1 y luego cambiar a Sede 2 desde Agenda
+        self.client.get(reverse('agenda_hub'), {'paciente_id': self.paciente.id})
+        self.assertEqual(self.client.session.get('agenda_paciente_id'), self.paciente.id)
+
+        resp_switch = self.client.get(
+            reverse('cambiar_sede', kwargs={'sede_id': self.sede2.id}),
+            HTTP_REFERER=f"{reverse('agenda_hub')}?paciente_id={self.paciente.id}",
+        )
+        self.assertRedirects(resp_switch, reverse('agenda_hub'), fetch_redirect_response=False)
+        self.assertIsNone(self.client.session.get('agenda_paciente_id'))
+
+        # Sede 2: solo aparece Lucia Sede Dos y sin paciente seleccionado de Sede 1
+        resp_s2 = self.client.get(reverse('agenda_hub'))
+        self.assertEqual(resp_s2.status_code, 200)
+        self.assertIsNone(resp_s2.context['paciente_seleccionado'])
+        self.assertContains(resp_s2, 'Lucia Sede Dos')
+        self.assertNotContains(resp_s2, 'Carlos Sede Uno')
+        self.assertEqual(resp_s2.context['total_pacientes_activos'], 1)
+
+    def test_sala_espera_tablero_api_y_navegacion(self):
+        import json
+        from apps.usuarios.models import CustomUser, Persona
+        from django.urls import reverse
+
+        hoy = timezone.localdate()
+        Persona.objects.create(
+            user=self.paciente,
+            nombres='Ana',
+            apellido_paterno='Torrez',
+            numero_documento='99900011',
+            centro_medico=self.sede1,
+        )
+        admin_user = CustomUser.objects.create_user(
+            email='admin_sala_test@centroescobar.com',
+            password='password123',
+            role=CustomUser.Roles.ADMIN,
+            is_active=True,
+        )
+
+        # El paciente no puede ver la Sala de Espera ni sus datos
+        self.client.force_login(self.paciente)
+        self.assertNotEqual(self.client.get(reverse('sala_espera')).status_code, 200)
+        self.assertNotEqual(self.client.get(reverse('api_sala_espera_datos')).status_code, 200)
+        self.client.logout()
+
+        # Citas de hoy en sede1 en distintos estados + 1 cita en sede2 (aislada)
+        cita_atendida = CitaMedica.objects.create(
+            codigo_cita='FCH-SALA-01',
+            numero_ficha=1,
+            paciente=self.paciente,
+            medico=self.medico,
+            centro_medico=self.sede1,
+            consultorio=self.cons1,
+            fecha=hoy,
+            hora_inicio=time(8, 0),
+            hora_fin=time(8, 20),
+            estado=CitaMedica.Estados.ATENDIDA,
+        )
+        cita_actual = CitaMedica.objects.create(
+            codigo_cita='FCH-SALA-02',
+            numero_ficha=2,
+            paciente=self.paciente,
+            medico=self.medico,
+            centro_medico=self.sede1,
+            consultorio=self.cons1,
+            fecha=hoy,
+            hora_inicio=time(8, 20),
+            hora_fin=time(8, 40),
+            estado=CitaMedica.Estados.EN_ATENCION,
+        )
+        cita_espera = CitaMedica.objects.create(
+            codigo_cita='FCH-SALA-03',
+            numero_ficha=3,
+            paciente=self.paciente,
+            medico=self.medico,
+            centro_medico=self.sede1,
+            consultorio=self.cons1,
+            fecha=hoy,
+            hora_inicio=time(23, 0),
+            hora_fin=time(23, 20),
+            estado=CitaMedica.Estados.EN_ESPERA,
+        )
+        cita_prog = CitaMedica.objects.create(
+            codigo_cita='FCH-SALA-04',
+            numero_ficha=4,
+            paciente=self.paciente,
+            medico=self.medico,
+            centro_medico=self.sede1,
+            consultorio=self.cons1,
+            fecha=hoy,
+            hora_inicio=time(23, 20),
+            hora_fin=time(23, 40),
+            estado=CitaMedica.Estados.PROGRAMADA,
+        )
+        CitaMedica.objects.create(
+            codigo_cita='FCH-SALA-S2',
+            numero_ficha=9,
+            paciente=self.paciente,
+            medico=self.medico,
+            centro_medico=self.sede2,
+            consultorio=self.cons2,
+            fecha=hoy,
+            hora_inicio=time(23, 0),
+            hora_fin=time(23, 20),
+            estado=CitaMedica.Estados.EN_ESPERA,
+        )
+
+        self.client.force_login(admin_user)
+
+        # 1. El botón de Sala de Espera no debe estar en el hero de Agenda Hub y ?modo=hoy redirige a sala_espera
+        resp_hub = self.client.get(reverse('agenda_hub'))
+        self.assertEqual(resp_hub.status_code, 200)
+        self.assertContains(resp_hub, 'id="menu-agenda"')
+        self.assertNotContains(resp_hub, 'Ir a Sala de Espera')
+        self.assertNotContains(resp_hub, '?modo=hoy')
+
+        resp_redir = self.client.get(reverse('citas_programadas') + '?modo=hoy')
+        self.assertRedirects(resp_redir, reverse('sala_espera'), fetch_redirect_response=False)
+
+        # 2. Vista dedicada de Sala de Espera y API JSON en vivo
+        resp_sala = self.client.get(reverse('sala_espera'))
+        self.assertEqual(resp_sala.status_code, 200)
+        self.assertContains(resp_sala, 'Turno Actual en Pantalla')
+        self.assertContains(resp_sala, 'Próximas Fichas (Por Pasar)')
+        self.assertContains(resp_sala, 'Fichas que ya Pasaron')
+
+        resp_api = self.client.get(reverse('api_sala_espera_datos'))
+        self.assertEqual(resp_api.status_code, 200)
+        data = resp_api.json()['data']
+        self.assertEqual([c['codigo_cita'] for c in data['en_atencion']], [cita_actual.codigo_cita])
+        self.assertEqual([c['codigo_cita'] for c in data['por_pasar']], [cita_espera.codigo_cita, cita_prog.codigo_cita])
+        self.assertEqual([c['codigo_cita'] for c in data['ya_pasaron']], [cita_atendida.codigo_cita])
+
+        # 3. Transiciones de estado vía API (EN_ATENCION -> ATENDIDA, PROGRAMADA -> EN_ESPERA -> EN_ATENCION)
+        r_fin = self.client.post(
+            reverse('api_sala_espera_cambiar_estado', kwargs={'codigo_cita': cita_actual.codigo_cita}),
+            json.dumps({'estado': 'ATENDIDA'}),
+            content_type='application/json',
+        )
+        self.assertEqual(r_fin.status_code, 200)
+        cita_actual.refresh_from_db()
+        self.assertEqual(cita_actual.estado, CitaMedica.Estados.ATENDIDA)
+
+        r_llamar = self.client.post(
+            reverse('api_sala_espera_cambiar_estado', kwargs={'codigo_cita': cita_espera.codigo_cita}),
+            json.dumps({'estado': 'EN_ATENCION'}),
+            content_type='application/json',
+        )
+        self.assertEqual(r_llamar.status_code, 200)
+        cita_espera.refresh_from_db()
+        self.assertEqual(cita_espera.estado, CitaMedica.Estados.EN_ATENCION)
+
+        from apps.usuarios.models import NotificacionUsuario
+        notif_llamado = NotificacionUsuario.objects.filter(
+            user=self.paciente,
+            titulo__icontains='¡Es su turno!',
+        ).first()
+        self.assertIsNotNone(notif_llamado)
+        self.assertIn('C101', notif_llamado.mensaje)
+
+        # Paciente no puede cambiar estados
+        self.client.force_login(self.paciente)
+        r_forbidden = self.client.post(
+            reverse('api_sala_espera_cambiar_estado', kwargs={'codigo_cita': cita_prog.codigo_cita}),
+            json.dumps({'estado': 'EN_ATENCION'}),
+            content_type='application/json',
+        )
+        self.assertEqual(r_forbidden.status_code, 403)
+
+    def test_programadas_y_reprogramacion_botones_y_estado_vacio(self):
+        from apps.usuarios.models import CustomUser, Persona
+        from django.urls import reverse
+
+        Persona.objects.create(
+            user=self.paciente,
+            nombres='Paciente',
+            apellido_paterno='Pruebas',
+            numero_documento='70011223',
+            centro_medico=self.sede1,
+        )
+        admin_user = CustomUser.objects.create_user(
+            email='admin_prog_test@centroescobar.com',
+            password='password123',
+            role=CustomUser.Roles.ADMIN,
+            is_active=True,
+        )
+        self.client.force_login(admin_user)
+
+        # Seleccionar paciente sin citas activas
+        self.client.get(reverse('agenda_hub'), {'paciente_id': self.paciente.id})
+
+        for url in (
+            reverse('citas_programadas'),
+            reverse('citas_programadas') + '?accion=reprogramar',
+        ):
+            res = self.client.get(url)
+            self.assertEqual(res.status_code, 200)
+            html = res.content.decode('utf-8')
+            self.assertEqual(html.count('Emitir Nueva Ficha'), 1)
+            self.assertNotIn('Emitir Ficha para este Paciente', html)
+            self.assertNotIn('Citas del Paciente', html)
+            self.assertNotIn('Reprogramar por Paciente', html)
+
+        # Con 1 cita activa
+        CitaMedica.objects.create(
+            codigo_cita='FCH-PRG-01',
+            numero_ficha=1,
+            paciente=self.paciente,
+            medico=self.medico,
+            centro_medico=self.sede1,
+            consultorio=self.cons1,
+            fecha=timezone.localdate() + timedelta(days=1),
+            hora_inicio=time(9, 0),
+            hora_fin=time(9, 20),
+            estado=CitaMedica.Estados.PROGRAMADA,
+        )
+
+        res_prog = self.client.get(reverse('citas_programadas'))
+        self.assertEqual(res_prog.status_code, 200)
+        self.assertContains(res_prog, 'Ticket')
+        self.assertContains(res_prog, 'Cancelar')
+        self.assertNotContains(res_prog, 'Ticket POS')
+        self.assertNotContains(res_prog, 'Cambiar fecha u horario de esta ficha')
+
+        res_rep = self.client.get(reverse('citas_programadas') + '?accion=reprogramar')
+        self.assertEqual(res_rep.status_code, 200)
+        self.assertContains(res_rep, 'Reprogramar')
+        self.assertContains(res_rep, 'Cancelar')
+        self.assertNotContains(res_rep, 'Ticket POS')
+        self.assertNotContains(res_rep, 'Ver o imprimir ticket')
+
+    def test_pisos_2d_mall_y_multipiso_y_permisos_superadmin_vs_admin_sede(self):
+        import json
+        from django.urls import reverse
+        from apps.clinica.models import PisoEstablecimiento
+        from apps.clinica.forms import ConsultorioForm
+        from apps.usuarios.models import CustomUser, Persona
+
+        superadmin = CustomUser.objects.create_superuser(
+            email='superadmin_plan@centroescobar.com',
+            password='password123',
+        )
+        admin_sede2 = CustomUser.objects.create_user(
+            email='admin_sede2@centroescobar.com',
+            password='password123',
+            role=CustomUser.Roles.ADMIN,
+            is_active=True,
+        )
+        Persona.objects.create(
+            user=admin_sede2,
+            nombres='Carlos',
+            apellido_paterno='AdminSub',
+            numero_documento='88001122',
+            centro_medico=self.sede2,
+        )
+        medico_sede1 = CustomUser.objects.create_user(
+            email='med_s1_sep@centroescobar.com',
+            password='password123',
+            role=CustomUser.Roles.MEDICO,
+            is_active=True,
+        )
+        Persona.objects.create(
+            user=medico_sede1,
+            nombres='Lucia',
+            apellido_paterno='Doctora',
+            numero_documento='88001133',
+            centro_medico=self.sede1,
+        )
+
+        # 1. Superadmin crea sede en un mall (solo Piso 1 habilitado con 2 salas; PB deshabilitada)
+        self.client.force_login(superadmin)
+        pisos_mall = [
+            {'numero_piso': 0, 'habilitado': False, 'cantidad_salas': 0},
+            {'numero_piso': 1, 'habilitado': True, 'cantidad_salas': 2},
+        ]
+        res_mall = self.client.post(reverse('clinica_sedes'), {
+            'nombre': 'Clinica Mall Central',
+            'direccion': 'Av. Principal [Detalles: Piso 1 Local 12]',
+            'telefono': '70012345',
+            'email': 'mall@centroescobar.com',
+            'fecha_creacion': '2001-05-15',
+            'latitud': '-16.512300',
+            'longitud': '-68.145600',
+            'numero_pisos': '1',
+            'total_salas': '2',
+            'activo': 'on',
+            'pisos_config_json': json.dumps(pisos_mall),
+        })
+        self.assertEqual(res_mall.status_code, 302)
+        sede_mall = CentroMedico.objects.get(nombre='Clinica Mall Central')
+        self.assertEqual(sede_mall.numero_pisos, 1)
+        self.assertEqual(sede_mall.total_salas, 2)
+        self.assertEqual(str(sede_mall.fecha_creacion), '2001-05-15')
+        self.assertFalse(PisoEstablecimiento.objects.get(centro_medico=sede_mall, numero_piso=0).habilitado)
+        self.assertEqual(PisoEstablecimiento.objects.get(centro_medico=sede_mall, numero_piso=1).cantidad_salas, 2)
+
+        # Verificar que al abrir ?edit=<pk> se recargan todos los datos guardados
+        res_edit_reload = self.client.get(reverse('clinica_sedes') + f'?edit={sede_mall.pk}')
+        self.assertEqual(res_edit_reload.status_code, 200)
+        self.assertContains(res_edit_reload, '2001-05-15')
+        self.assertContains(res_edit_reload, '70012345')
+        self.assertContains(res_edit_reload, '-16.512300')
+        self.assertContains(res_edit_reload, '-68.145600')
+        self.assertContains(res_edit_reload, 'Clinica Mall Central')
+
+        # ConsultorioForm en sede_mall: solo ofrece Piso 1 y bloquea PB o exceder cupo de 2 salas
+        tipo_mall = TipoConsultorio.objects.create(centro_medico=sede_mall, nombre='Consulta')
+        form_pb = ConsultorioForm(data={'nombre': 'Sala PB', 'piso': 0, 'tipo': tipo_mall.pk, 'activo': True}, centro_medico=sede_mall)
+        self.assertFalse(form_pb.is_valid())
+
+        for i in (1, 2):
+            f_ok = ConsultorioForm(data={'nombre': f'Sala 10{i}', 'piso': 1, 'tipo': tipo_mall.pk, 'activo': True}, centro_medico=sede_mall)
+            self.assertTrue(f_ok.is_valid(), f_ok.errors)
+            c = f_ok.save(commit=False)
+            c.centro_medico = sede_mall
+            c.save()
+
+        form_exceso = ConsultorioForm(data={'nombre': 'Sala 103', 'piso': 1, 'tipo': tipo_mall.pk, 'activo': True}, centro_medico=sede_mall)
+        self.assertFalse(form_exceso.is_valid())
+
+        # 2. Separación Personal de Salud vs Administradores en gestion_usuarios
+        self.client.get(reverse('cambiar_sede', kwargs={'sede_id': self.sede1.pk}))
+        res_salud = self.client.get(reverse('gestion_usuarios') + '?categoria=salud&sede=todas')
+        self.assertContains(res_salud, 'Lucia')
+        self.assertNotContains(res_salud, 'Carlos')
+
+        res_admins = self.client.get(reverse('gestion_usuarios') + '?categoria=admins&sede=todas')
+        self.assertContains(res_admins, 'Carlos')
+        self.assertNotContains(res_admins, 'Lucia')
+
+        # 3. Admin de sede secundaria NO puede cambiar de sede ni tocar la Sede Principal
+        self.client.force_login(admin_sede2)
+        res_switch = self.client.get(reverse('cambiar_sede', kwargs={'sede_id': self.sede1.pk}))
+        self.assertRedirects(res_switch, reverse('dashboard'), fetch_redirect_response=False)
+
+        res_edit_p = self.client.get(reverse('clinica_sedes') + f'?edit={self.sede1.pk}')
+        self.assertRedirects(res_edit_p, reverse('clinica_sedes'), fetch_redirect_response=False)
+
+        res_toggle_p = self.client.post(reverse('clinica_sede_toggle_activo', kwargs={'pk': self.sede1.pk}))
+        self.assertRedirects(res_toggle_p, reverse('clinica_sedes'), fetch_redirect_response=False)
+        self.sede1.refresh_from_db()
+        self.assertTrue(self.sede1.activo)
+
+
+class ConsultorioPosicionYMovimientoTests(TestCase):
+    """Pruebas para posiciones espaciales fijas por piso y movimiento Drag & Drop."""
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from apps.clinica.models import PisoEstablecimiento
+        User = get_user_model()
+        self.admin = User.objects.create_superuser(
+            email='admin_plano@test.com',
+            password='password123',
+        )
+        self.sede = CentroMedico.objects.create(
+            nombre='Sede Plano 2D',
+            direccion='Av. 6 de Marzo',
+            numero_pisos=2,
+            total_salas=3,
+            es_principal=True,
+            activo=True,
+        )
+        self.piso_pb = PisoEstablecimiento.objects.create(
+            centro_medico=self.sede,
+            numero_piso=0,
+            nombre='Planta Baja',
+            habilitado=True,
+            cantidad_salas=2,
+        )
+        self.piso_1 = PisoEstablecimiento.objects.create(
+            centro_medico=self.sede,
+            numero_piso=1,
+            nombre='Piso 1',
+            habilitado=True,
+            cantidad_salas=1,
+        )
+        self.client.force_login(self.admin)
+
+    def test_elegir_espacio_exacto_mantiene_espacio_uno_vacio(self):
+        res = self.client.post(reverse('clinica_consultorios'), {
+            'nombre': 'Consultorio 02',
+            'piso': 0,
+            'posicion': 2,
+            'uso_sala': Consultorio.Usos.CONSULTA,
+            'equipamiento': 'Camilla',
+            'activo': 'on',
+        })
+        self.assertRedirects(res, reverse('clinica_consultorios'))
+
+        sala = Consultorio.objects.get(nombre='Consultorio 02')
+        self.assertEqual(sala.posicion, 2)
+
+        res_get = self.client.get(reverse('clinica_consultorios'))
+        niveles = {n['piso']: n for n in res_get.context['edificio_niveles']}
+        slots_pb = niveles[0]['slots']
+        self.assertEqual(slots_pb[0]['tipo_slot'], 'vacio')
+        self.assertEqual(slots_pb[0]['posicion'], 1)
+        self.assertEqual(slots_pb[1]['tipo_slot'], 'sala')
+        self.assertEqual(slots_pb[1]['sala'].pk, sala.pk)
+
+    def test_mover_y_ampliar_piso_lleno_e_intercambiar(self):
+        s_pb = Consultorio.objects.create(
+            centro_medico=self.sede,
+            nombre='Sala PB',
+            piso=0,
+            posicion=1,
+            uso_sala=Consultorio.Usos.CONSULTA,
+        )
+        s_p1 = Consultorio.objects.create(
+            centro_medico=self.sede,
+            nombre='Sala P1',
+            piso=1,
+            posicion=1,
+            uso_sala=Consultorio.Usos.TRIAJE,
+        )
+
+        url_mover = reverse('clinica_consultorio_mover', kwargs={'pk': s_pb.pk})
+        # Intentar mover s_pb a Piso 1 (capacidad 1/1 llena) sin ampliar -> PISO_LLENO
+        res_lleno = self.client.post(
+            url_mover,
+            data='{"target_piso": 1}',
+            content_type='application/json',
+        )
+        data_lleno = res_lleno.json()
+        self.assertFalse(data_lleno['ok'])
+        self.assertEqual(data_lleno['data']['code'], 'PISO_LLENO')
+
+        # Confirmar ampliación (+1 espacio) y mover a Piso 1
+        res_ampliar = self.client.post(
+            url_mover,
+            data='{"target_piso": 1, "ampliar_piso": true}',
+            content_type='application/json',
+        )
+        data_ampliar = res_ampliar.json()
+        self.assertTrue(data_ampliar['ok'])
+        self.assertTrue(data_ampliar['data']['ampliado'])
+
+        s_pb.refresh_from_db()
+        self.piso_1.refresh_from_db()
+        self.sede.refresh_from_db()
+        self.assertEqual(s_pb.piso, 1)
+        self.assertEqual(s_pb.posicion, 2)
+        self.assertEqual(self.piso_1.cantidad_salas, 2)
+        self.assertEqual(self.sede.total_salas, 4)
+
+        # Intercambiar s_pb (P1 pos 2) con s_p1 (P1 pos 1)
+        res_swap = self.client.post(
+            url_mover,
+            data=f'{{"swap_consultorio_id": {s_p1.pk}}}',
+            content_type='application/json',
+        )
+        self.assertTrue(res_swap.json()['ok'])
+        s_pb.refresh_from_db()
+        s_p1.refresh_from_db()
+        self.assertEqual(s_pb.posicion, 1)
+        self.assertEqual(s_p1.posicion, 2)
+
+
+class SalaEsperaWebSocketTests(TestCase):
+    """Pruebas del consumer WebSocket y emisión en tiempo real de Sala de Espera."""
+
+    def setUp(self):
+        from apps.usuarios.models import CustomUser
+        self.medico = CustomUser.objects.create_user(
+            email='ws_medico@centroescobar.com',
+            password='password123',
+            role=CustomUser.Roles.MEDICO,
+            is_active=True,
+        )
+        self.paciente = CustomUser.objects.create_user(
+            email='ws_paciente@centroescobar.com',
+            password='password123',
+            role=CustomUser.Roles.PACIENTE,
+            is_active=True,
+        )
+
+    def test_websocket_sala_espera_permisos_y_broadcast(self):
+        from asgiref.sync import async_to_sync
+        from channels.routing import URLRouter
+        from channels.testing import WebsocketCommunicator
+        from django.contrib.auth.models import AnonymousUser
+        from apps.clinica.routing import websocket_urlpatterns
+        from apps.clinica.realtime import _enviar_a_grupos_sala
+
+        router = URLRouter(websocket_urlpatterns)
+
+        async def _run():
+            # 1. Usuario anónimo rechazado
+            comm_anon = WebsocketCommunicator(router, '/ws/clinica/sala-espera/1/')
+            comm_anon.scope['user'] = AnonymousUser()
+            connected, code = await comm_anon.connect()
+            self.assertFalse(connected)
+            self.assertEqual(code, 4401)
+
+            # 2. Paciente rechazado
+            comm_pac = WebsocketCommunicator(router, '/ws/clinica/sala-espera/1/')
+            comm_pac.scope['user'] = self.paciente
+            connected, code = await comm_pac.connect()
+            self.assertFalse(connected)
+            self.assertEqual(code, 4403)
+
+            # 3. Médico conectado correctamente
+            comm_med = WebsocketCommunicator(router, '/ws/clinica/sala-espera/1/')
+            comm_med.scope['user'] = self.medico
+            connected, _ = await comm_med.connect()
+            self.assertTrue(connected)
+
+            hello = await comm_med.receive_json_from()
+            self.assertEqual(hello['type'], 'ws_connected')
+            self.assertEqual(hello['group'], 'sala_espera_sede_1')
+
+            # 4. Keepalive ping -> pong
+            await comm_med.send_json_to({'type': 'ping'})
+            pong = await comm_med.receive_json_from()
+            self.assertEqual(pong['type'], 'pong')
+
+            # 5. Emisión en tiempo real hacia la sede 1
+            from channels.layers import get_channel_layer
+            channel_layer = get_channel_layer()
+            await channel_layer.group_send(
+                'sala_espera_sede_1',
+                {
+                    'type': 'sala_espera_update',
+                    'evento': 'estado_actualizado',
+                    'codigo_cita': 'FCH-20261209-0101-TEST',
+                    'numero_ficha': 1,
+                    'nuevo_estado': 'EN_ATENCION',
+                    'sede_id': 1,
+                    'timestamp': '2026-12-09T18:50:00-04:00',
+                },
+            )
+            msg = await comm_med.receive_json_from()
+            self.assertEqual(msg['type'], 'sala_espera_update')
+            self.assertEqual(msg['codigo_cita'], 'FCH-20261209-0101-TEST')
+            self.assertEqual(msg['nuevo_estado'], 'EN_ATENCION')
+
+            await comm_med.disconnect()
+
+        async_to_sync(_run)()
+
+
+
 
 
 

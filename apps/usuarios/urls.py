@@ -14,6 +14,8 @@ urlpatterns = [
     path('usuarios/reenviar-verificacion/', views.solicitar_reenvio_verificacion, name='solicitar_reenvio_verificacion'),
     path('dashboard/', views.dashboard, name='dashboard'),
     path('perfil/', views.mi_perfil, name='mi_perfil'),
+    path('perfil/editar/', views.mi_perfil_editar, name='mi_perfil_editar'),
+    path('perfil/actualizar/', views.mi_perfil_actualizar, name='mi_perfil_actualizar'),
     path('clinica/cambiar-sede/<int:sede_id>/', views.cambiar_sede, name='cambiar_sede'),
     
     # Rutas para gestión de usuarios y personal
@@ -30,15 +32,17 @@ urlpatterns = [
     path('usuarios/reset-password/<int:pk>/', views.reset_password_usuario, name='reset_password_usuario'),
     
     # Ruta para ajustes personales (todos) y configuración administrativa (ADMIN)
+    path('ajustes/', views.ajustes_hub, name='ajustes_hub'),
     path('configuracion/diseno/', views.configuracion_diseno, name='configuracion_diseno'),
     path('configuracion/mantenimiento/', views.configuracion_mantenimiento, name='configuracion_mantenimiento'),
-    path('ajustes/almacenamiento/', views.ajustes_almacenamiento, name='ajustes_almacenamiento'),
     path('ajustes/notificaciones/', views.ajustes_notificaciones, name='ajustes_notificaciones'),
     path('ajustes/acerca/', views.ajustes_acerca, name='ajustes_acerca'),
     path('usuarios/purga-cache/', views.purga_cache, name='purga_cache'),
 
-    # Rutas PWA y Offline
+    # Rutas PWA, Offline y Healthcheck
     path('offline/', views.offline_view, name='offline_view'),
     path('manifest.json', views.pwa_manifest, name='pwa_manifest'),
     path('sw.js', views.pwa_sw, name='pwa_sw'),
+    path('health', views.health_check, name='health_check'),
+    path('health/', views.health_check, name='health_check_slash'),
 ]

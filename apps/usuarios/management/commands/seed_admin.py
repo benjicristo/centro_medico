@@ -1,16 +1,21 @@
 from django.core.management.base import BaseCommand
 from django.contrib.sessions.models import Session
-from apps.usuarios.models import CustomUser, Persona, ContactoEmergencia
+from django.db import connection
+from apps.usuarios.models import (
+    CustomUser, Persona, ContactoEmergencia,
+    PreferenciaUsuario, NotificacionUsuario,
+)
 from apps.clinica.models import (
-    CentroMedico, CentroMedicoTelefono, Consultorio, TipoConsultorio,
+    CentroMedico, CentroMedicoTelefono, PisoEstablecimiento, Consultorio, TipoConsultorio,
     ReportHeaderConfig, TicketConfig, Especialidad, MedicoEspecialidad,
     HorarioMedico, HorarioNoDisponible, CitaMedica,
 )
 from apps.auditoria.models import LogAuditoria
 from apps.respaldos.models import RegistroBackup
 
+
 class Command(BaseCommand):
-    help = 'Limpia la base de datos y recrea únicamente la cuenta de Administrador deseada (admin@gmail.com)'
+    help = 'Deja la base de datos como nueva con únicamente el Superadministrador inicial (admin@gmail.com)'
 
     def handle(self, *args, **options):
         ADMIN_EMAIL = 'admin@gmail.com'
@@ -18,15 +23,22 @@ class Command(BaseCommand):
 
         self.stdout.write(self.style.WARNING("Limpiando la base de datos por completo..."))
 
-        # 1. Eliminar todos los registros de tablas dependientes respetando PROTECT
+        if connection.vendor == 'mysql':
+            with connection.cursor() as cursor:
+                cursor.execute("SET FOREIGN_KEY_CHECKS = 0;")
+                cursor.execute("DROP TABLE IF EXISTS tblpaciente;")
+
         CitaMedica.objects.all().delete()
         MedicoEspecialidad.objects.all().delete()
         HorarioNoDisponible.objects.all().delete()
         HorarioMedico.objects.all().delete()
+        NotificacionUsuario.objects.all().delete()
+        PreferenciaUsuario.objects.all().delete()
         ContactoEmergencia.objects.all().delete()
         Consultorio.objects.all().delete()
         TipoConsultorio.objects.all().delete()
         Especialidad.objects.all().delete()
+        PisoEstablecimiento.objects.all().delete()
         LogAuditoria.objects.all().delete()
         RegistroBackup.objects.all().delete()
         Session.objects.all().delete()
@@ -37,42 +49,29 @@ class Command(BaseCommand):
         CentroMedicoTelefono.objects.all().delete()
         CentroMedico.objects.all().delete()
 
-        # 2. Crear Sede Médica Principal y su teléfono normalizado
-        centro = CentroMedico.objects.create(
-            nombre='Centro Médico Principal',
-            nit='123456789',
-            direccion='Av. Principal #100, Zona Central',
-            email='contacto@centroescobar.com',
-            es_principal=True,
-            activo=True
-        )
-        CentroMedicoTelefono.objects.create(
-            centro_medico=centro,
-            numero='70000000',
-            tipo=CentroMedicoTelefono.Tipos.PRINCIPAL,
-            es_principal=True
-        )
+        if connection.vendor == 'mysql':
+            with connection.cursor() as cursor:
+                cursor.execute("SET FOREIGN_KEY_CHECKS = 1;")
 
-        # 3. Crear Superusuario Administrador Único
+        # Crear Superadministrador global sin sede fija (para que configure el primer establecimiento)
         user = CustomUser.objects.create_superuser(
             email=ADMIN_EMAIL.lower(),
             password=ADMIN_PASSWORD,
-            role=CustomUser.Roles.ADMIN
+            role=CustomUser.Roles.ADMIN,
+            email_verificado=True,
         )
 
-        # 4. Crear Perfil Persona para el Administrador
         Persona.objects.create(
             user=user,
-            nombres='Administrador',
+            nombres='Superadministrador',
             apellido_paterno='Sistema',
             tipo_documento='CI',
             numero_documento='1000000',
             expedido_pais='LP',
-            centro_medico=centro,
-            telefono_principal='70000000'
+            centro_medico=None,
+            telefono_principal='70000000',
         )
 
-        # 5. Inicializar encabezado de reportes de la sede principal
-        ReportHeaderConfig.get_solo(sede=centro)
-
-        self.stdout.write(self.style.SUCCESS(f"¡Base de datos limpiada! Único superusuario registrado: '{ADMIN_EMAIL}'"))
+        self.stdout.write(self.style.SUCCESS(
+            f"¡Sistema limpio como nuevo! Único usuario registrado: '{ADMIN_EMAIL}' (Superadministrador)."
+        ))

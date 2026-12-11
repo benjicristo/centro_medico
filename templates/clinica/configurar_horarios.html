@@ -5,9 +5,9 @@
 {% block breadcrumb %}Médicos / Configurar Horarios{% endblock %}
 
 {% block extra_css %}
-<!-- FullCalendar CSS CDN y Estilos de Tema M3 Google Calendar -->
+<!-- Estilos del calendario -->
 <link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.css" rel="stylesheet" />
-<link href="{% static 'css/libs/fullcalendar.css' %}?v=2.3.0" rel="stylesheet" />
+<link href="{% static 'css/libs/fullcalendar.css' %}?v=2.4.0" rel="stylesheet" />
 
 <style>
     /* Estilos del configurador de horarios integrado en base.html */
@@ -145,7 +145,7 @@
 {% endblock %}
 
 {% block welcome_banner %}
-<!-- Hope UI Banner Superior con Títulos Semánticos -->
+<!-- Encabezado de configuración de horarios -->
 <div class="hope-welcome-banner relative overflow-hidden rounded-b-[32px] pt-6 pb-16 px-6 md:px-10 text-white shadow-md transition-all duration-300">
     <div class="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
@@ -203,21 +203,32 @@
         {% endif %}
     </div>
     {% else %}
+    <!-- Pestañas Móvil/Tablet (< 1024px) para alternar sin scroll infinito -->
+    <div class="lg:hidden flex items-center gap-2 p-1.5 rounded-2xl bg-card border border-card shadow-xs">
+        <button type="button" id="tab-btn-config"
+                class="flex-1 py-2 px-3 rounded-xl text-xs font-black uppercase tracking-wider bg-primary text-white shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer border-0">
+            <i class="fa-solid fa-sliders"></i> Configurar Días
+        </button>
+        <button type="button" id="tab-btn-calendar"
+                class="flex-1 py-2 px-3 rounded-xl text-xs font-black uppercase tracking-wider text-subtitle-custom hover:text-primary bg-transparent transition-all flex items-center justify-center gap-2 cursor-pointer border-0">
+            <i class="fa-solid fa-calendar-week"></i> Ver Calendario
+        </button>
+    </div>
+
     <!-- Workspace de 2 Columnas Responsivo: Ajustes a la Izquierda y Calendario a la Derecha -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         
         <!-- ========================================================= -->
-        <!-- COLUMNA IZQUIERDA: PANEL DE CONFIGURACIÓN DE AGENDA       -->
-        <!-- Sticky en pantalla en desktop, con su propio espacio       -->
+        <!-- COLUMNA IZQUIERDA: PANEL DE DISPONIBILIDAD SEMANAL        -->
         <!-- ========================================================= -->
-        <div id="config-sidebar-container" class="lg:col-span-5 2xl:col-span-4 lg:sticky lg:top-4 bg-card border border-card rounded-2xl shadow-sm p-4 md:p-5 flex flex-col h-auto lg:h-[calc(100vh-80px)] max-h-none lg:max-h-[calc(100vh-80px)] overflow-hidden transition-all duration-300">
+        <div id="config-sidebar-container" class="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-4 bg-card border border-card rounded-2xl shadow-sm p-4 md:p-5 flex flex-col h-auto lg:h-[calc(100vh-80px)] max-h-none lg:max-h-[calc(100vh-80px)] overflow-hidden transition-all duration-300">
             
-            <!-- Selector de Agendas del Médico (Escalable para 1 hasta 50+ agendas) -->
-            <div class="pb-3 border-b border-card shrink-0 space-y-2.5">
+            <!-- Selector de Agendas del Médico -->
+            <div class="pb-3 border-b border-card shrink-0 space-y-2">
                 <div class="flex items-center justify-between gap-2">
                     <div class="flex items-center gap-1.5">
                         <span class="text-[11px] font-black uppercase tracking-wider text-muted-custom block">
-                            Agendas de este Médico
+                            Agendas del Médico
                         </span>
                         <span class="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-main text-muted-custom border border-card" id="contador-agendas-badge">
                             {{ lista_agendas|length }}
@@ -225,21 +236,20 @@
                     </div>
                     <a href="{% url 'medico_configurar_horarios' %}?medico_id={{ selected_medico.id }}&nueva=1" 
                        id="btn-link-nueva-agenda"
-                       class="inline-flex items-center gap-1.5 text-xs font-black px-3 py-1.5 rounded-xl border transition-all cursor-pointer shadow-xs {% if es_nueva %}bg-primary text-white border-primary shadow-primary/25 ring-2 ring-primary/30{% else %}bg-card border-primary/30 text-primary hover:bg-primary hover:text-white{% endif %}"
+                       class="inline-flex items-center gap-1.5 text-xs font-black px-3 py-1.5 rounded-xl border transition-all cursor-pointer shadow-xs no-underline {% if es_nueva %}bg-primary text-white border-primary shadow-primary/25 ring-2 ring-primary/30{% else %}bg-card border-primary/30 text-primary hover:bg-primary hover:text-white{% endif %}"
                        title="Crear una nueva agenda de horarios independiente">
                         <i class="fa-solid {% if es_nueva %}fa-sparkles{% else %}fa-plus{% endif %} text-[11px]"></i>
-                        <span>{% if es_nueva %}Creando Nueva Agenda{% else %}Nueva Agenda{% endif %}</span>
+                        <span>{% if es_nueva %}Nueva en borrador{% else %}Nueva Agenda{% endif %}</span>
                     </a>
                 </div>
 
-                <!-- Buscador interactivo en vivo de agendas (óptimo cuando hay 3, 20 o 50+ agendas) -->
                 {% if lista_agendas|length > 2 %}
                 <div class="relative">
                     <span class="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-muted-custom text-xs flex items-center justify-center">
                         <i class="fa-solid fa-magnifying-glass"></i>
                     </span>
                     <input type="text" id="filtro-agendas-input" 
-                           placeholder="Buscar entre las {{ lista_agendas|length }} agendas del médico..." 
+                           placeholder="Buscar entre las {{ lista_agendas|length }} agendas..." 
                            class="w-full pl-10 pr-7 py-1.5 text-xs rounded-xl bg-main border border-card text-title-custom placeholder:text-muted-custom focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary">
                     <button type="button" id="btn-limpiar-filtro-agendas" class="hidden absolute inset-y-0 right-0 pr-2.5 flex items-center text-muted-custom hover:text-title-custom text-xs">
                         <i class="fa-solid fa-xmark"></i>
@@ -247,24 +257,22 @@
                 </div>
                 {% endif %}
 
-                <!-- Contenedor de Chips de Agendas con buscador en vivo -->
                 <div class="space-y-1">
-                    <div id="lista-agendas-chips" class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto gcal-sidebar-scroll p-0.5">
+                    <div id="lista-agendas-chips" class="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto gcal-sidebar-scroll p-0.5">
                         {% if es_nueva %}
-                        <!-- Chip activo destacado de la Nueva Agenda en borrador -->
-                        <div class="px-2.5 py-1.5 rounded-xl text-xs font-black bg-indigo-600 text-white border border-indigo-600 shadow-xs shrink-0 flex items-center gap-1.5 ring-2 ring-indigo-400/40">
+                        <div class="px-2.5 py-1 rounded-xl text-xs font-black bg-indigo-600 text-white border border-indigo-600 shadow-xs shrink-0 flex items-center gap-1.5">
                             <i class="fa-solid fa-sparkles text-[10px]"></i>
-                            <span>✨ Nueva Agenda (En borrador)</span>
+                            <span>Nueva Agenda</span>
                         </div>
                         {% endif %}
 
                         {% for ag in lista_agendas %}
                             <a href="{% url 'medico_configurar_horarios' %}?medico_id={{ selected_medico.id }}&agenda={{ ag.tipo_atencion|urlencode }}" 
-                               class="agenda-chip-item px-2.5 py-1.5 rounded-xl text-xs font-bold border transition-all flex items-center gap-2 {% if ag.tipo_atencion == current_agenda_nombre and not es_nueva %}bg-primary text-white border-primary shadow-xs font-black ring-2 ring-primary/30{% else %}bg-main border-card text-title-custom hover:border-primary/50 hover:bg-main/80{% endif %}"
+                               class="agenda-chip-item px-2.5 py-1 rounded-xl text-xs font-bold border transition-all flex items-center gap-2 no-underline {% if ag.tipo_atencion == current_agenda_nombre and not es_nueva %}bg-primary text-white border-primary shadow-xs font-black{% else %}bg-main border-card text-title-custom hover:border-primary/50{% endif %}"
                                data-nombre="{{ ag.tipo_atencion|lower }}">
                                 <span class="w-2.5 h-2.5 rounded-full inline-block shrink-0 shadow-xs ring-1 ring-white/20" style="background-color: {{ ag.color }};"></span>
                                 <span class="truncate max-w-[130px]">{{ ag.tipo_atencion }}</span>
-                                <span class="text-[10px] px-1 py-0.2 rounded-md {% if ag.tipo_atencion == current_agenda_nombre and not es_nueva %}bg-white/20 text-white font-bold{% else %}bg-card text-muted-custom border border-card{% endif %}">
+                                <span class="text-[10px] px-1 rounded-md {% if ag.tipo_atencion == current_agenda_nombre and not es_nueva %}bg-white/20 text-white font-bold{% else %}bg-card text-muted-custom border border-card{% endif %}">
                                     {{ ag.total_turnos }}
                                 </span>
                             </a>
@@ -282,211 +290,75 @@
                 </div>
             </div>
 
-            <!-- ======================================================= -->
-            <!-- BANNER DE IDENTIFICACIÓN DE MODO ACTIVO (UI/UX CLARO)    -->
-            <!-- ======================================================= -->
-            {% if es_nueva %}
-            <!-- Modo: NUEVA AGENDA -->
-            <div id="banner-modo-agenda" class="my-2.5 p-3 rounded-2xl bg-indigo-500/10 border border-indigo-500/25 shrink-0 flex items-center justify-between gap-3 shadow-xs">
-                <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-9 h-9 rounded-xl bg-indigo-500 text-white flex items-center justify-center text-sm shadow-sm shrink-0">
-                        <i class="fa-solid fa-sparkles"></i>
-                    </div>
-                    <div class="min-w-0">
-                        <div class="flex items-center gap-2">
-                            <span class="text-xs font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">
-                                Modo: Nueva Agenda
-                            </span>
-                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-700 dark:text-indigo-300">
-                                Independiente
-                            </span>
+            <!-- Tarjeta Resumen Compacta (Reemplaza los 4 campos largos, editables vía Modal) -->
+            <div id="resumen-datos-agenda" class="my-2.5 p-3 rounded-2xl bg-main border border-card shrink-0 space-y-2">
+                <div class="flex items-start justify-between gap-2">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span id="resumen-agenda-color-dot" class="w-3.5 h-3.5 rounded-full shrink-0 shadow-xs ring-2 ring-white/30" style="background-color: {{ config_general.color|default:'#0b8043' }};"></span>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span id="resumen-agenda-titulo" class="text-xs font-black text-title-custom truncate max-w-[160px]">
+                                    {{ config_general.tipo_atencion|default:"Sin nombre asignado" }}
+                                </span>
+                                {% if es_nueva %}
+                                <span class="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-500 border border-indigo-500/25">Borrador</span>
+                                {% else %}
+                                <span class="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">{{ turnos_activos_count }} turnos</span>
+                                {% endif %}
+                            </div>
+                            <div class="flex items-center gap-2 text-[11px] text-muted-custom font-medium mt-0.5 flex-wrap">
+                                <span id="resumen-agenda-consultorio" class="truncate max-w-[150px]"><i class="fa-solid fa-door-open text-primary mr-1"></i>Sin consultorio fijo</span>
+                                <span>•</span>
+                                <span id="resumen-agenda-duracion"><i class="fa-regular fa-clock text-primary mr-1"></i>20 min</span>
+                            </div>
                         </div>
-                        <p class="text-[11px] text-muted-custom m-0 truncate">
-                            Asigna nombre y días. No sobreescribirá tus otras agendas.
-                        </p>
                     </div>
-                </div>
-                {% if lista_agendas %}
-                <a href="{% url 'medico_configurar_horarios' %}?medico_id={{ selected_medico.id }}&agenda={{ lista_agendas.0.tipo_atencion|urlencode }}" 
-                   class="btn btn-sm text-[11px] font-bold py-1 px-2.5 rounded-xl border border-card bg-card text-subtitle-custom hover:bg-main shrink-0 transition-colors" 
-                   title="Cancelar creación y volver a '{{ lista_agendas.0.tipo_atencion }}'">
-                    <i class="fa-solid fa-xmark mr-1"></i> Cancelar
-                </a>
-                {% endif %}
-            </div>
-            {% else %}
-            <!-- Modo: EDITANDO AGENDA EXISTENTE -->
-            <div id="banner-modo-agenda" class="my-2.5 p-3 rounded-2xl bg-slate-500/5 border border-card shrink-0 flex items-center justify-between gap-3 shadow-xs">
-                <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-9 h-9 rounded-xl flex items-center justify-center text-white text-sm shadow-sm shrink-0" style="background-color: {{ config_general.color }};">
-                        <i class="fa-solid fa-calendar-check"></i>
-                    </div>
-                    <div class="min-w-0">
-                        <div class="flex items-center gap-2 flex-wrap">
-                            <span class="text-[10px] font-bold text-muted-custom uppercase tracking-wider">
-                                Editando Agenda:
-                            </span>
-                            <span class="text-xs font-black text-title-custom truncate max-w-[140px]" title="{{ current_agenda_nombre }}">
-                                "{{ current_agenda_nombre }}"
-                            </span>
-                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
-                                {{ turnos_activos_count }} turnos
-                            </span>
-                        </div>
-                        <p class="text-[11px] text-muted-custom m-0 truncate">
-                            Los cambios guardados actualizarán los horarios de esta agenda.
-                        </p>
-                    </div>
-                </div>
-                {% if current_agenda_nombre %}
-                <button type="button" id="btn-eliminar-agenda" 
-                        class="btn btn-sm text-[11px] font-bold py-1 px-2.5 rounded-xl border border-rose-500/20 bg-rose-500/10 text-rose-600 hover:bg-rose-500 hover:text-white transition-all shrink-0 cursor-pointer flex items-center gap-1" 
-                        title="Eliminar únicamente la agenda '{{ current_agenda_nombre }}'">
-                    <i class="fa-solid fa-trash-can"></i>
-                    <span class="hidden sm:inline">Eliminar</span>
-                </button>
-                {% endif %}
-            </div>
-            {% endif %}
-
-            <!-- 1. Título de la Agenda / Tipo de Consulta (shrink-0) -->
-            <div class="space-y-1.5 py-3 border-b border-card shrink-0">
-                <div class="flex items-center justify-between">
-                    <label for="agenda-titulo" class="text-xs font-bold text-title-custom flex items-center gap-1.5 m-0">
-                        <i class="fa-solid fa-tag text-primary"></i>
-                        {% if es_nueva %}
-                            <span>Nombre de la Nueva Agenda <span class="text-rose-500">*</span></span>
-                        {% else %}
-                            <span>Nombre de la Agenda <span class="text-rose-500">*</span></span>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" data-bs-toggle="modal" data-bs-target="#modalDatosAgenda"
+                                class="px-2.5 py-1.5 rounded-xl text-[11px] font-black bg-card border border-card text-primary hover:border-primary/60 transition-all cursor-pointer flex items-center gap-1 shadow-xs"
+                                title="Editar nombre, consultorio, color y duración">
+                            <i class="fa-solid fa-pen-to-square text-[10px]"></i>
+                            <span>Datos</span>
+                        </button>
+                        {% if not es_nueva and current_agenda_nombre %}
+                        <button type="button" id="btn-eliminar-agenda" 
+                                class="w-7 h-7 rounded-xl border border-rose-500/20 bg-rose-500/10 text-rose-500 hover:bg-rose-500 hover:text-white transition-all cursor-pointer flex items-center justify-center" 
+                                title="Eliminar agenda '{{ current_agenda_nombre }}'">
+                            <i class="fa-solid fa-trash-can text-[10px]"></i>
+                        </button>
                         {% endif %}
-                    </label>
-                    <span class="text-[10px] font-bold text-muted-custom">
-                        {% if es_nueva %}Asigna un nombre distintivo{% else %}Puedes renombrarla{% endif %}
-                    </span>
-                </div>
-                <input type="text" id="agenda-titulo" 
-                       class="form-control text-sm font-bold text-title-custom bg-main border-card rounded-xl py-2 px-3 focus:border-primary focus:ring-1 focus:ring-primary w-full" 
-                       placeholder="{% if es_nueva %}Ej: Emergencias, Pediatría, Turno Tarde...{% else %}Nombre de la agenda{% endif %}" 
-                       value="{{ config_general.tipo_atencion }}" 
-                       maxlength="100" required>
-                <!-- Alerta visual si intenta usar un nombre ya existente -->
-                <div id="alerta-titulo-duplicado" class="hidden text-[11px] font-bold text-rose-500 bg-rose-500/10 px-2.5 py-1.5 rounded-xl border border-rose-500/20 flex items-center gap-1.5 mt-1.5">
-                    <i class="fa-solid fa-triangle-exclamation"></i>
-                    <span id="alerta-titulo-texto"></span>
-                </div>
-            </div>
-
-            <!-- Contenedor con Scroll Interno Independiente en este sector hasta el botón aceptar -->
-            <div class="flex-1 overflow-y-auto gcal-sidebar-scroll pr-1.5 py-3 space-y-4">
-
-            <!-- 2. Consultorio o Sala Asignada (Selector Normalizado de la Base de Datos - 3FN) -->
-            <div class="space-y-1.5">
-                <label for="agenda-consultorio" class="text-xs font-bold text-title-custom flex items-center gap-1.5 m-0">
-                    <i class="fa-solid fa-door-open text-primary"></i> Consultorio o Sala asignada
-                </label>
-                <select id="agenda-consultorio" class="form-select text-xs font-semibold py-2 px-3 rounded-xl border-card bg-main text-title-custom w-full cursor-pointer focus:border-primary focus:ring-1 focus:ring-primary">
-                    <option value="">-- Sin consultorio fijo asignado --</option>
-                    {% for c in consultorios %}
-                        <option value="{{ c.id }}" 
-                                {% if config_general.consultorio_id == c.id %}selected{% elif config_general.nota and c.nombre in config_general.nota %}selected{% endif %}>
-                            {{ c.nombre }} - Piso {{ c.piso }}{% if c.tipo %} ({{ c.tipo.nombre }}){% endif %}
-                        </option>
-                    {% empty %}
-                        <option value="">No hay consultorios registrados</option>
-                    {% endfor %}
-                </select>
-                <p class="text-[11px] text-muted-custom m-0">Espacio físico asignado en la sede médica activa (Relación 3FN).</p>
-            </div>
-
-            <!-- 3. Asignar Color al Horario (Paleta Google Calendar) -->
-            <div class="space-y-1.5">
-                <div class="flex items-center justify-between">
-                    <label class="text-xs font-bold text-title-custom flex items-center gap-1.5 m-0">
-                        <i class="fa-solid fa-palette text-primary"></i> Color del horario
-                    </label>
-                    <span id="selected-color-label" class="text-[11px] font-bold text-title-custom"></span>
-                </div>
-                <div class="grid grid-cols-6 gap-2 pt-1" id="color-palette-options">
-                    <button type="button" class="color-swatch w-7 h-7 rounded-full bg-[#d50000] border-2 border-transparent transition-all hover:scale-110 flex items-center justify-center cursor-pointer shadow-sm" data-color="#d50000" data-label="Tomate" title="Tomate"></button>
-                    <button type="button" class="color-swatch w-7 h-7 rounded-full bg-[#e67c73] border-2 border-transparent transition-all hover:scale-110 flex items-center justify-center cursor-pointer shadow-sm" data-color="#e67c73" data-label="Flamingo" title="Flamingo"></button>
-                    <button type="button" class="color-swatch w-7 h-7 rounded-full bg-[#f4511e] border-2 border-transparent transition-all hover:scale-110 flex items-center justify-center cursor-pointer shadow-sm" data-color="#f4511e" data-label="Mandarina" title="Mandarina"></button>
-                    <button type="button" class="color-swatch w-7 h-7 rounded-full bg-[#f6bf26] border-2 border-transparent transition-all hover:scale-110 flex items-center justify-center cursor-pointer shadow-sm" data-color="#f6bf26" data-label="Banana" title="Banana"></button>
-                    <button type="button" class="color-swatch w-7 h-7 rounded-full bg-[#33b679] border-2 border-transparent transition-all hover:scale-110 flex items-center justify-center cursor-pointer shadow-sm" data-color="#33b679" data-label="Salvia" title="Salvia"></button>
-                    <button type="button" class="color-swatch w-7 h-7 rounded-full bg-[#0b8043] border-2 border-transparent transition-all hover:scale-110 flex items-center justify-center cursor-pointer shadow-sm" data-color="#0b8043" data-label="Albahaca" title="Albahaca"></button>
-                    <button type="button" class="color-swatch w-7 h-7 rounded-full bg-[#00897b] border-2 border-transparent transition-all hover:scale-110 flex items-center justify-center cursor-pointer shadow-sm" data-color="#00897b" data-label="Eucalipto" title="Eucalipto"></button>
-                    <button type="button" class="color-swatch w-7 h-7 rounded-full bg-[#039be5] border-2 border-transparent transition-all hover:scale-110 flex items-center justify-center cursor-pointer shadow-sm" data-color="#039be5" data-label="Pavo real" title="Pavo real"></button>
-                    <button type="button" class="color-swatch w-7 h-7 rounded-full bg-[#1a73e8] border-2 border-transparent transition-all hover:scale-110 flex items-center justify-center cursor-pointer shadow-sm" data-color="#1a73e8" data-label="Azul Google" title="Azul Google"></button>
-                    <button type="button" class="color-swatch w-7 h-7 rounded-full bg-[#3f51b5] border-2 border-transparent transition-all hover:scale-110 flex items-center justify-center cursor-pointer shadow-sm" data-color="#3f51b5" data-label="Arándano" title="Arándano"></button>
-                    <button type="button" class="color-swatch w-7 h-7 rounded-full bg-[#8e24aa] border-2 border-transparent transition-all hover:scale-110 flex items-center justify-center cursor-pointer shadow-sm" data-color="#8e24aa" data-label="Uva" title="Uva"></button>
-                    <button type="button" class="color-swatch w-7 h-7 rounded-full bg-[#616161] border-2 border-transparent transition-all hover:scale-110 flex items-center justify-center cursor-pointer shadow-sm" data-color="#616161" data-label="Grafito" title="Grafito"></button>
-                </div>
-                <input type="hidden" id="agenda-color-val" value="{{ config_general.color|default:'#0b8043' }}">
-            </div>
-
-            <!-- 3. Duración de la Cita Médica -->
-            <div class="space-y-1.5">
-                <label for="agenda-duracion-select" class="text-xs font-bold text-title-custom flex items-center gap-1.5 m-0">
-                    <i class="fa-regular fa-clock text-primary"></i> Duración de la consulta
-                </label>
-                <div class="flex items-center gap-2">
-                    <select id="agenda-duracion-select" class="form-select text-xs font-semibold py-2 px-3 rounded-xl border-card bg-main text-title-custom flex-1 cursor-pointer focus:border-primary focus:ring-1 focus:ring-primary">
-                        <option value="15">15 minutos</option>
-                        <option value="20" selected>20 minutos</option>
-                        <option value="30">30 minutos</option>
-                        <option value="45">45 minutos</option>
-                        <option value="60">1 hora (60 min)</option>
-                        <option value="custom">Personalizado...</option>
-                    </select>
-                    <div id="box-duracion-custom" class="hidden">
-                        <input type="number" id="agenda-duracion-custom" class="form-control text-xs font-bold py-2 px-2.5 rounded-xl w-24 bg-main border-card" min="5" max="240" step="5" placeholder="Minutos">
                     </div>
                 </div>
-                <p class="text-[11px] text-muted-custom m-0">¿Cuánto tiempo dura la atención por paciente?</p>
+                {% if es_nueva and lista_agendas %}
+                <div class="flex items-center justify-between pt-1.5 border-t border-card text-[11px]">
+                    <span class="text-muted-custom">Configura nombre y días para crear esta agenda.</span>
+                    <a href="{% url 'medico_configurar_horarios' %}?medico_id={{ selected_medico.id }}&agenda={{ lista_agendas.0.tipo_atencion|urlencode }}" class="font-bold text-rose-500 hover:underline no-underline shrink-0 ml-2">Cancelar</a>
+                </div>
+                {% endif %}
             </div>
 
-            <!-- 4. Disponibilidad General Semanal (Google Calendar Style) -->
-            <div class="space-y-3 pt-2 border-t border-card">
-                <div>
-                    <h4 class="text-xs font-bold text-title-custom m-0 flex items-center gap-1.5">
-                        <i class="fa-regular fa-calendar-check text-primary"></i> Disponibilidad general
-                    </h4>
-                    <p class="text-[11px] text-muted-custom m-0 leading-tight">
-                        Establece cuándo sueles estar disponible para tener citas.
-                    </p>
-                </div>
-
-                <!-- Selector de Recurrencia y Acciones Rápidas -->
-                <div class="space-y-2">
-                    <div class="flex items-center justify-between gap-2">
-                        <select id="select-repeticion-semanal" class="form-select text-xs font-semibold text-primary bg-primary/10 border-primary/20 rounded-xl py-1.5 px-3 w-full cursor-pointer hover:bg-primary/15 transition-all focus:ring-1 focus:ring-primary">
-                            <option value="laborables" selected>Repetir semanalmente</option>
-                            <option value="todos">Repetir semanalmente (Todos los días: Lun a Dom)</option>
-                            <option value="lun_vie">Repetir semanalmente (Solo Lun a Vie)</option>
-                            <option value="no_repite">No se repite</option>
-                        </select>
+            <!-- Contenedor con Scroll Interno: Días y Horas de Atención (Protagonista) -->
+            <div class="flex-1 overflow-y-auto gcal-sidebar-scroll pr-1 py-1 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <div>
+                        <h4 class="text-xs font-bold text-title-custom m-0 flex items-center gap-1.5">
+                            <i class="fa-regular fa-calendar-check text-primary"></i> Disponibilidad general
+                        </h4>
+                        <p class="text-[11px] text-muted-custom m-0 leading-tight">
+                            Configura cada día o usa el botón copiar para replicar a días específicos.
+                        </p>
                     </div>
-
-                    <div class="flex items-center gap-2 text-[11px] text-muted-custom px-1">
-                        <span class="font-bold">Aplicar a:</span>
-                        <button type="button" id="btn-aplicar-todos-dias" class="text-primary hover:underline font-bold transition-colors cursor-pointer" title="Configurar horario para todos los días (Domingo a Sábado)">
-                            Todos los días
-                        </button>
-                        <span>•</span>
-                        <button type="button" id="btn-aplicar-lun-vie" class="text-primary hover:underline font-bold transition-colors cursor-pointer" title="Configurar horario habitual de Lunes a Viernes">
-                            Lun a Vie
-                        </button>
-                        <span>•</span>
-                        <button type="button" id="btn-limpiar-todos-dias" class="text-rose-500 hover:underline font-bold transition-colors cursor-pointer" title="Marcar todos los días como No disponible">
-                            Limpiar
-                        </button>
-                    </div>
+                    <button type="button" id="btn-limpiar-todos-dias"
+                            class="text-[11px] text-rose-500 hover:underline font-bold transition-colors cursor-pointer bg-transparent border-0 shrink-0"
+                            title="Marcar todos los días como No disponible">
+                        Limpiar
+                    </button>
                 </div>
 
                 <!-- Lista de Días (Dom a Sáb) con inputs y botones alineados perfectamente -->
                 <div id="dias-semana-list" class="space-y-2 pt-1">
                     <!-- Generado e interactivo con configurar_horarios.js -->
                 </div>
-            </div>
 
             <!-- ======================================================= -->
             <!-- 5. ACORDEÓN: PLAZO PARA PROGRAMAR CITAS (OCULTO: SIN PERSISTENCIA) -->
@@ -603,28 +475,22 @@
 
             </div><!-- Fin del contenedor scrollable interno de configuración -->
 
-            <!-- Footer Fijo (shrink-0): Capacidad Estimada y Botón Guardar Siguiente -->
-            <div class="pt-3 border-t border-card space-y-2.5 shrink-0 bg-card">
-                <div class="flex items-center justify-between text-xs font-bold bg-main px-3.5 py-2 rounded-xl border border-card">
-                    <span class="text-muted-custom flex items-center gap-1.5 text-xs">
-                        <i class="fa-solid fa-ticket text-primary"></i> Capacidad estimada:
+            <!-- Barra Inferior del Panel: Capacidad Estimada y Restablecer -->
+            <div class="pt-3 pb-1 border-t border-card shrink-0 bg-card">
+                <div class="flex items-center justify-between gap-2 text-xs font-bold bg-main px-3 py-2 rounded-xl border border-card">
+                    <span class="text-muted-custom flex items-center gap-1.5 text-[11px]">
+                        <i class="fa-solid fa-ticket text-primary"></i> Capacidad:
                     </span>
-                    <span id="calculo-cupos-badge" class="text-primary font-black text-xs">
-                        ~0 fichas / sem
-                    </span>
-                </div>
-
-                <div class="flex items-center gap-2">
-                    <button type="button" id="btn-guardar-agenda-semanal" 
-                            class="btn btn-primary flex-1 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 border-0 cursor-pointer">
-                        <i class="fa-solid fa-check text-xs"></i>
-                        <span>Guardar Agenda</span>
-                    </button>
-                    <button type="button" id="btn-revertir-agenda" 
-                            class="w-10 h-10 rounded-xl border border-card text-muted-custom hover:text-title-custom hover:bg-main flex items-center justify-center cursor-pointer shrink-0 transition-colors" 
-                            title="Restablecer valores originales">
-                        <i class="fa-solid fa-rotate-left text-xs"></i>
-                    </button>
+                    <div class="flex items-center gap-2">
+                        <span id="calculo-cupos-badge" class="text-primary font-black text-xs">
+                            ~0 fichas / sem
+                        </span>
+                        <button type="button" id="btn-revertir-agenda" 
+                                class="w-7 h-7 rounded-lg border border-card bg-card text-muted-custom hover:text-title-custom hover:bg-main flex items-center justify-center cursor-pointer shrink-0 transition-colors" 
+                                title="Restablecer valores originales">
+                            <i class="fa-solid fa-rotate-left text-[11px]"></i>
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -633,13 +499,13 @@
         <!-- ========================================================= -->
         <!-- COLUMNA DERECHA: CALENDARIO FULLCALENDAR INTERACTIVO       -->
         <!-- ========================================================= -->
-        <div class="lg:col-span-7 2xl:col-span-8 bg-card border border-card rounded-2xl shadow-sm p-4 md:p-5 space-y-4 transition-all duration-300">
+        <div id="calendar-panel-container" class="hidden lg:block lg:col-span-7 xl:col-span-8 bg-card border border-card rounded-2xl shadow-sm p-4 md:p-5 space-y-3 transition-all duration-300 min-w-0">
             
-            <!-- Barra Superior del Calendario: Navegación, Médico y Leyenda (shrink-0) -->
-            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-card shrink-0">
+            <!-- Barra Superior del Calendario: Navegación, Médico y Leyenda (wrap limpio sin desbordes) -->
+            <div class="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-card shrink-0">
                 
                 <!-- Navegador de Fechas Google Calendar (Hoy < > Mes) -->
-                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-2 flex-wrap">
                     <button type="button" id="btn-gcal-hoy" class="btn btn-outline-secondary px-3.5 py-1 rounded-full text-xs font-bold border-card text-title-custom hover:bg-main">
                         Hoy
                     </button>
@@ -651,32 +517,17 @@
                             <i class="fa-solid fa-chevron-right text-xs"></i>
                         </button>
                     </div>
-                    <span id="gcal-month-title" class="text-sm font-black text-title-custom pl-1 min-w-[130px]">
+                    <span id="gcal-month-title" class="text-sm font-black text-title-custom pl-1">
                         Noviembre 2026
                     </span>
                 </div>
 
-                <!-- Centro: Identificador visual de la Agenda activa en el Calendario -->
-                <div class="flex items-center gap-2">
-                    {% if es_nueva %}
-                        <span class="px-3 py-1 rounded-full text-xs font-black bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/25 flex items-center gap-1.5 shadow-xs">
-                            <i class="fa-solid fa-sparkles text-[10px]"></i>
-                            <span>Borrador: Nueva Agenda</span>
-                        </span>
-                    {% else %}
-                        <span class="px-3 py-1 rounded-full text-xs font-black border border-card flex items-center gap-1.5 shadow-xs" style="background-color: {{ config_general.color }}18; color: {{ config_general.color }}; border-color: {{ config_general.color }}35;">
-                            <span class="w-2.5 h-2.5 rounded-full inline-block" style="background-color: {{ config_general.color }};"></span>
-                            <span>Agenda: {{ current_agenda_nombre }}</span>
-                        </span>
-                    {% endif %}
-                </div>
-
-                <!-- Derecha: Selector de Médico y Actualizar -->
-                <div class="flex items-center gap-2.5 w-full sm:w-auto justify-end">
+                <!-- Derecha: Médico, Horas Totales y Actualizar (envuelve limpiamente si falta espacio) -->
+                <div class="flex flex-wrap items-center gap-2 justify-end">
                     {% if is_admin %}
-                        <div class="flex items-center gap-1.5 bg-main px-3 py-1 rounded-xl border border-card shadow-xs">
-                            <i class="fa-solid fa-user-doctor text-primary text-xs"></i>
-                            <select id="select-medico" class="form-select px-2 py-0.5 rounded-lg text-xs font-bold border-0 bg-transparent text-title-custom focus:ring-0 cursor-pointer">
+                        <div class="flex items-center gap-1.5 bg-main px-2.5 py-1 rounded-xl border border-card shadow-xs">
+                            <i class="fa-solid fa-user-doctor text-primary text-xs shrink-0"></i>
+                            <select id="select-medico" class="form-select px-2 py-0.5 rounded-lg text-xs font-bold border-0 bg-transparent text-title-custom focus:ring-0 cursor-pointer max-w-[190px]">
                                 {% for m in medicos %}
                                     <option value="{{ m.id }}" {% if selected_medico and m.id == selected_medico.id %}selected{% endif %}>
                                         Dr. {{ m.persona.get_nombre_completo|default:m.email }}
@@ -696,12 +547,12 @@
                         </div>
                     {% endif %}
 
-                    <span id="calculo-horas-badge" class="badge bg-primary/10 text-primary text-xs font-black px-2.5 py-1 rounded-lg">
+                    <span id="calculo-horas-badge" class="badge bg-primary/10 text-primary text-xs font-black px-2.5 py-1 rounded-lg whitespace-nowrap">
                         0h 00m total
                     </span>
 
                     <button type="button" id="btn-gcal-actualizar" 
-                            class="w-8 h-8 rounded-full border border-card text-muted-custom hover:text-title-custom hover:bg-main flex items-center justify-center transition-colors" 
+                            class="w-8 h-8 rounded-full border border-card text-muted-custom hover:text-title-custom hover:bg-main flex items-center justify-center transition-colors shrink-0" 
                             title="Actualizar vista previa">
                         <i class="fa-solid fa-arrows-rotate text-xs text-primary"></i>
                     </button>
@@ -758,7 +609,157 @@
 <script type="application/json" id="data-otras-agendas">
     {{ otras_agendas_json|safe }}
 </script>
+<!-- Botón Flotante Único Fijo en Pantalla para Guardar Agenda -->
+<button type="button" id="btn-guardar-agenda-semanal"
+        class="fixed bottom-5 right-6 z-40 btn btn-primary px-5 py-3 rounded-full text-xs font-black uppercase tracking-wider shadow-2xl flex items-center gap-2 border-0 cursor-pointer hover:scale-105 active:scale-95 transition-all"
+        title="Guardar Agenda">
+    <i class="fa-solid fa-floppy-disk text-sm"></i>
+    <span>Guardar Agenda</span>
+    <i class="fa-solid fa-arrow-right text-xs"></i>
+</button>
 {% endblock content %}
+
+{% block modals %}
+<!-- Modal: Datos Generales de la Agenda (Nombre, Consultorio, Color, Duración) -->
+<div class="modal fade" id="modalDatosAgenda" tabindex="-1" aria-labelledby="modalDatosAgendaLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-md">
+        <div class="modal-content bg-card border border-card rounded-[28px] shadow-2xl overflow-hidden">
+            <div class="modal-header border-b border-card px-5 py-4 flex items-center justify-between bg-card">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center text-sm">
+                        <i class="fa-solid fa-sliders"></i>
+                    </div>
+                    <div>
+                        <h5 class="modal-title text-sm font-black text-title-custom uppercase tracking-wider m-0" id="modalDatosAgendaLabel">
+                            Datos de la Agenda
+                        </h5>
+                        <p class="text-[11px] text-muted-custom m-0">Nombre, consultorio, color y duración por consulta.</p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close text-muted-custom hover:text-title-custom border-0 bg-transparent text-lg focus:outline-none cursor-pointer" data-bs-dismiss="modal" aria-label="Cerrar">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="modal-body p-5 space-y-4 bg-card">
+                <!-- 1. Nombre de la Agenda -->
+                <div class="space-y-1.5">
+                    <div class="flex items-center justify-between">
+                        <label for="agenda-titulo" class="text-xs font-bold text-title-custom flex items-center gap-1.5 m-0">
+                            <i class="fa-solid fa-tag text-primary"></i>
+                            <span>Nombre de la Agenda <span class="text-rose-500">*</span></span>
+                        </label>
+                        <span class="text-[10px] font-bold text-muted-custom">
+                            {% if es_nueva %}Nombre distintivo{% else %}Puedes renombrarla{% endif %}
+                        </span>
+                    </div>
+                    <input type="text" id="agenda-titulo"
+                           class="form-control text-sm font-bold text-title-custom bg-main border-card rounded-xl py-2 px-3 focus:border-primary focus:ring-1 focus:ring-primary w-full"
+                           placeholder="Ej: Consulta General, Emergencias, Turno Tarde..."
+                           value="{{ config_general.tipo_atencion }}"
+                           maxlength="100" required>
+                    <div id="alerta-titulo-duplicado" class="hidden text-[11px] font-bold text-rose-500 bg-rose-500/10 px-2.5 py-1.5 rounded-xl border border-rose-500/20 flex items-center gap-1.5 mt-1.5">
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                        <span id="alerta-titulo-texto"></span>
+                    </div>
+                </div>
+
+                <!-- 2. Consultorio o Sala asignada -->
+                <div class="space-y-1.5">
+                    <label for="agenda-consultorio" class="text-xs font-bold text-title-custom flex items-center gap-1.5 m-0">
+                        <i class="fa-solid fa-door-open text-primary"></i> Consultorio o Sala asignada
+                    </label>
+                    <select id="agenda-consultorio" class="form-select text-xs font-semibold py-2 px-3 rounded-xl border-card bg-main text-title-custom w-full cursor-pointer focus:border-primary focus:ring-1 focus:ring-primary">
+                        <option value="">-- Sin consultorio fijo asignado --</option>
+                        {% for c in consultorios %}
+                            <option value="{{ c.id }}"
+                                    {% if config_general.consultorio_id == c.id %}selected{% elif config_general.nota and c.nombre in config_general.nota %}selected{% endif %}>
+                                {{ c.nombre }} - {% if c.piso == 0 %}Planta Baja{% else %}Piso {{ c.piso }}{% endif %} ({{ c.get_uso_sala_display }})
+                            </option>
+                        {% empty %}
+                            <option value="">No hay consultorios registrados</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- 3. Color del horario -->
+                <div class="space-y-1.5">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-bold text-title-custom flex items-center gap-1.5 m-0">
+                            <i class="fa-solid fa-palette text-primary"></i> Color del horario
+                        </label>
+                        <span id="selected-color-label" class="text-[11px] font-bold text-title-custom"></span>
+                    </div>
+                    <div class="grid grid-cols-7 gap-2 pt-1" id="color-palette-options">
+                        <button type="button" class="color-swatch w-8 h-8 rounded-full bg-[#d50000] border-2 border-transparent transition-all hover:scale-110 flex items-center justify-center cursor-pointer shadow-sm" data-color="#d50000" data-label="Tomate" title="Tomate"></button>
+                        <button type="button" class="color-swatch w-8 h-8 rounded-full bg-[#e67c73] border-2 border-transparent transition-all hover:scale-110 flex items-center justify-center cursor-pointer shadow-sm" data-color="#e67c73" data-label="Flamingo" title="Flamingo"></button>
+                        <button type="button" class="color-swatch w-8 h-8 rounded-full bg-[#f4511e] border-2 border-transparent transition-all hover:scale-110 flex items-center justify-center cursor-pointer shadow-sm" data-color="#f4511e" data-label="Mandarina" title="Mandarina"></button>
+                        <button type="button" class="color-swatch w-8 h-8 rounded-full bg-[#f6bf26] border-2 border-transparent transition-all hover:scale-110 flex items-center justify-center cursor-pointer shadow-sm" data-color="#f6bf26" data-label="Banana" title="Banana"></button>
+                        <button type="button" class="color-swatch w-8 h-8 rounded-full bg-[#33b679] border-2 border-transparent transition-all hover:scale-110 flex items-center justify-center cursor-pointer shadow-sm" data-color="#33b679" data-label="Salvia" title="Salvia"></button>
+                        <button type="button" class="color-swatch w-8 h-8 rounded-full bg-[#0b8043] border-2 border-transparent transition-all hover:scale-110 flex items-center justify-center cursor-pointer shadow-sm" data-color="#0b8043" data-label="Albahaca" title="Albahaca"></button>
+                        <button type="button" class="color-swatch w-8 h-8 rounded-full bg-[#00897b] border-2 border-transparent transition-all hover:scale-110 flex items-center justify-center cursor-pointer shadow-sm" data-color="#00897b" data-label="Eucalipto" title="Eucalipto"></button>
+                        <button type="button" class="color-swatch w-8 h-8 rounded-full bg-[#039be5] border-2 border-transparent transition-all hover:scale-110 flex items-center justify-center cursor-pointer shadow-sm" data-color="#039be5" data-label="Pavo real" title="Pavo real"></button>
+                        <button type="button" class="color-swatch w-8 h-8 rounded-full bg-[#1a73e8] border-2 border-transparent transition-all hover:scale-110 flex items-center justify-center cursor-pointer shadow-sm" data-color="#1a73e8" data-label="Azul Google" title="Azul Google"></button>
+                        <button type="button" class="color-swatch w-8 h-8 rounded-full bg-[#3f51b5] border-2 border-transparent transition-all hover:scale-110 flex items-center justify-center cursor-pointer shadow-sm" data-color="#3f51b5" data-label="Arándano" title="Arándano"></button>
+                        <button type="button" class="color-swatch w-8 h-8 rounded-full bg-[#8e24aa] border-2 border-transparent transition-all hover:scale-110 flex items-center justify-center cursor-pointer shadow-sm" data-color="#8e24aa" data-label="Uva" title="Uva"></button>
+                        <button type="button" class="color-swatch w-8 h-8 rounded-full bg-[#616161] border-2 border-transparent transition-all hover:scale-110 flex items-center justify-center cursor-pointer shadow-sm" data-color="#616161" data-label="Grafito" title="Grafito"></button>
+                        <label id="btn-color-custom-wrap" class="relative w-8 h-8 rounded-full border-2 border-dashed border-primary/60 bg-primary/10 text-primary transition-all hover:scale-110 flex items-center justify-center cursor-pointer shadow-sm overflow-hidden" title="Elegir color personalizado">
+                            <input type="color" id="agenda-color-custom-picker" value="{{ config_general.color|default:'#0b8043' }}" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                            <i class="fa-solid fa-eye-dropper text-[11px] pointer-events-none"></i>
+                        </label>
+                    </div>
+                    <input type="hidden" id="agenda-color-val" value="{{ config_general.color|default:'#0b8043' }}">
+                </div>
+
+                <!-- 4. Duración de la consulta y Receso opcional -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="space-y-1.5">
+                        <label for="agenda-duracion-select" class="text-xs font-bold text-title-custom flex items-center gap-1.5 m-0">
+                            <i class="fa-regular fa-clock text-primary"></i> Duración de consulta
+                        </label>
+                        <div class="flex items-center gap-2">
+                            <select id="agenda-duracion-select" class="form-select text-xs font-semibold py-2 px-3 rounded-xl border-card bg-main text-title-custom flex-1 cursor-pointer focus:border-primary focus:ring-1 focus:ring-primary">
+                                <option value="15">15 minutos</option>
+                                <option value="20" selected>20 minutos</option>
+                                <option value="30">30 minutos</option>
+                                <option value="45">45 minutos</option>
+                                <option value="60">1 hora (60 min)</option>
+                                <option value="custom">Personalizado...</option>
+                            </select>
+                            <div id="box-duracion-custom" class="hidden">
+                                <input type="number" id="agenda-duracion-custom" class="form-control text-xs font-bold py-2 px-2.5 rounded-xl w-20 bg-main border-card" min="5" max="240" step="5" placeholder="Min">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <label for="agenda-receso-select" class="text-xs font-bold text-title-custom flex items-center gap-1.5 m-0">
+                            <i class="fa-solid fa-mug-hot text-primary"></i> Receso entre citas <span class="text-[10px] font-normal text-muted-custom">(opc.)</span>
+                        </label>
+                        <select id="agenda-receso-select" class="form-select text-xs font-semibold py-2 px-3 rounded-xl border-card bg-main text-title-custom w-full cursor-pointer focus:border-primary focus:ring-1 focus:ring-primary">
+                            <option value="0" selected>Sin receso (0 min)</option>
+                            <option value="5">5 minutos</option>
+                            <option value="10">10 minutos</option>
+                            <option value="15">15 minutos</option>
+                            <option value="20">20 minutos</option>
+                            <option value="30">30 minutos</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer border-t border-card px-5 py-3.5 bg-main flex items-center justify-between gap-3">
+                <span class="text-[11px] text-muted-custom font-medium">
+                    <i class="fa-solid fa-circle-info text-primary mr-1"></i> Recuerda presionar <strong>Guardar Agenda</strong> para confirmar.
+                </span>
+                <button type="button" class="btn btn-primary px-5 py-2 rounded-xl text-xs font-black uppercase tracking-wider border-0 cursor-pointer shrink-0" data-bs-dismiss="modal">
+                    <i class="fa-solid fa-check mr-1"></i> Listo
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock modals %}
 
 {% block extra_js %}
 <!-- Librerías FullCalendar -->
@@ -766,5 +767,5 @@
 <script src="https://cdn.jsdelivr.net/npm/@fullcalendar/core@6.1.10/locales/es.global.min.js"></script>
 
 <!-- Script Modular de Configuración de Horarios Google Calendar Style -->
-<script src="{% static 'js/medicos/configurar_horarios.js' %}?v=3.4.0"></script>
+<script src="{% static 'js/medicos/configurar_horarios.js' %}?v=4.0.0"></script>
 {% endblock extra_js %}

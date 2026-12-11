@@ -1,0 +1,95 @@
+<div class="consultorio-item bg-card border border-card rounded-2xl p-4 shadow-xs hover:shadow-md hover:border-primary/40 transition-all duration-200 flex flex-col justify-between group relative {% if not c.activo %}opacity-75 bg-slate-500/5{% endif %}"
+     draggable="true"
+     data-id="{{ c.id }}"
+     data-nombre="{{ c.nombre }}"
+     data-search="{{ c.nombre|lower }} {{ c.uso_display|lower }} {{ c.equipamiento|default:''|lower }} piso {{ c.piso }} #{{ c.id }}"
+     data-uso="{{ c.uso_sala }}"
+     data-piso="{{ c.piso }}"
+     data-posicion="{{ slot_pos|default:c.posicion|default:'' }}"
+     data-status="{% if c.activo %}activo{% else %}inactivo{% endif %}">
+
+    <div>
+        <!-- Cabecera: Drag + Uso del Ambiente + Estado -->
+        <div class="flex items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-1.5 min-w-0">
+                <span class="drag-handle text-muted-custom/70 group-hover:text-primary transition-colors cursor-grab shrink-0" title="Arrastra para mover a otro espacio o piso">
+                    <i class="fa-solid fa-grip-vertical text-xs"></i>
+                </span>
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-primary-rgba text-primary border border-primary/20 truncate" title="{{ c.uso_display }}">
+                    {{ c.uso_display }}
+                </span>
+            </div>
+
+            {% if c.activo %}
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center gap-1 shrink-0">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Activo
+                </span>
+            {% else %}
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center gap-1 shrink-0">
+                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Pausado
+                </span>
+            {% endif %}
+        </div>
+
+        <!-- Nombre e Ícono Clínico Contextual -->
+        <div class="flex items-start gap-3 my-1.5">
+            <div class="room-smart-icon w-10 h-10 rounded-xl bg-primary-rgba text-primary flex items-center justify-center text-base shrink-0 border border-primary/15"
+                 data-room-uso="{{ c.uso_sala }}"
+                 data-room-text="{{ c.nombre|lower }} {{ c.equipamiento|default:''|lower }}">
+                <i class="fa-solid fa-stethoscope"></i>
+            </div>
+            <div class="min-w-0 flex-1">
+                <h3 class="text-sm font-bold text-title-custom m-0 truncate group-hover:text-primary transition-colors" title="{{ c.nombre }}">
+                    {{ c.nombre }}
+                </h3>
+                <p class="text-[11px] text-muted-custom m-0 mt-0.5 flex items-center gap-1.5">
+                    <i class="fa-solid fa-layer-group text-primary text-[10px]"></i>
+                    <span>{% if c.piso == 0 %}PB{% else %}Piso {{ c.piso }}{% endif %}</span>
+                    {% if slot_pos %}
+                    <span>·</span>
+                    <span class="font-semibold text-subtitle-custom">Espacio #{{ slot_pos }}</span>
+                    {% endif %}
+                </p>
+                {% if c.equipamiento %}
+                <p class="text-[10px] text-subtitle-custom m-0 mt-1.5 truncate flex items-center gap-1" title="{{ c.equipamiento }}">
+                    <i class="fa-solid fa-kit-medical text-muted-custom text-[9px] shrink-0"></i>
+                    <span class="truncate">{{ c.equipamiento }}</span>
+                </p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Barra de Acciones -->
+    <div class="flex items-center gap-1.5 pt-3 mt-3 border-t border-card">
+        <button type="button" class="btn-editar-consultorio flex-1 py-1.5 px-3 rounded-xl text-xs font-semibold bg-slate-500/5 hover:bg-primary hover:text-white text-subtitle-custom border border-card transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+            data-id="{{ c.id }}"
+            data-nombre="{{ c.nombre }}"
+            data-uso="{{ c.uso_sala }}"
+            data-uso-personalizado="{{ c.uso_personalizado|default:'' }}"
+            data-equipamiento="{{ c.equipamiento|default:'' }}"
+            data-piso="{{ c.piso }}"
+            data-posicion="{{ slot_pos|default:c.posicion|default:'' }}"
+            data-activo="{{ c.activo|yesno:'true,false' }}">
+            <i class="fa-solid fa-pen-to-square text-[11px]"></i> Editar
+        </button>
+
+        <button type="button" class="btn-toggle-consultorio btn-action-icon rounded-xl transition-all cursor-pointer
+            {% if c.activo %}bg-emerald-500/10 hover:bg-amber-500 hover:text-white text-emerald-600 border border-emerald-500/20{% else %}bg-slate-500/10 hover:bg-emerald-600 hover:text-white text-slate-500 border border-slate-500/20{% endif %}"
+            data-id="{{ c.id }}"
+            data-nombre="{{ c.nombre }}"
+            data-activo="{{ c.activo|yesno:'true,false' }}"
+            title="{% if c.activo %}Pausar / Desactivar sala{% else %}Reactivar sala{% endif %}">
+            <i class="fa-solid {% if c.activo %}fa-toggle-on{% else %}fa-toggle-off{% endif %}"></i>
+        </button>
+
+        {% if not c.activo %}
+        <button type="button" class="btn-eliminar-consultorio btn-action-icon rounded-xl bg-rose-500/10 hover:bg-rose-600 hover:text-white text-rose-600 dark:text-rose-400 border border-rose-500/20 transition-all cursor-pointer"
+            data-id="{{ c.id }}"
+            data-nombre="{{ c.nombre }}"
+            title="Mover a Papelera">
+            <i class="fa-solid fa-trash-can"></i>
+        </button>
+        {% endif %}
+    </div>
+</div>

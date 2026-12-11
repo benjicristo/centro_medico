@@ -1,4 +1,3 @@
-import os
 import json
 from django.core import serializers
 from django.core.files.base import ContentFile
@@ -9,266 +8,276 @@ from .models import RegistroBackup
 from apps.auditoria.services import registrar_log_auditoria
 from apps.usuarios.models import CustomUser, Persona, ContactoEmergencia
 from apps.clinica.models import (
-    CentroMedico, CentroMedicoTelefono, Consultorio, TipoConsultorio, ReportHeaderConfig,
+    CentroMedico, CentroMedicoTelefono, PisoEstablecimiento, Consultorio, TipoConsultorio, ReportHeaderConfig,
     TicketConfig, Especialidad, MedicoEspecialidad,
     HorarioMedico, HorarioNoDisponible, CitaMedica
 )
 from apps.auditoria.models import LogAuditoria
 
+# Elemento de control que se antepone a cada exportación para identificar su alcance.
+MANIFEST_MODEL = 'respaldos.manifiesto'
+MANIFEST_VERSION = 1
+
+ALCANCES_VALIDOS = {'FULL', 'USUARIOS', 'CLINICA', 'AUDITORIA'}
+
+# Modelos operativos que componen un respaldo completo (orden Padre -> Hijo).
+# LogAuditoria queda fuera a propósito: la bitácora es de solo anexado y nunca se sobrescribe.
+MODELOS_FULL = [
+    CentroMedico, CentroMedicoTelefono, PisoEstablecimiento, ReportHeaderConfig, TicketConfig,
+    TipoConsultorio, Consultorio, Especialidad,
+    CustomUser, Persona, ContactoEmergencia,
+    MedicoEspecialidad, HorarioMedico, HorarioNoDisponible,
+    CitaMedica,
+]
+
+MODELOS_POR_ALCANCE = {
+    'FULL': MODELOS_FULL,
+    'USUARIOS': [CustomUser, Persona, ContactoEmergencia],
+    'CLINICA': [
+        CentroMedico, CentroMedicoTelefono, PisoEstablecimiento, ReportHeaderConfig, TicketConfig,
+        TipoConsultorio, Consultorio, Especialidad, HorarioMedico, HorarioNoDisponible,
+    ],
+    'AUDITORIA': [LogAuditoria],
+}
+
+MAX_BACKUP_FILE_BYTES = 20 * 1024 * 1024  # 20 MB
+
+ALLOWED_MODELS = {m._meta.label_lower for m in MODELOS_FULL}
+
+# Prioridad de inserción (Padre -> Hijo) para evitar violaciones de llave foránea
+MODEL_PRIORITY = {m._meta.label_lower: i for i, m in enumerate(MODELOS_FULL, start=1)}
+
+# Prioridad de eliminación (Hijo -> Padre) para vaciar tablas sin disparar ProtectedError
+DELETE_PRIORITY = {
+    'clinica.citamedica': 1,
+    'clinica.medicoespecialidad': 2,
+    'clinica.horarionodisponible': 3,
+    'clinica.horariomedico': 4,
+    'usuarios.contactoemergencia': 5,
+    'usuarios.persona': 6,
+    'clinica.consultorio': 7,
+    'clinica.tipoconsultorio': 8,
+    'clinica.especialidad': 9,
+    'clinica.ticketconfig': 10,
+    'clinica.reportheaderconfig': 11,
+    'clinica.pisoestablecimiento': 12,
+    'clinica.centromedicotelefono': 13,
+    'usuarios.customuser': 14,
+    'clinica.centromedico': 15,
+}
+
+
 def obtener_queryset_por_alcance(alcance):
     """
-    Filtra y recopila los objetos de la base de datos respetando la jerarquía de dependencias (Padre -> Hijo).
+    Recopila y serializa los objetos del alcance indicado respetando la jerarquía Padre -> Hijo.
 
-    Garantiza que las entidades padre (Centros Médicos, Usuarios, Tipos de Consultorio) se serialicen antes que
-    las entidades dependientes (Personas, Consultorios, Horarios, Contactos, Logs de Auditoría).
+    El primer elemento de la lista es un manifiesto con el alcance del respaldo, que permite
+    validar al restaurar que el archivo corresponde a un respaldo completo.
 
     Parámetros:
-        alcance (str): Ámbito de exportación ('FULL', 'USUARIOS', 'CLINICA', 'AUDITORIA').
+        alcance (str): 'FULL', 'USUARIOS', 'CLINICA' o 'AUDITORIA'.
 
     Retorna:
-        list: Lista de diccionarios serializados listos para su exportación a JSON.
+        list: Manifiesto + registros serializados listos para exportar a JSON.
     """
-    modelos = []
-    if alcance == 'USUARIOS':
-        modelos.extend(serializers.serialize('python', CustomUser.objects.all()))
-        modelos.extend(serializers.serialize('python', Persona.objects.all()))
-        modelos.extend(serializers.serialize('python', ContactoEmergencia.objects.all()))
-    elif alcance == 'CLINICA':
-        modelos.extend(serializers.serialize('python', CentroMedico.objects.all()))
-        modelos.extend(serializers.serialize('python', CentroMedicoTelefono.objects.all()))
-        modelos.extend(serializers.serialize('python', ReportHeaderConfig.objects.all()))
-        modelos.extend(serializers.serialize('python', TicketConfig.objects.all()))
-        modelos.extend(serializers.serialize('python', TipoConsultorio.objects.all()))
-        modelos.extend(serializers.serialize('python', Consultorio.objects.all()))
-        modelos.extend(serializers.serialize('python', Especialidad.objects.all()))
-        modelos.extend(serializers.serialize('python', HorarioMedico.objects.all()))
-        modelos.extend(serializers.serialize('python', HorarioNoDisponible.objects.all()))
-    elif alcance == 'AUDITORIA':
-        modelos.extend(serializers.serialize('python', LogAuditoria.objects.all()))
-    else:  # FULL (Sistema Completo)
-        # 1. Sedes y configuraciones institucionales
-        modelos.extend(serializers.serialize('python', CentroMedico.objects.all()))
-        modelos.extend(serializers.serialize('python', CentroMedicoTelefono.objects.all()))
-        modelos.extend(serializers.serialize('python', ReportHeaderConfig.objects.all()))
-        modelos.extend(serializers.serialize('python', TicketConfig.objects.all()))
-        modelos.extend(serializers.serialize('python', TipoConsultorio.objects.all()))
-        modelos.extend(serializers.serialize('python', Consultorio.objects.all()))
-        modelos.extend(serializers.serialize('python', Especialidad.objects.all()))
-        # 2. Usuarios y Personal
-        modelos.extend(serializers.serialize('python', CustomUser.objects.all()))
-        # 3. Datos Personales y Contactos de Emergencia
-        modelos.extend(serializers.serialize('python', Persona.objects.all()))
-        modelos.extend(serializers.serialize('python', ContactoEmergencia.objects.all()))
-        # 4. Asignaciones de Especialidad, Agendas y Turnos Médicos
-        modelos.extend(serializers.serialize('python', MedicoEspecialidad.objects.all()))
-        modelos.extend(serializers.serialize('python', HorarioMedico.objects.all()))
-        modelos.extend(serializers.serialize('python', HorarioNoDisponible.objects.all()))
-        # 5. Citas Médicas y Fichas
-        modelos.extend(serializers.serialize('python', CitaMedica.objects.all()))
-        # 6. Trazabilidad y Huellas Digitales
-        modelos.extend(serializers.serialize('python', LogAuditoria.objects.all()))
-    return modelos
+    modelos = MODELOS_POR_ALCANCE.get(alcance, MODELOS_FULL)
+    alcance_real = alcance if alcance in MODELOS_POR_ALCANCE else 'FULL'
+    datos = [{
+        'model': MANIFEST_MODEL,
+        'pk': None,
+        'fields': {
+            'alcance': alcance_real,
+            'version': MANIFEST_VERSION,
+            'modelos': [m._meta.label_lower for m in modelos],
+        },
+    }]
+    for modelo in modelos:
+        datos.extend(serializers.serialize('python', modelo.objects.all()))
+    return datos
 
 
 def generar_backup(alcance='FULL', formato='JSON_PRETTY', user=None, request=None):
     """
-    Genera una copia de seguridad física en formato JSON indentado (.json) y registra el evento en auditoría.
+    Genera una copia de seguridad lógica en JSON (.json) y registra el evento en auditoría.
 
-    Flujo de ejecución:
-    1. Obtiene los registros serializados llamando a `obtener_queryset_por_alcance(alcance)`.
-    2. Construye un nombre único de archivo basado en timestamp UTC (`backup_<alcance>_YYYYMMDD_HHMMSS.json`).
-    3. Convierte el payload a JSON UTF-8 con formato legible de sangría (indentation=4).
-    4. Crea y almacena la instancia de `RegistroBackup` en la base de datos con su archivo adjunto.
-    5. Registra la acción en la bitácora de auditoría (`BACKUP_EXPORT`).
-
-    Parámetros:
-        alcance (str, opcional): Ámbito del respaldo ('FULL', 'USUARIOS', 'CLINICA', 'AUDITORIA'). Por defecto 'FULL'.
-        formato (str, opcional): Formato de salida. Por defecto 'JSON_PRETTY'.
-        user (CustomUser, opcional): Usuario que solicitó el respaldo.
-        request (HttpRequest, opcional): Petición HTTP para obtener metadatos de IP/User-Agent.
+    Solo el alcance FULL es restaurable desde la web; USUARIOS, CLINICA y AUDITORIA son
+    exportaciones de consulta.
 
     Retorna:
-        RegistroBackup: Objeto de respaldo guardado exitosamente.
+        RegistroBackup: Registro del respaldo guardado.
     """
+    if alcance not in ALCANCES_VALIDOS:
+        raise ValueError(f"Alcance de respaldo no válido: '{alcance}'.")
+
     datos = obtener_queryset_por_alcance(alcance)
     timestamp_str = timezone.now().strftime('%Y%m%d_%H%M%S')
-    
+
     filename = f"backup_{alcance.lower()}_{timestamp_str}.json"
     contenido_str = json.dumps(datos, cls=DjangoJSONEncoder, indent=4, ensure_ascii=False)
     contenido_bytes = contenido_str.encode('utf-8')
-    tamano = len(contenido_bytes)
-
-    # Guardar en almacenamiento de Django
-    file_content = ContentFile(contenido_bytes, name=filename)
 
     registro = RegistroBackup.objects.create(
         usuario=user,
         nombre_archivo=filename,
         formato='JSON_PRETTY',
         alcance=alcance,
-        tamano_bytes=tamano,
-        archivo=file_content
+        tamano_bytes=len(contenido_bytes),
+        archivo=ContentFile(contenido_bytes, name=filename),
     )
 
-    # Registrar evento en auditoría
     registrar_log_auditoria(
         request=request,
         accion=LogAuditoria.Acciones.BACKUP_EXPORT,
         modulo='Respaldos y Restauración',
         descripcion=f"Generación de copia de seguridad '{filename}' ({registro.get_tamano_formateado()})",
-        metadatos={'filename': filename, 'alcance': alcance, 'registros_respaldados': len(datos)},
+        metadatos={'filename': filename, 'alcance': alcance, 'registros_respaldados': len(datos) - 1},
         user=user
     )
 
     return registro
 
 
-MAX_BACKUP_FILE_BYTES = 20 * 1024 * 1024  # 20 MB
-
-ALLOWED_MODELS = {
-    'usuarios.customuser',
-    'usuarios.persona',
-    'usuarios.contactoemergencia',
-    'clinica.centromedico',
-    'clinica.centromedicotelefono',
-    'clinica.reportheaderconfig',
-    'clinica.ticketconfig',
-    'clinica.tipoconsultorio',
-    'clinica.consultorio',
-    'clinica.especialidad',
-    'clinica.medicoespecialidad',
-    'clinica.horariomedico',
-    'clinica.horarionodisponible',
-    'clinica.citamedica',
-}
-
-
-def restaurar_backup(archivo, request=None, user=None):
+def _leer_y_validar_respaldo(archivo):
     """
-    Ejecuta una restauración de estado limpio (Disaster Recovery) desde un archivo de respaldo .json.
-
-    Garantía de integridad referencial, lista blanca y atomicidad:
-    1. Valida el tamaño máximo del archivo y que todos los registros pertenezcan a `ALLOWED_MODELS`.
-    2. Lee y descompone el JSON importado en objetos Django deserializados.
-    3. Utiliza `DELETE_PRIORITY` (Hijo -> Padre) para purgar en orden inverso las tablas involucradas,
-       previniendo violaciones de IntegrityError por Foreign Keys.
-    4. Ordena la reinserción de los nuevos registros usando `MODEL_PRIORITY` (Padre -> Hijo).
-    5. Envuelve toda la operación dentro de `transaction.atomic()`: si ocurre cualquier falla o excepción,
-       se realiza un rollback completo manteniendo intacta la base de datos.
-    6. Asienta la acción en la bitácora de auditoría (`BACKUP_IMPORT`).
-
-    Parámetros:
-        archivo (File): Archivo JSON subido por el usuario.
-        request (HttpRequest, opcional): Petición HTTP que originó la restauración.
-        user (CustomUser, opcional): Administrador que autorizó la operación.
+    Lee el archivo subido (cerrándolo siempre) y valida que sea un respaldo FULL permitido.
 
     Retorna:
-        int: Número total de registros restaurados exitosamente en la base de datos.
+        tuple: (nombre, contenido_json_str_de_datos, cantidad_de_registros)
     """
     nombre = getattr(archivo, 'name', 'backup.json')
+    if not str(nombre).lower().endswith('.json'):
+        raise ValueError("Solo se permiten archivos de respaldo en formato .json.")
+
     file_size = getattr(archivo, 'size', None)
     if file_size is not None and file_size > MAX_BACKUP_FILE_BYTES:
         raise ValueError("El archivo de respaldo excede el tamaño máximo permitido (20 MB).")
 
-    contenido_bytes = archivo.read(MAX_BACKUP_FILE_BYTES + 1)
+    try:
+        contenido_bytes = archivo.read(MAX_BACKUP_FILE_BYTES + 1)
+    finally:
+        try:
+            archivo.close()
+        except Exception:
+            pass
+
     if len(contenido_bytes) > MAX_BACKUP_FILE_BYTES:
         raise ValueError("El archivo de respaldo excede el tamaño máximo permitido (20 MB).")
 
     try:
-        contenido = contenido_bytes.decode('utf-8')
-        raw_items = json.loads(contenido)
+        raw_items = json.loads(contenido_bytes.decode('utf-8'))
     except Exception as exc:
         raise ValueError(f"El archivo no contiene un JSON UTF-8 válido: {exc}") from exc
 
     if not isinstance(raw_items, list):
         raise ValueError("Formato de respaldo inválido: se esperaba una lista JSON de registros.")
 
+    manifiestos = []
+    datos = []
     for item in raw_items:
         if not isinstance(item, dict) or 'model' not in item:
             raise ValueError("Formato de respaldo inválido: cada elemento debe incluir el campo 'model'.")
         model_label = str(item.get('model', '')).lower().strip()
+        if model_label == MANIFEST_MODEL:
+            manifiestos.append(item)
+            continue
         if model_label not in ALLOWED_MODELS:
             raise ValueError(f"Modelo no permitido en el archivo de respaldo: '{model_label}'.")
+        datos.append(item)
 
-    # Deserializar objetos Django directamente sin re-serialización intermedia
-    objetos_deserializados = list(serializers.deserialize('json', contenido, ignorenonexistent=True))
-    for deserialized_obj in objetos_deserializados:
-        label = deserialized_obj.object._meta.label_lower
-        if label not in ALLOWED_MODELS:
-            raise ValueError(f"Modelo no permitido tras deserializar: '{label}'.")
+    if len(manifiestos) != 1:
+        raise ValueError(
+            "El archivo no es un respaldo completo (FULL) generado por el sistema. "
+            "La restauración web solo aplica a respaldos completos en formato .json."
+        )
+    alcance = str((manifiestos[0].get('fields') or {}).get('alcance', '')).upper()
+    if alcance != 'FULL':
+        raise ValueError(
+            f"Los respaldos de alcance '{alcance or 'desconocido'}' son solo de consulta. "
+            "La restauración web solo aplica a respaldos completos (FULL)."
+        )
 
-    # Prioridad de inserción (Padre -> Hijo) para evitar Foreign Key Violations
-    MODEL_PRIORITY = {
-        'clinica.centromedico': 1,
-        'clinica.centromedicotelefono': 2,
-        'clinica.reportheaderconfig': 3,
-        'clinica.ticketconfig': 4,
-        'clinica.tipoconsultorio': 5,
-        'clinica.consultorio': 6,
-        'clinica.especialidad': 7,
-        'usuarios.customuser': 8,
-        'usuarios.persona': 9,
-        'usuarios.contactoemergencia': 10,
-        'clinica.medicoespecialidad': 11,
-        'clinica.horariomedico': 12,
-        'clinica.horarionodisponible': 13,
-        'clinica.citamedica': 14,
+    return nombre, json.dumps(datos), len(datos)
+
+
+def _capturar_referencias(modelo, campos):
+    """Guarda las referencias SET_NULL de un modelo para reponerlas tras la restauración."""
+    return list(modelo.objects.values_list('pk', *campos))
+
+
+def _reponer_referencias(modelo, campos, capturado):
+    """
+    Reasigna las llaves foráneas SET_NULL que se anularon al vaciar tablas, siempre que el
+    registro referenciado exista de nuevo tras la restauración.
+    """
+    destinos = {
+        campo: modelo._meta.get_field(campo).related_model for campo in campos
     }
-
-    # Prioridad de eliminación (Hijo -> Padre) para limpiar antes de restaurar sin Foreign Key Violations
-    DELETE_PRIORITY = {
-        'clinica.citamedica': 1,
-        'clinica.medicoespecialidad': 2,
-        'clinica.horarionodisponible': 3,
-        'clinica.horariomedico': 4,
-        'usuarios.contactoemergencia': 5,
-        'usuarios.persona': 6,
-        'clinica.consultorio': 7,
-        'clinica.tipoconsultorio': 8,
-        'clinica.especialidad': 9,
-        'clinica.ticketconfig': 10,
-        'clinica.reportheaderconfig': 11,
-        'clinica.centromedicotelefono': 12,
-        'usuarios.customuser': 13,
-        'clinica.centromedico': 14,
+    existentes = {
+        campo: set(destinos[campo].objects.values_list('pk', flat=True)) for campo in campos
     }
+    grupos = {}
+    for fila in capturado:
+        pk, valores = fila[0], fila[1:]
+        clave = tuple(
+            valor if valor in existentes[campo] else None
+            for campo, valor in zip(campos, valores)
+        )
+        if any(v is not None for v in clave):
+            grupos.setdefault(clave, []).append(pk)
+    for clave, pks in grupos.items():
+        asignaciones = {f"{campo}_id": valor for campo, valor in zip(campos, clave)}
+        for i in range(0, len(pks), 500):
+            modelo.objects.filter(pk__in=pks[i:i + 500]).update(**asignaciones)
 
-    def get_priority(deserialized_obj):
-        label = deserialized_obj.object._meta.label_lower
-        return MODEL_PRIORITY.get(label, 50)
 
-    # Ordenar los objetos jerárquicamente antes de guardar en la BD
-    objetos_ordenados = sorted(objetos_deserializados, key=get_priority)
-    total_objetos = len(objetos_ordenados)
+def restaurar_backup(archivo, request=None, user=None):
+    """
+    Restaura el sistema desde un respaldo completo (FULL) en formato .json.
 
-    # Identificar clases de modelos presentes en el respaldo para limpiarlas primero
-    modelos_presentes = set(item.object.__class__ for item in objetos_ordenados)
+    Reglas:
+    1. Solo se aceptan respaldos FULL (identificados por su manifiesto) con modelos de la lista blanca.
+       Los respaldos parciales son exportaciones de consulta y se rechazan antes de tocar la base de datos.
+    2. Todo ocurre dentro de `transaction.atomic()`: ante cualquier error se revierte por completo.
+    3. Se vacían los 14 modelos operativos de hijo a padre (`DELETE_PRIORITY`), por lo que no hay
+       ProtectedError, y se reinsertan de padre a hijo (`MODEL_PRIORITY`).
+    4. LogAuditoria no se elimina; se conservan sus referencias a usuario y sede y, al terminar,
+       se agrega el evento BACKUP_RESTORE.
 
-    def get_delete_priority(model_cls):
-        label = model_cls._meta.label_lower
-        return DELETE_PRIORITY.get(label, 1)
+    Retorna:
+        int: Número de registros restaurados.
+    """
+    nombre, contenido, total_objetos = _leer_y_validar_respaldo(archivo)
 
-    modelos_a_limpiar = sorted(list(modelos_presentes), key=get_delete_priority)
+    objetos = list(serializers.deserialize('json', contenido, ignorenonexistent=True))
+    for obj in objetos:
+        if obj.object._meta.label_lower not in ALLOWED_MODELS:
+            raise ValueError(f"Modelo no permitido tras deserializar: '{obj.object._meta.label_lower}'.")
 
-    # Transacción atómica: si algo falla, revierte todos los cambios y protege el sistema
+    objetos_ordenados = sorted(objetos, key=lambda o: MODEL_PRIORITY.get(o.object._meta.label_lower, 50))
+    modelos_a_limpiar = sorted(MODELOS_FULL, key=lambda m: DELETE_PRIORITY.get(m._meta.label_lower, 99))
+
     with transaction.atomic():
-        # 1. Limpieza de estado previo para restaurar el estado exacto del respaldo (Disaster Recovery)
+        logs_previos = _capturar_referencias(LogAuditoria, ['usuario', 'centro_medico'])
+        respaldos_previos = _capturar_referencias(RegistroBackup, ['usuario'])
+
         for model_cls in modelos_a_limpiar:
             model_cls.objects.all().delete()
 
-        # 2. Inserción de los registros del respaldo en orden jerárquico
         for deserialized_object in objetos_ordenados:
             deserialized_object.save()
 
-    # Registrar evento en auditoría
+        _reponer_referencias(LogAuditoria, ['usuario', 'centro_medico'], logs_previos)
+        _reponer_referencias(RegistroBackup, ['usuario'], respaldos_previos)
+
+    # El evento se registra fuera de la transacción de datos; los logs históricos permanecen intactos.
+    usuario_log = user if (user is not None and CustomUser.objects.filter(pk=user.pk).exists()) else None
     registrar_log_auditoria(
         request=request,
-        accion=LogAuditoria.Acciones.BACKUP_IMPORT,
+        accion=LogAuditoria.Acciones.BACKUP_RESTORE,
         modulo='Respaldos y Restauración',
-        descripcion=f"Restauración de estado limpio completada ({total_objetos} registros restaurados desde '{nombre}')",
-        metadatos={'filename': nombre, 'total_objetos': total_objetos},
-        user=user
+        descripcion=f"Restauración de respaldo completo ({total_objetos} registros restaurados desde '{nombre}')",
+        metadatos={'filename': nombre, 'alcance': 'FULL', 'total_objetos': total_objetos},
+        user=usuario_log
     )
 
     return total_objetos
-

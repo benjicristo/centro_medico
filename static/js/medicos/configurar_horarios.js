@@ -8,6 +8,43 @@ document.addEventListener('DOMContentLoaded', function () {
     const calendarEl = document.getElementById('calendar-preview-semanal');
     if (!calendarEl) return;
 
+    // Auto-colapsar el sidebar principal desde tablet/desktop (>= 1024px) solo en esta vista
+    const mainSidebar = document.getElementById('sidebar');
+    if (mainSidebar && window.innerWidth >= 1024 && !mainSidebar.classList.contains('collapsed')) {
+        mainSidebar.classList.add('collapsed');
+    }
+
+    // Pestañas móvil/tablet (< 1024px) para alternar entre Configurar Días y Ver Calendario
+    const tabBtnConfig = document.getElementById('tab-btn-config');
+    const tabBtnCalendar = document.getElementById('tab-btn-calendar');
+    const configPanel = document.getElementById('config-sidebar-container');
+    const calendarPanel = document.getElementById('calendar-panel-container');
+
+    const switchMobileTab = (tab) => {
+        if (!configPanel || !calendarPanel || !tabBtnConfig || !tabBtnCalendar) return;
+        const isCal = tab === 'calendar';
+        configPanel.classList.toggle('hidden', isCal);
+        configPanel.classList.toggle('lg:flex', true);
+        calendarPanel.classList.toggle('hidden', !isCal);
+        calendarPanel.classList.toggle('lg:block', true);
+
+        tabBtnConfig.classList.toggle('bg-primary', !isCal);
+        tabBtnConfig.classList.toggle('text-white', !isCal);
+        tabBtnConfig.classList.toggle('bg-transparent', isCal);
+        tabBtnConfig.classList.toggle('text-subtitle-custom', isCal);
+
+        tabBtnCalendar.classList.toggle('bg-primary', isCal);
+        tabBtnCalendar.classList.toggle('text-white', isCal);
+        tabBtnCalendar.classList.toggle('bg-transparent', !isCal);
+        tabBtnCalendar.classList.toggle('text-subtitle-custom', !isCal);
+
+        if (isCal && typeof calendar !== 'undefined') {
+            setTimeout(() => calendar.updateSize(), 60);
+        }
+    };
+    if (tabBtnConfig) tabBtnConfig.addEventListener('click', () => switchMobileTab('config'));
+    if (tabBtnCalendar) tabBtnCalendar.addEventListener('click', () => switchMobileTab('calendar'));
+
     // Elementos del formulario y controles
     const selectMedicoEl = document.getElementById('select-medico');
     const medicoIdInput = document.getElementById('medico-id-val');
@@ -18,6 +55,9 @@ document.addEventListener('DOMContentLoaded', function () {
     const duracionSelect = document.getElementById('agenda-duracion-select');
     const boxDuracionCustom = document.getElementById('box-duracion-custom');
     const duracionCustomInput = document.getElementById('agenda-duracion-custom');
+    const recesoSelect = document.getElementById('agenda-receso-select');
+    const colorCustomPicker = document.getElementById('agenda-color-custom-picker');
+    const colorCustomWrap = document.getElementById('btn-color-custom-wrap');
     const diasListContainer = document.getElementById('dias-semana-list');
     const selectRepeticion = document.getElementById('select-repeticion-semanal');
     const btnAplicarTodos = document.getElementById('btn-aplicar-todos-dias');
@@ -35,9 +75,11 @@ document.addEventListener('DOMContentLoaded', function () {
     let selectedBlockColor = colorValInput?.value || '#0b8043';
 
     function actualizarSwatchesUi() {
+        let matchedPreset = false;
         colorSwatches.forEach(swatch => {
             const color = (swatch.dataset.color || '').toLowerCase();
             if (color === selectedBlockColor.toLowerCase()) {
+                matchedPreset = true;
                 swatch.classList.add('ring-2', 'ring-offset-2', 'ring-slate-700', 'dark:ring-white', 'scale-110');
                 swatch.classList.remove('border-transparent');
                 swatch.classList.add('border-white');
@@ -51,6 +93,23 @@ document.addEventListener('DOMContentLoaded', function () {
                 swatch.innerHTML = '';
             }
         });
+        if (colorCustomWrap) {
+            if (!matchedPreset && selectedBlockColor) {
+                colorCustomWrap.style.backgroundColor = selectedBlockColor;
+                colorCustomWrap.style.color = '#ffffff';
+                colorCustomWrap.classList.add('ring-2', 'ring-offset-2', 'ring-slate-700', 'dark:ring-white', 'scale-110', 'border-solid', 'border-white');
+                colorCustomWrap.classList.remove('border-dashed');
+                if (selectedColorLabel) selectedColorLabel.textContent = `Custom (${selectedBlockColor.toUpperCase()})`;
+            } else {
+                colorCustomWrap.style.backgroundColor = '';
+                colorCustomWrap.style.color = '';
+                colorCustomWrap.classList.remove('ring-2', 'ring-offset-2', 'ring-slate-700', 'dark:ring-white', 'scale-110', 'border-solid', 'border-white');
+                colorCustomWrap.classList.add('border-dashed');
+            }
+        }
+        if (colorCustomPicker && selectedBlockColor && colorCustomPicker.value.toLowerCase() !== selectedBlockColor.toLowerCase()) {
+            colorCustomPicker.value = selectedBlockColor;
+        }
     }
 
     // Controles de Acordeones Adicionales (Plazo de anticipación y Citas reservadas)
@@ -232,6 +291,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 notaInput.value = configGeneralOriginal.nota;
             }
 
+            if (recesoSelect) {
+                const recesoVal = parseInt(configGeneralOriginal.receso_minutos || 0, 10) || 0;
+                recesoSelect.value = recesoVal.toString();
+            }
+
             if (configGeneralOriginal.color) {
                 selectedBlockColor = configGeneralOriginal.color;
                 if (colorValInput) colorValInput.value = selectedBlockColor;
@@ -244,6 +308,64 @@ document.addEventListener('DOMContentLoaded', function () {
 
     inicializarEstado();
 
+    // Protección contra cambios sin guardar al cambiar de agenda o crear nueva
+    let isSavingNow = false;
+    let pendingNavigationUrl = null;
+    const getSnapshotActual = () => JSON.stringify({
+        titulo: tituloInput ? tituloInput.value.trim() : '',
+        consultorio: consultorioSelect ? consultorioSelect.value : '',
+        duracion: getDuracionConsultaMinutos(),
+        receso: getRecesoConsultaMinutos(),
+        color: (selectedBlockColor || '').toLowerCase(),
+        dias: diasState.map(d => ({ a: d.activo, i: d.intervalos }))
+    });
+    const initialStateSnapshot = getSnapshotActual();
+    const hayCambiosSinGuardar = () => !isSavingNow && (getSnapshotActual() !== initialStateSnapshot);
+
+    const confirmarSalidaConCambios = (targetUrl) => {
+        if (!hayCambiosSinGuardar()) {
+            window.location.href = targetUrl;
+            return;
+        }
+        if (typeof Swal === 'undefined') {
+            if (confirm('Tienes cambios sin guardar en esta agenda. ¿Deseas salir sin guardar?')) {
+                window.location.href = targetUrl;
+            }
+            return;
+        }
+        Swal.fire({
+            icon: 'warning',
+            title: 'Cambios sin guardar',
+            text: 'Realizaste ajustes en esta agenda que aún no se han guardado. ¿Qué deseas hacer?',
+            showDenyButton: true,
+            showCancelButton: true,
+            confirmButtonText: '<i class="fa-solid fa-floppy-disk mr-1"></i> Guardar y continuar',
+            denyButtonText: 'Descartar cambios',
+            cancelButtonText: 'Seguir editando',
+            confirmButtonColor: 'var(--primary)',
+            denyButtonColor: '#ef4444'
+        }).then(result => {
+            if (result.isConfirmed) {
+                pendingNavigationUrl = targetUrl;
+                if (btnGuardar) btnGuardar.click();
+            } else if (result.isDenied) {
+                isSavingNow = true;
+                window.location.href = targetUrl;
+            }
+        });
+    };
+
+    document.querySelectorAll('.agenda-chip-item, #btn-link-nueva-agenda').forEach(link => {
+        link.addEventListener('click', function (e) {
+            const href = this.getAttribute('href');
+            if (!href) return;
+            if (hayCambiosSinGuardar()) {
+                e.preventDefault();
+                confirmarSalidaConCambios(href);
+            }
+        });
+    });
+
     // Obtener duración de la cita actual en minutos
     function getDuracionConsultaMinutos() {
         if (!duracionSelect) return 20;
@@ -254,12 +376,28 @@ document.addEventListener('DOMContentLoaded', function () {
         return parseInt(duracionSelect.value, 10) || 20;
     }
 
+    // Receso opcional entre consultas (minutos)
+    function getRecesoConsultaMinutos() {
+        if (!recesoSelect) return 0;
+        const val = parseInt(recesoSelect.value, 10);
+        return (!isNaN(val) && val >= 0) ? val : 0;
+    }
+
     // Margen entre citas (buffer time)
     function getMargenMinutos() {
+        const receso = getRecesoConsultaMinutos();
+        if (receso > 0) return receso;
         if (checkTiempoMargen && checkTiempoMargen.checked && selectTiempoMargen) {
             return parseInt(selectTiempoMargen.value, 10) || 0;
         }
         return 0;
+    }
+
+    if (recesoSelect) {
+        recesoSelect.addEventListener('change', () => {
+            actualizarVistaYCalendario();
+            syncResumenDatosAgenda();
+        });
     }
 
     // Eventos de duración
@@ -296,8 +434,19 @@ document.addEventListener('DOMContentLoaded', function () {
             if (colorValInput) colorValInput.value = selectedBlockColor;
             actualizarSwatchesUi();
             actualizarCalendarioPreview();
+            syncResumenDatosAgenda();
         });
     });
+
+    if (colorCustomPicker) {
+        colorCustomPicker.addEventListener('input', function () {
+            selectedBlockColor = this.value || '#0b8043';
+            if (colorValInput) colorValInput.value = selectedBlockColor;
+            actualizarSwatchesUi();
+            actualizarCalendarioPreview();
+            syncResumenDatosAgenda();
+        });
+    }
 
     // ========================================================
     // 2. ACORDEONES EXPANDIBLES (ESTILO GOOGLE CALENDAR)
@@ -580,7 +729,7 @@ document.addEventListener('DOMContentLoaded', function () {
             });
         });
 
-        // Copiar horario en todos (📋) - INGENIERÍA INVERSA GOOGLE CALENDAR COMPLETA
+        // Copiar horario con selección de días específicos
         diasListContainer.querySelectorAll('.btn-copiar-horario').forEach(btn => {
             btn.addEventListener('click', function () {
                 const diaIdx = parseInt(this.dataset.diaIdx, 10);
@@ -589,44 +738,78 @@ document.addEventListener('DOMContentLoaded', function () {
                 const intervalosTexto = intervalosACopiar.map(it => `${it.hora_inicio} - ${it.hora_fin}`).join(', ');
 
                 if (typeof Swal !== 'undefined') {
+                    const diasCheckboxesHtml = diasState.map((d, idx) => {
+                        const esOrigen = idx === diaIdx;
+                        return `
+                            <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${esOrigen ? 'border-primary/40 bg-primary/10 opacity-75 cursor-not-allowed' : 'border-card bg-main hover:border-primary/50 cursor-pointer'} transition-all text-xs font-bold text-title-custom">
+                                <span class="flex items-center gap-2">
+                                    <input type="checkbox" class="chk-copiar-dia w-4 h-4 accent-primary rounded" value="${idx}" ${esOrigen ? 'disabled' : ''}>
+                                    <span>${d.nombre}</span>
+                                </span>
+                                ${esOrigen ? '<span class="text-[10px] font-black uppercase text-primary">Origen</span>' : ''}
+                            </label>
+                        `;
+                    }).join('');
+
                     Swal.fire({
                         title: `Copiar horario de ${diaNombre}`,
                         html: `
-                            <div class="text-xs text-muted-custom space-y-2 text-left">
-                                <p>Horario a replicar: <strong class="text-title-custom">${intervalosTexto}</strong></p>
-                                <p>¿A qué días de la semana deseas aplicar este horario de atención?</p>
+                            <div class="text-xs text-muted-custom space-y-3 text-left">
+                                <p class="m-0">Horario a replicar: <strong class="text-title-custom">${intervalosTexto}</strong></p>
+                                <div class="flex items-center justify-between gap-2 pt-1">
+                                    <span class="font-bold text-title-custom">Selecciona los días de destino:</span>
+                                    <div class="flex items-center gap-2 text-[11px]">
+                                        <button type="button" id="swal-copiar-lun-vie" class="text-primary font-bold hover:underline bg-transparent border-0 cursor-pointer p-0">Lun a Vie</button>
+                                        <span>•</span>
+                                        <button type="button" id="swal-copiar-todos" class="text-primary font-bold hover:underline bg-transparent border-0 cursor-pointer p-0">Todos</button>
+                                        <span>•</span>
+                                        <button type="button" id="swal-copiar-ninguno" class="text-rose-500 font-bold hover:underline bg-transparent border-0 cursor-pointer p-0">Ninguno</button>
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-2 gap-2">${diasCheckboxesHtml}</div>
                             </div>
                         `,
-                        showDenyButton: true,
                         showCancelButton: true,
-                        confirmButtonText: '<i class="fa-solid fa-calendar-week mr-1.5"></i> Toda la semana (Dom a Sáb)',
-                        denyButtonText: '<i class="fa-solid fa-briefcase mr-1.5"></i> Solo Lun a Vie',
+                        confirmButtonText: '<i class="fa-solid fa-copy mr-1.5"></i> Aplicar a seleccionados',
                         cancelButtonText: 'Cancelar',
                         confirmButtonColor: 'var(--primary)',
-                        denyButtonColor: '#0284c7'
-                    }).then(result => {
-                        if (result.isConfirmed) {
-                            diasState.forEach(d => {
-                                d.activo = true;
-                                d.intervalos = JSON.parse(JSON.stringify(intervalosACopiar));
+                        didOpen: () => {
+                            const popup = Swal.getPopup();
+                            const checks = () => popup.querySelectorAll('.chk-copiar-dia:not(:disabled)');
+                            popup.querySelector('#swal-copiar-lun-vie')?.addEventListener('click', () => {
+                                checks().forEach(chk => {
+                                    const i = parseInt(chk.value, 10);
+                                    const ds = diasState[i]?.dia_semana;
+                                    chk.checked = ds >= 0 && ds <= 4;
+                                });
                             });
-                            if (selectRepeticion) selectRepeticion.value = 'todos';
-                            actualizarVistaYCalendario(true);
-                            mostrarToastExito(`Horario (${intervalosTexto}) aplicado a los 7 días.`);
-                        } else if (result.isDenied) {
-                            diasState.forEach(d => {
-                                const esHabil = d.dia_semana >= 0 && d.dia_semana <= 4;
-                                if (esHabil) {
-                                    d.activo = true;
-                                    d.intervalos = JSON.parse(JSON.stringify(intervalosACopiar));
-                                } else {
-                                    d.activo = false;
-                                    d.intervalos = [];
+                            popup.querySelector('#swal-copiar-todos')?.addEventListener('click', () => {
+                                checks().forEach(chk => { chk.checked = true; });
+                            });
+                            popup.querySelector('#swal-copiar-ninguno')?.addEventListener('click', () => {
+                                checks().forEach(chk => { chk.checked = false; });
+                            });
+                        },
+                        preConfirm: () => {
+                            const seleccionados = Array.from(Swal.getPopup().querySelectorAll('.chk-copiar-dia:checked')).map(el => parseInt(el.value, 10));
+                            if (seleccionados.length === 0) {
+                                Swal.showValidationMessage('Selecciona al menos un día de destino.');
+                                return false;
+                            }
+                            return seleccionados;
+                        }
+                    }).then(result => {
+                        if (result.isConfirmed && Array.isArray(result.value)) {
+                            const nombres = [];
+                            result.value.forEach(targetIdx => {
+                                if (diasState[targetIdx]) {
+                                    diasState[targetIdx].activo = true;
+                                    diasState[targetIdx].intervalos = JSON.parse(JSON.stringify(intervalosACopiar));
+                                    nombres.push(diasState[targetIdx].nombre);
                                 }
                             });
-                            if (selectRepeticion) selectRepeticion.value = 'lun_vie';
                             actualizarVistaYCalendario(true);
-                            mostrarToastExito(`Horario (${intervalosTexto}) aplicado de Lunes a Viernes.`);
+                            mostrarToastExito(`Horario (${intervalosTexto}) copiado a: ${nombres.join(', ')}.`);
                         }
                     });
                 } else {
@@ -898,6 +1081,19 @@ document.addEventListener('DOMContentLoaded', function () {
 
     calendar.render();
 
+    // Recalcular tamaño del calendario automáticamente al colapsar/expandir el sidebar
+    if (typeof ResizeObserver !== 'undefined') {
+        let resizeRaf = null;
+        const calendarResizeObserver = new ResizeObserver(() => {
+            if (resizeRaf) cancelAnimationFrame(resizeRaf);
+            resizeRaf = requestAnimationFrame(() => {
+                calendar.updateSize();
+            });
+        });
+        calendarResizeObserver.observe(calendarEl);
+    }
+    setTimeout(() => calendar.updateSize(), 340);
+
     // Observador para cambios dinámicos de tema (Claro / Oscuro)
     const themeObserver = new MutationObserver(function (mutations) {
         for (const m of mutations) {
@@ -965,7 +1161,11 @@ document.addEventListener('DOMContentLoaded', function () {
                         if (minFin > minIni) {
                             const diff = minFin - minIni;
                             totalMinutosSemana += diff;
-                            totalCuposSemana += Math.floor(diff / (slotCycle > 0 ? slotCycle : duracion));
+                            if (diff >= duracion) {
+                                totalCuposSemana += (margen > 0)
+                                    ? (1 + Math.floor((diff - duracion) / (duracion + margen)))
+                                    : Math.floor(diff / duracion);
+                            }
                         }
                     }
                 });
@@ -1160,12 +1360,50 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    if (tituloInput) {
-        tituloInput.addEventListener('input', validarTituloAgenda);
-        tituloInput.addEventListener('change', validarTituloAgenda);
+    function syncResumenDatosAgenda() {
+        const resTitulo = document.getElementById('resumen-agenda-titulo');
+        const resConsultorio = document.getElementById('resumen-agenda-consultorio');
+        const resDuracion = document.getElementById('resumen-agenda-duracion');
+        const resDot = document.getElementById('resumen-agenda-color-dot');
+
+        if (resTitulo && tituloInput) {
+            resTitulo.textContent = tituloInput.value.trim() || 'Sin nombre asignado';
+        }
+        if (resConsultorio && consultorioSelect) {
+            const opt = consultorioSelect.options[consultorioSelect.selectedIndex];
+            const txt = (opt && consultorioSelect.value) ? opt.text.split(' - ')[0].trim() : 'Sin consultorio fijo';
+            resConsultorio.innerHTML = `<i class="fa-solid fa-door-open text-primary mr-1"></i>${txt}`;
+        }
+        if (resDuracion && duracionSelect) {
+            const mins = (duracionSelect.value === 'custom' && duracionCustomInput)
+                ? (duracionCustomInput.value || '20')
+                : duracionSelect.value;
+            const receso = getRecesoConsultaMinutos();
+            const recesoTxt = receso > 0 ? ` + ${receso}m receso` : '';
+            resDuracion.innerHTML = `<i class="fa-regular fa-clock text-primary mr-1"></i>${mins} min${recesoTxt}`;
+        }
+        if (resDot && colorValInput) {
+            resDot.style.backgroundColor = colorValInput.value || selectedBlockColor || '#0b8043';
+        }
     }
 
+    if (tituloInput) {
+        tituloInput.addEventListener('input', () => { validarTituloAgenda(); syncResumenDatosAgenda(); });
+        tituloInput.addEventListener('change', () => { validarTituloAgenda(); syncResumenDatosAgenda(); });
+    }
+    if (consultorioSelect) {
+        consultorioSelect.addEventListener('change', syncResumenDatosAgenda);
+    }
+    if (duracionSelect) {
+        duracionSelect.addEventListener('change', syncResumenDatosAgenda);
+    }
+    if (duracionCustomInput) {
+        duracionCustomInput.addEventListener('input', syncResumenDatosAgenda);
+    }
+    colorSwatches.forEach(s => s.addEventListener('click', () => setTimeout(syncResumenDatosAgenda, 10)));
+
     // Primera ejecución para pintar estado inicial
+    syncResumenDatosAgenda();
     actualizarVistaYCalendario(true);
 
     // ========================================================
@@ -1184,26 +1422,35 @@ document.addEventListener('DOMContentLoaded', function () {
                 return;
             }
 
+            const abrirModalDatos = () => {
+                const modalEl = document.getElementById('modalDatosAgenda');
+                if (modalEl && typeof bootstrap !== 'undefined') {
+                    bootstrap.Modal.getOrCreateInstance(modalEl).show();
+                }
+            };
+
             const tipoAtencion = (tituloInput && tituloInput.value.trim()) ? tituloInput.value.trim() : '';
             if (!tipoAtencion) {
+                abrirModalDatos();
                 Swal.fire({
                     icon: 'warning',
                     title: 'Título Obligatorio',
                     text: 'Debe ingresar un título o tipo de atención para la agenda (ej. Consulta General, Emergencias).',
                     confirmButtonColor: 'var(--primary)'
                 });
-                if (tituloInput) tituloInput.focus();
+                if (tituloInput) setTimeout(() => tituloInput.focus(), 250);
                 return;
             }
 
             if (!validarTituloAgenda()) {
+                abrirModalDatos();
                 Swal.fire({
                     icon: 'warning',
                     title: 'Nombre de Agenda Duplicado',
                     text: `El médico ya cuenta con una agenda llamada "${tipoAtencion}". Elija un nombre diferente para esta nueva agenda (ej. Emergencias, Turno Noche, etc.).`,
                     confirmButtonColor: 'var(--primary)'
                 });
-                if (tituloInput) tituloInput.focus();
+                if (tituloInput) setTimeout(() => tituloInput.focus(), 250);
                 return;
             }
 
@@ -1276,6 +1523,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 es_nueva: esNueva,
                 consultorio_id: (consultorioSelect && consultorioSelect.value) ? consultorioSelect.value : null,
                 duracion_consulta: duracion,
+                receso_minutos: getRecesoConsultaMinutos(),
                 nota: nota,
                 color: selectedBlockColor,
                 dias: diasState.map(d => ({
@@ -1287,6 +1535,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
             const csrfToken = csrfTokenInput ? csrfTokenInput.value : '';
 
+            isSavingNow = true;
             btnGuardar.disabled = true;
             btnGuardar.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Guardando...';
 
@@ -1301,7 +1550,17 @@ document.addEventListener('DOMContentLoaded', function () {
             .then(res => res.json())
             .then(data => {
                 btnGuardar.disabled = false;
-                btnGuardar.innerHTML = '<i class="fa-solid fa-check text-xs"></i> <span>Siguiente / Guardar</span>';
+                btnGuardar.innerHTML = '<i class="fa-solid fa-floppy-disk text-sm"></i> <span>Guardar Agenda</span> <i class="fa-solid fa-arrow-right text-xs"></i>';
+                if (data && data.ok && pendingNavigationUrl) {
+                    const dest = pendingNavigationUrl;
+                    pendingNavigationUrl = null;
+                    window.location.href = dest;
+                    return;
+                }
+                if (!data || !data.ok) {
+                    isSavingNow = false;
+                    pendingNavigationUrl = null;
+                }
 
                 if (data.ok) {
                     Swal.fire({
@@ -1330,7 +1589,17 @@ document.addEventListener('DOMContentLoaded', function () {
             })
             .catch(err => {
                 btnGuardar.disabled = false;
-                btnGuardar.innerHTML = '<i class="fa-solid fa-check text-xs"></i> <span>Siguiente / Guardar</span>';
+                btnGuardar.innerHTML = '<i class="fa-solid fa-floppy-disk text-sm"></i> <span>Guardar Agenda</span> <i class="fa-solid fa-arrow-right text-xs"></i>';
+                if (data && data.ok && pendingNavigationUrl) {
+                    const dest = pendingNavigationUrl;
+                    pendingNavigationUrl = null;
+                    window.location.href = dest;
+                    return;
+                }
+                if (!data || !data.ok) {
+                    isSavingNow = false;
+                    pendingNavigationUrl = null;
+                }
                 console.error('Error guardando agenda:', err);
                 Swal.fire({
                     icon: 'error',
@@ -1437,6 +1706,64 @@ document.addEventListener('DOMContentLoaded', function () {
     if (btnRevertir) {
         btnRevertir.addEventListener('click', function () {
             inicializarEstado();
+
+    // Protección contra cambios sin guardar al cambiar de agenda o crear nueva
+    let isSavingNow = false;
+    let pendingNavigationUrl = null;
+    const getSnapshotActual = () => JSON.stringify({
+        titulo: tituloInput ? tituloInput.value.trim() : '',
+        consultorio: consultorioSelect ? consultorioSelect.value : '',
+        duracion: getDuracionConsultaMinutos(),
+        receso: getRecesoConsultaMinutos(),
+        color: (selectedBlockColor || '').toLowerCase(),
+        dias: diasState.map(d => ({ a: d.activo, i: d.intervalos }))
+    });
+    const initialStateSnapshot = getSnapshotActual();
+    const hayCambiosSinGuardar = () => !isSavingNow && (getSnapshotActual() !== initialStateSnapshot);
+
+    const confirmarSalidaConCambios = (targetUrl) => {
+        if (!hayCambiosSinGuardar()) {
+            window.location.href = targetUrl;
+            return;
+        }
+        if (typeof Swal === 'undefined') {
+            if (confirm('Tienes cambios sin guardar en esta agenda. ¿Deseas salir sin guardar?')) {
+                window.location.href = targetUrl;
+            }
+            return;
+        }
+        Swal.fire({
+            icon: 'warning',
+            title: 'Cambios sin guardar',
+            text: 'Realizaste ajustes en esta agenda que aún no se han guardado. ¿Qué deseas hacer?',
+            showDenyButton: true,
+            showCancelButton: true,
+            confirmButtonText: '<i class="fa-solid fa-floppy-disk mr-1"></i> Guardar y continuar',
+            denyButtonText: 'Descartar cambios',
+            cancelButtonText: 'Seguir editando',
+            confirmButtonColor: 'var(--primary)',
+            denyButtonColor: '#ef4444'
+        }).then(result => {
+            if (result.isConfirmed) {
+                pendingNavigationUrl = targetUrl;
+                if (btnGuardar) btnGuardar.click();
+            } else if (result.isDenied) {
+                isSavingNow = true;
+                window.location.href = targetUrl;
+            }
+        });
+    };
+
+    document.querySelectorAll('.agenda-chip-item, #btn-link-nueva-agenda').forEach(link => {
+        link.addEventListener('click', function (e) {
+            const href = this.getAttribute('href');
+            if (!href) return;
+            if (hayCambiosSinGuardar()) {
+                e.preventDefault();
+                confirmarSalidaConCambios(href);
+            }
+        });
+    });
             actualizarVistaYCalendario(true);
             if (typeof Swal !== 'undefined') {
                 Swal.fire({

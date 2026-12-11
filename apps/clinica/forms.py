@@ -1,8 +1,10 @@
 import re
 from django import forms
 from django.core.exceptions import ValidationError
+from django.db.models import Q
+from django.utils import timezone
 from .models import (
-    CentroMedico, CentroMedicoTelefono, Consultorio, ReportHeaderConfig, TipoConsultorio,
+    CentroMedico, CentroMedicoTelefono, PisoEstablecimiento, Consultorio, ReportHeaderConfig, TipoConsultorio,
     HorarioMedico, HorarioNoDisponible, TicketConfig, CitaMedica,
     Especialidad, MedicoEspecialidad
 )
@@ -20,7 +22,7 @@ class CentroMedicoForm(forms.ModelForm):
 
     class Meta:
         model = CentroMedico
-        fields = ['nombre', 'nit', 'direccion', 'email', 'logo', 'latitud', 'longitud', 'numero_pisos', 'total_salas', 'es_principal', 'activo']
+        fields = ['nombre', 'nit', 'direccion', 'email', 'logo', 'latitud', 'longitud', 'numero_pisos', 'total_salas', 'fecha_creacion', 'es_principal', 'activo']
         widgets = {
             'nombre': forms.TextInput(attrs={
                 'class': 'form-input w-full px-4 py-3 rounded-xl',
@@ -45,6 +47,10 @@ class CentroMedicoForm(forms.ModelForm):
             }),
             'latitud': forms.HiddenInput(),
             'longitud': forms.HiddenInput(),
+            'fecha_creacion': forms.DateInput(format='%Y-%m-%d', attrs={
+                'type': 'date',
+                'class': 'form-input w-full px-4 py-3 rounded-xl',
+            }),
             'numero_pisos': forms.NumberInput(attrs={
                 'class': 'form-input w-full px-4 py-3 rounded-xl',
                 'placeholder': 'Ej. 1 o 2',
@@ -63,8 +69,15 @@ class CentroMedicoForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        if self.instance and self.instance.pk and 'telefono' not in self.data:
-            self.initial['telefono'] = "; ".join(self.instance.telefonos.values_list('numero', flat=True))
+        self.fields['latitud'].localize = False
+        self.fields['longitud'].localize = False
+        if self.instance and self.instance.pk:
+            if 'telefono' not in self.data:
+                self.initial['telefono'] = "; ".join(self.instance.telefonos.values_list('numero', flat=True))
+            if self.instance.latitud is not None and 'latitud' not in self.data:
+                self.initial['latitud'] = f"{self.instance.latitud:.6f}"
+            if self.instance.longitud is not None and 'longitud' not in self.data:
+                self.initial['longitud'] = f"{self.instance.longitud:.6f}"
 
     def clean_nombre(self):
         nombre = (self.cleaned_data.get('nombre') or '').strip()
@@ -163,6 +176,12 @@ class CentroMedicoForm(forms.ModelForm):
             pisos = 1
         return pisos
 
+    def clean_fecha_creacion(self):
+        fecha = self.cleaned_data.get('fecha_creacion')
+        if fecha and fecha > timezone.localdate():
+            raise ValidationError("La fecha de creación o fundación no puede ser una fecha futura.")
+        return fecha
+
     def clean_total_salas(self):
         total = self.cleaned_data.get('total_salas')
         if not total or total < 1:
@@ -213,10 +232,6 @@ class CentroMedicoForm(forms.ModelForm):
                 )
                 for idx, num in enumerate(numeros)
             ])
-            # Si el edificio se configura como solo Planta Baja o se reduce el número de pisos,
-            # reasigna automáticamente cualquier consultorio en pisos superiores al piso máximo permitido (0 = PB)
-            max_nivel_permitido = max(0, instance.numero_pisos - 1)
-            instance.consultorios.filter(piso__gt=max_nivel_permitido).update(piso=max_nivel_permitido)
         return instance
 
 
@@ -352,15 +367,16 @@ class TipoConsultorioForm(forms.ModelForm):
 
 class ConsultorioForm(forms.ModelForm):
     """
-    Formulario para la creación y edición de consultorios y salas de atención.
+    Formulario OOP para la creación y edición de consultorios y salas de atención.
+    Modela el espacio físico por su nombre, piso, uso operativo y equipamiento.
     """
     class Meta:
         model = Consultorio
-        fields = ['nombre', 'piso', 'tipo', 'activo']
+        fields = ['nombre', 'piso', 'posicion', 'uso_sala', 'uso_personalizado', 'equipamiento', 'tipo', 'activo']
         widgets = {
             'nombre': forms.TextInput(attrs={
                 'class': 'form-input w-full px-4 py-3 rounded-xl',
-                'placeholder': 'Ej. Consultorio 101, Sala A, Quirófano 1...',
+                'placeholder': 'Ej. Consultorio 101, Triaje PB, Sala de Ecografía...',
                 'required': 'true',
                 'minlength': '2',
                 'maxlength': '100',
@@ -372,9 +388,22 @@ class ConsultorioForm(forms.ModelForm):
                 'max': '99',
                 'required': 'true',
             }),
+            'posicion': forms.HiddenInput(),
+            'uso_sala': forms.Select(attrs={
+                'class': 'form-select w-full px-4 py-3 rounded-xl font-semibold',
+            }),
+            'uso_personalizado': forms.TextInput(attrs={
+                'class': 'form-input w-full px-4 py-2.5 rounded-xl text-xs',
+                'placeholder': 'Especifica el uso (ej. Farmacia, Fisioterapia, Archivo...)',
+                'maxlength': '80',
+            }),
+            'equipamiento': forms.TextInput(attrs={
+                'class': 'form-input w-full px-4 py-3 rounded-xl',
+                'placeholder': 'Opcional. Ej. Camilla, tensiómetro, computadora, ecógrafo...',
+                'maxlength': '255',
+            }),
             'tipo': forms.Select(attrs={
                 'class': 'form-select w-full px-4 py-3 rounded-xl',
-                'required': 'true',
             }),
             'activo': forms.CheckboxInput(attrs={
                 'class': 'form-checkbox h-5 w-5 text-primary rounded border-slate-300 focus:ring-primary',
@@ -387,22 +416,44 @@ class ConsultorioForm(forms.ModelForm):
         if self.instance and self.instance.pk and not self.centro_medico:
             self.centro_medico = self.instance.centro_medico
 
-        # Configuración guiada del selector de pisos según la convención arquitectónica:
-        # Nivel 0: Planta Baja (PB)
-        # Nivel 1: Piso 1 (Primer piso alto)
-        # Nivel 2: Piso 2 (Segundo piso alto), etc.
+        self.fields['posicion'].required = False
+        self.fields['uso_sala'].required = False
+        self.fields['uso_personalizado'].required = False
+        self.fields['equipamiento'].required = False
+        self.fields['tipo'].required = False
+
+        # Configuración guiada del selector de pisos según los niveles habilitados en PisoEstablecimiento
         if self.centro_medico:
-            num_pisos = getattr(self.centro_medico, 'numero_pisos', 1) or 1
-            
-            piso_choices = [(0, 'Planta Baja (PB)')]
-            for p in range(1, num_pisos):
-                piso_choices.append((p, f'Piso {p}'))
+            pisos_hab = list(
+                PisoEstablecimiento.objects.filter(
+                    centro_medico=self.centro_medico,
+                    habilitado=True,
+                ).order_by('numero_piso')
+            )
+            if pisos_hab:
+                usadas_map = {}
+                for c in self.centro_medico.consultorios.filter(eliminado=False):
+                    if self.instance and self.instance.pk and c.pk == self.instance.pk:
+                        continue
+                    usadas_map[c.piso] = usadas_map.get(c.piso, 0) + 1
+                piso_choices = [
+                    (p.numero_piso, f"{p.nombre} ({usadas_map.get(p.numero_piso, 0)}/{p.cantidad_salas} salas)")
+                    for p in pisos_hab
+                ]
+                initial_piso = pisos_hab[0].numero_piso
+            else:
+                num_pisos = getattr(self.centro_medico, 'numero_pisos', 1) or 1
+                piso_choices = [(0, 'Planta Baja (PB)')]
+                for p in range(1, num_pisos):
+                    piso_choices.append((p, f'Piso {p}'))
+                initial_piso = 0
 
             # Si el consultorio a editar posee un piso histórico fuera del rango, incluirlo
             if self.instance and self.instance.pk and self.instance.piso is not None:
                 inst_piso = self.instance.piso
                 if inst_piso not in [c[0] for c in piso_choices]:
-                    piso_choices.append((inst_piso, f'Piso {inst_piso}'))
+                    label_hist = 'Planta Baja (PB)' if inst_piso == 0 else f'Piso {inst_piso}'
+                    piso_choices.append((inst_piso, label_hist))
                     piso_choices.sort(key=lambda x: x[0])
 
             self.fields['piso'] = forms.TypedChoiceField(
@@ -412,22 +463,56 @@ class ConsultorioForm(forms.ModelForm):
                     'class': 'form-select w-full px-4 py-3 rounded-xl font-semibold',
                     'required': 'true',
                 }),
-                initial=0,
+                initial=initial_piso,
                 label='Piso / Planta'
             )
 
-            # Poblar el queryset del tipo dinámicamente con los tipos creados para esta sede
-            self.fields['tipo'].queryset = TipoConsultorio.objects.filter(
-                centro_medico=self.centro_medico,
-                activo=True,
-                eliminado=False
-            ).order_by('nombre')
-            self.fields['tipo'].empty_label = "-- Seleccione la especialidad o uso de la sala --"
+            # Mantener compatibilidad opcional con TipoConsultorio
+            tipo_q = Q(centro_medico=self.centro_medico, activo=True, eliminado=False)
+            if self.instance and self.instance.pk and self.instance.tipo_id:
+                tipo_q = tipo_q | Q(pk=self.instance.tipo_id, centro_medico=self.centro_medico)
+            self.fields['tipo'].queryset = TipoConsultorio.objects.filter(tipo_q).order_by('nombre')
+            self.fields['tipo'].empty_label = "-- Sin categoría adicional --"
+
+    def clean_posicion(self):
+        val = self.cleaned_data.get('posicion')
+        if val is None or val < 1:
+            return None
+        return val
+
+    def clean_uso_sala(self):
+        return self.cleaned_data.get('uso_sala') or Consultorio.Usos.CONSULTA
+
+    def clean_equipamiento(self):
+        val = (self.cleaned_data.get('equipamiento') or '').strip()
+        return val or None
 
     def clean(self):
         cleaned_data = super().clean()
-        # Control amigable de capacidad física para el personal médico
-        if self.centro_medico and not (self.instance and self.instance.pk):
+        if not self.centro_medico:
+            return cleaned_data
+
+        piso_sel = cleaned_data.get('piso')
+        pisos_cfg_qs = PisoEstablecimiento.objects.filter(centro_medico=self.centro_medico)
+
+        if pisos_cfg_qs.exists() and piso_sel is not None:
+            piso_cfg = pisos_cfg_qs.filter(numero_piso=piso_sel, habilitado=True).first()
+            if not piso_cfg:
+                nombre_p = 'Planta Baja' if piso_sel == 0 else f'Piso {piso_sel}'
+                raise ValidationError(
+                    f"{nombre_p} no está habilitado para '{self.centro_medico.nombre}'. "
+                    f"Habilite el nivel en Sedes y Clínicas para registrar salas allí."
+                )
+            qs_piso = self.centro_medico.consultorios.filter(eliminado=False, piso=piso_sel)
+            if self.instance and self.instance.pk:
+                qs_piso = qs_piso.exclude(pk=self.instance.pk)
+            actuales_piso = qs_piso.count()
+            if actuales_piso >= piso_cfg.cantidad_salas:
+                raise ValidationError(
+                    f"{piso_cfg.nombre} ya alcanzó su capacidad configurada ({actuales_piso} de {piso_cfg.cantidad_salas} salas). "
+                    f"Amplíe la cantidad de habitaciones en Sedes y Clínicas si habilitó más espacios."
+                )
+        elif not (self.instance and self.instance.pk):
             limite = getattr(self.centro_medico, 'total_salas', 10) or 10
             actuales = self.centro_medico.consultorios.filter(eliminado=False).count()
             if actuales >= limite:
@@ -464,11 +549,20 @@ class ConsultorioForm(forms.ModelForm):
         if piso is None:
             return 0
         if self.centro_medico:
-            num_pisos = getattr(self.centro_medico, 'numero_pisos', 1) or 1
-            limite_max = max(0, num_pisos - 1)
             # Si se está editando y el consultorio conserva su piso anterior histórico, permitirlo
             if self.instance and self.instance.pk and self.instance.piso == piso:
                 return piso
+            pisos_cfg = PisoEstablecimiento.objects.filter(centro_medico=self.centro_medico)
+            if pisos_cfg.exists():
+                if not pisos_cfg.filter(numero_piso=piso, habilitado=True).exists():
+                    nombre_p = 'Planta Baja' if piso == 0 else f'Piso {piso}'
+                    raise ValidationError(
+                        f"{nombre_p} no está habilitado para este establecimiento."
+                    )
+                return piso
+
+            num_pisos = getattr(self.centro_medico, 'numero_pisos', 1) or 1
+            limite_max = max(0, num_pisos - 1)
             if piso < 0 or piso > limite_max:
                 raise ValidationError(
                     f"El nivel seleccionado no corresponde a este establecimiento (dispone de {num_pisos} nivel(es): desde Planta Baja hasta Piso {limite_max})."

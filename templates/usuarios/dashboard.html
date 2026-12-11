@@ -16,7 +16,7 @@
         <div class="flex items-center gap-3">
             <span class="bg-white/20 backdrop-blur-md border border-white/30 text-white font-black text-xs px-3.5 py-1.5 rounded-full flex items-center gap-1.5 shadow-xs uppercase tracking-wider">
                 <i class="fa-solid fa-shield-halved text-xs"></i>
-                {{ user.get_role_display|default:"Usuario" }}
+                {% if user.is_superuser %}Superadministrador{% else %}{{ user.get_role_display|default:"Usuario" }}{% endif %}
             </span>
         </div>
     </div>
@@ -28,7 +28,29 @@
 {% block content %}
 <div class="space-y-5 sm:space-y-6">
 
-    <!-- Tarjeta de Bienvenida y Acciones Rápidas (Mobile First) -->
+    {% if es_superadmin_global and not clinica_actual %}
+    <!-- Guía de Configuración Inicial cuando el sistema arranca vacío -->
+    <div class="p-5 sm:p-6 rounded-2xl sm:rounded-3xl bg-primary-rgba border-2 border-primary/35 shadow-md flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="flex items-start gap-3.5">
+            <div class="w-12 h-12 rounded-2xl bg-primary text-white flex items-center justify-center text-xl shrink-0 shadow-sm">
+                <i class="fa-solid fa-building-circle-check"></i>
+            </div>
+            <div class="space-y-1">
+                <span class="text-[10px] font-black uppercase tracking-wider text-primary block">Primer Paso Obligatorio</span>
+                <h3 class="text-base sm:text-lg font-black text-title-custom m-0">Configura tu Establecimiento Principal</h3>
+                <p class="text-xs text-subtitle-custom m-0 max-w-2xl">
+                    El sistema aún no tiene ningún centro médico registrado. Registra primero los datos, pisos y salas de tu establecimiento principal para habilitar Consultorios, Personal y Agenda.
+                </p>
+            </div>
+        </div>
+        <a href="{% url 'clinica_sedes' %}" class="btn btn-primary px-5 py-2.5 rounded-2xl text-xs font-black uppercase tracking-wider shrink-0 inline-flex items-center gap-2 no-underline shadow-sm">
+            <i class="fa-solid fa-hospital-user"></i>
+            <span>Registrar Establecimiento</span>
+        </a>
+    </div>
+    {% endif %}
+
+    <!-- Tarjeta de Bienvenida y Acciones Rápidas -->
     <div class="p-5 sm:p-6 md:p-7 rounded-2xl sm:rounded-3xl bg-card border border-card shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4 sm:gap-6 transition-all duration-300">
         <div class="space-y-1.5 min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
@@ -56,7 +78,7 @@
             {% if user.is_staff or user.role == 'ADMIN' %}
                 <a href="/admin/" class="btn btn-primary px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 w-full sm:w-auto">
                     <i class="fa-solid fa-lock text-xs"></i>
-                    <span>Django Admin</span>
+                    <span>Administración Avanzada</span>
                 </a>
             {% endif %}
         </div>
@@ -90,7 +112,7 @@
     </div>
     {% endif %}
 
-    <!-- Tarjetas de Información Rápida (M3) -->
+    <!-- Tarjetas de Información Rápida -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 md:gap-5">
         <div class="p-4 sm:p-5 rounded-2xl bg-card border border-card shadow-xs hover:shadow-md transition-all duration-200 flex items-center justify-between">
             <div class="space-y-1 min-w-0">

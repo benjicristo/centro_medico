@@ -32,6 +32,7 @@ urlpatterns = [
     # Rutas para consultorios
     path('clinica/consultorios/', views.clinica_consultorios, name='clinica_consultorios'),
     path('clinica/consultorios/toggle/<int:pk>/', views.clinica_consultorio_toggle_activo, name='clinica_consultorio_toggle_activo'),
+    path('clinica/consultorios/mover/<int:pk>/', views.clinica_consultorio_mover, name='clinica_consultorio_mover'),
     path('clinica/consultorios/eliminar/<int:pk>/', views.clinica_consultorio_eliminar, name='clinica_consultorio_eliminar'),
     path('clinica/consultorios/restaurar/<int:pk>/', views.clinica_consultorio_restaurar, name='clinica_consultorio_restaurar'),
     path('clinica/tipos-consultorio/guardar/', views.clinica_tipo_consultorio_guardar, name='clinica_tipo_consultorio_guardar'),
@@ -43,8 +44,9 @@ urlpatterns = [
     # Ruta para la configuración de tickets térmicos
     path('clinica/ticket/configuracion/', views.editar_ticket_config, name='editar_ticket_config'),
 
-    # ================= MÓDULO AGENDA MÉDICA (CNS Sucre Style) =================
+    # ================= MÓDULO AGENDA MÉDICA =================
     path('clinica/agenda/', citas_views.agenda_hub, name='agenda_hub'),
+    path('clinica/agenda/sala-espera/', citas_views.sala_espera_view, name='sala_espera'),
     path('clinica/agenda/servicios/', citas_views.agenda_servicios, name='agenda_servicios'),
     path('clinica/agenda/reserva/', citas_views.agenda_reserva, name='agenda_reserva_default'),
     path('clinica/agenda/reserva/<str:servicio>/', citas_views.agenda_reserva, name='agenda_reserva'),
@@ -68,4 +70,6 @@ urlpatterns = [
     path('clinica/citas/api/emitir/', citas_views.api_citas_emitir, name='api_citas_emitir'),
     path('clinica/citas/api/cancelar/<str:codigo_cita>/', citas_views.api_cita_cancelar, name='api_cita_cancelar'),
     path('clinica/citas/api/confirmar-llegada/<str:codigo_cita>/', citas_views.api_cita_confirmar_llegada, name='api_cita_confirmar_llegada'),
+    path('clinica/citas/api/sala-espera/datos/', citas_views.api_sala_espera_datos, name='api_sala_espera_datos'),
+    path('clinica/citas/api/sala-espera/estado/<str:codigo_cita>/', citas_views.api_sala_espera_cambiar_estado, name='api_sala_espera_cambiar_estado'),
 ]

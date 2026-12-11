@@ -273,7 +273,8 @@ body {
     transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.25s ease;
 }
 
-.adaptive-input {
+.field-wrapper input.adaptive-input,
+input.adaptive-input {
     padding: 0.8rem 1rem 0.8rem 2.75rem !important;
 }
 

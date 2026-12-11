@@ -57,112 +57,151 @@
 /* ==========================================================================
    Organigrama Jerárquico de Sedes Médicas (CSS Tree Connector System)
    ========================================================================== */
-.tree-container {
+.org-tree-wrapper {
     display: flex;
     flex-direction: column;
     align-items: center;
     width: 100%;
-    position: relative;
-    padding: 10px 0 30px 0;
+    padding: 0.75rem 0.5rem 1.5rem;
 }
 
-/* Tallo vertical central desde la Sede Matriz */
-.tree-trunk-line {
-    width: 3px;
-    height: 32px;
-    background: linear-gradient(180deg, var(--primary), rgba(15, 118, 110, 0.5));
-    border-radius: 2px;
+/* Tronco vertical que sale desde abajo de la Sede Matriz */
+.org-trunk {
+    width: 2px;
+    height: 36px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--primary, #0f766e) 70%, transparent), color-mix(in srgb, var(--primary, #0f766e) 35%, transparent));
     margin: 0 auto;
+    position: relative;
 }
 
-/* Contenedor horizontal de ramas de sub-sedes */
-.tree-branches {
+/* Contenedor horizontal de las ramas */
+.org-branches {
     display: flex;
     justify-content: center;
+    align-items: stretch;
     position: relative;
-    width: 100%;
-    gap: 32px;
+    gap: 0;
 }
 
-/* Elemento hoja (Sub-sede) */
-.tree-leaf {
-    position: relative;
-    padding-top: 32px;
+/* Cada rama / hoja */
+.org-leaf {
     display: flex;
     flex-direction: column;
     align-items: center;
-    max-width: 340px;
-    width: 100%;
+    position: relative;
+    padding: 32px 14px 0 14px;
 }
 
-/* Línea vertical que baja a cada sub-sede */
-.tree-leaf::before {
+/* Tallo vertical que baja desde la barra horizontal hacia cada Sub-Sede */
+.org-leaf::before {
     content: '';
     position: absolute;
     top: 0;
-    width: 3px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 2.5px;
     height: 32px;
-    background-color: var(--primary);
-    opacity: 0.7;
-    border-radius: 2px;
-    z-index: 1;
+    background-color: color-mix(in srgb, var(--primary, #0f766e) 50%, transparent);
 }
 
-/* Línea horizontal continua entre conectores */
-.tree-leaf::after {
+/* Barra conectora horizontal superior */
+.org-leaf::after {
     content: '';
     position: absolute;
     top: 0;
-    width: 100%;
-    height: 3px;
-    background-color: var(--primary);
-    opacity: 0.7;
-    border-radius: 2px;
-    z-index: 1;
-}
-
-/* Ajuste para la primera sub-sede */
-.tree-leaf:first-child::after {
-    width: calc(50% + 16px);
-    left: calc(50% - 16px);
-}
-
-/* Ajuste para la última sub-sede */
-.tree-leaf:last-child::after {
-    width: calc(50% + 16px);
     left: 0;
+    right: 0;
+    height: 2.5px;
+    background-color: color-mix(in srgb, var(--primary, #0f766e) 50%, transparent);
 }
 
-/* Si existe únicamente 1 sub-sede, no dibuja la línea horizontal */
-.tree-leaf:only-child::after {
+.org-leaf:first-child::after {
+    left: 50%;
+}
+
+.org-leaf:last-child::after {
+    right: 50%;
+}
+
+.org-leaf:only-child::after {
     display: none;
 }
 
-/* Tarjetas de Nodos de Sede */
-.sede-node {
-    background-color: var(--card-bg) !important;
-    border: 2px solid var(--card-border) !important;
-    border-radius: 24px;
-    padding: 22px;
-    box-shadow: var(--shadow-md) !important;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    position: relative;
-    max-width: 360px;
+/* Nodos de tarjeta */
+.org-node-principal {
     width: 100%;
-    z-index: 5;
-    color: var(--text-subtitle) !important;
+    max-width: 400px;
+    min-width: 340px;
 }
 
-/* Sede Matriz / Central destacada */
-.sede-node.principal {
-    border-color: var(--primary) !important;
-    box-shadow: 0 10px 30px var(--primary-rgba) !important;
-    background: linear-gradient(145deg, var(--card-bg), rgba(15, 118, 110, 0.04)) !important;
-    transform: scale(1.02);
+.org-node-sub {
+    width: 325px;
+    height: 100%;
 }
 
-.sede-node:hover {
-    transform: translateY(-6px) scale(1.02);
-    box-shadow: var(--shadow-lg) !important;
-    border-color: var(--primary) !important;
+/* En vista de cuadrícula las tarjetas ocupan todo el ancho de su columna */
+.sedes-grid .org-node-principal,
+.sedes-grid .org-node-sub {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+}
+
+/* Estados de la tarjeta de Sede */
+.sede-card {
+    border: 1px solid var(--card-border);
+    box-shadow: 0 6px 20px -10px rgba(15, 23, 42, 0.12);
+    border-radius: 24px;
+}
+
+.sede-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 14px 28px -10px rgba(15, 23, 42, 0.18);
+    border-color: color-mix(in srgb, var(--primary, #0f766e) 45%, var(--card-border));
+}
+
+/* Destello y sombra dinámica según el color del tema activo */
+@keyframes sedeAuraGlow {
+    0%, 100% {
+        box-shadow:
+            0 0 0 3px color-mix(in srgb, var(--primary, #0f766e) 16%, transparent),
+            0 0 26px -2px color-mix(in srgb, var(--primary, #0f766e) 36%, transparent),
+            0 16px 36px -10px color-mix(in srgb, var(--primary, #0f766e) 28%, transparent);
+    }
+    50% {
+        box-shadow:
+            0 0 0 4px color-mix(in srgb, var(--primary, #0f766e) 22%, transparent),
+            0 0 38px 2px color-mix(in srgb, var(--primary, #0f766e) 48%, transparent),
+            0 18px 42px -8px color-mix(in srgb, var(--primary, #0f766e) 36%, transparent);
+    }
+}
+
+.sede-card--current {
+    border: 1.5px solid color-mix(in srgb, var(--primary, #0f766e) 82%, transparent) !important;
+    background-image:
+        radial-gradient(circle at 88% 0%, color-mix(in srgb, var(--primary-light, var(--primary, #0f766e)) 18%, transparent) 0%, transparent 56%),
+        linear-gradient(180deg, color-mix(in srgb, var(--primary, #0f766e) 6%, transparent) 0%, transparent 48%);
+    animation: sedeAuraGlow 3.6s ease-in-out infinite;
+}
+
+.sede-card--current:hover {
+    transform: translateY(-3px);
+}
+
+.sede-card__shimmer {
+    height: 3px;
+    width: 100%;
+    background: linear-gradient(
+        90deg,
+        transparent 0%,
+        var(--primary, #0f766e) 28%,
+        var(--primary-light, var(--primary, #0f766e)) 50%,
+        var(--primary, #0f766e) 72%,
+        transparent 100%
+    );
+}
+
+.sede-card--inactive {
+    border: 1.5px dashed rgba(244, 63, 94, 0.5) !important;
+    opacity: 0.78;
 }

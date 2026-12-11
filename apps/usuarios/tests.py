@@ -150,6 +150,21 @@ class CustomUserViewsTest(TestCase):
         })
         self.assertRedirects(response_unsafe, '/dashboard/')
 
+    def test_health_check_endpoint(self):
+        res = self.client.get('/health')
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json(), {'ok': True, 'status': 'ok'})
+
+        res_slash = self.client.get('/health/')
+        self.assertEqual(res_slash.status_code, 200)
+        self.assertEqual(res_slash.json(), {'ok': True, 'status': 'ok'})
+
+        res_head = self.client.head('/health')
+        self.assertEqual(res_head.status_code, 200)
+
+        res_post = self.client.post('/health')
+        self.assertEqual(res_post.status_code, 405)
+
 
 class PacienteClinicaFormTest(TestCase):
     def test_form_validation_success(self):
@@ -344,6 +359,36 @@ class UsuarioSoftDeleteWorkflowTest(TestCase):
         resp_pacientes_papelera = self.client.get(reverse('gestion_pacientes') + '?estado=papelera')
         self.assertEqual(resp_pacientes_papelera.status_code, 200)
         self.assertContains(resp_pacientes_papelera, 'id="modalRestaurarPaciente"')
+
+    def test_papelera_isolated_by_active_sede(self):
+        from apps.clinica.models import CentroMedico
+        s1 = CentroMedico.objects.create(nombre='Sede Pap 1', direccion='Dir 1', es_principal=True, activo=True)
+        s2 = CentroMedico.objects.create(nombre='Sede Pap 2', direccion='Dir 2', es_principal=False, activo=True)
+
+        superadmin = CustomUser.objects.create_superuser(email='sup_pap@centroescobar.com', password='password123')
+        med_del = CustomUser.objects.create_user(email='med_del_s1@centroescobar.com', password='password123', role=CustomUser.Roles.MEDICO, is_active=False, eliminado=True)
+        Persona.objects.create(user=med_del, nombres='EliminadoUno', apellido_paterno='SedeUno', numero_documento='55001122', centro_medico=s1)
+
+        pac_del = CustomUser.objects.create_user(email='pac_del_s1@centroescobar.com', password='password123', role=CustomUser.Roles.PACIENTE, is_active=False, eliminado=True)
+        Persona.objects.create(user=pac_del, nombres='PacienteElimUno', apellido_paterno='SedeUno', numero_documento='55001133', centro_medico=s1)
+
+        self.client.force_login(superadmin)
+        self.client.get(reverse('cambiar_sede', kwargs={'sede_id': s2.pk}))
+
+        r_staff_s2 = self.client.get(reverse('gestion_usuarios'))
+        self.assertEqual(r_staff_s2.context['total_eliminados'], 0)
+        self.assertNotContains(r_staff_s2, 'Registrar Personal en esta Sede')
+
+        r_staff_s2_pap = self.client.get(reverse('gestion_usuarios') + '?estado=papelera&sede=activa')
+        self.assertNotContains(r_staff_s2_pap, 'EliminadoUno')
+
+        r_pac_s2 = self.client.get(reverse('gestion_pacientes'))
+        self.assertEqual(r_pac_s2.context['total_eliminados'], 0)
+        self.assertContains(r_pac_s2, 'Lista de Pacientes')
+        self.assertNotContains(r_pac_s2, 'Directorio de Pacientes')
+
+        r_pac_s2_pap = self.client.get(reverse('gestion_pacientes') + '?estado=papelera&sede=activa')
+        self.assertNotContains(r_pac_s2_pap, 'PacienteElimUno')
 
 
 class EmailVerificationResetTest(TestCase):
@@ -651,9 +696,9 @@ class AjustesVsConfiguracionTests(TestCase):
 
     def test_all_authenticated_roles_can_access_ajustes(self):
         rutas_ajustes = [
+            'ajustes_hub',
             'configuracion_diseno',
             'configuracion_mantenimiento',
-            'ajustes_almacenamiento',
             'ajustes_notificaciones',
             'ajustes_acerca',
         ]
@@ -677,15 +722,22 @@ class AjustesVsConfiguracionTests(TestCase):
         self.assertTrue(res.context['es_mi_perfil'])
         self.assertFalse(res.context['puede_editar_ficha'])
         self.assertContains(res, 'Ficha Oficial del Paciente')
-        self.assertContains(res, 'Volver al Panel')
+        self.assertContains(res, 'Volver a Ajustes')
+        self.assertContains(res, 'Editar mis datos')
         self.assertNotContains(res, 'Editar Ficha')
 
-    def test_ajustes_almacenamiento_renders_device_folder_picker(self):
-        self.client.force_login(self.roles_usuarios['pac'])
-        res = self.client.get(reverse('ajustes_almacenamiento'))
-        self.assertEqual(res.status_code, 200)
-        self.assertContains(res, 'Carpeta de Descargas y Archivos Generados')
-        self.assertContains(res, 'Seleccionar Carpeta en Dispositivo')
+        res_upd = self.client.post(reverse('mi_perfil_actualizar'), {
+            'telefono_principal': '77712345',
+            'direccion_residencia': 'Av. 6 de Marzo #450',
+            'ce_nombres': 'Maria Perez',
+            'ce_parentesco': 'Madre',
+            'ce_telefono': '77799999',
+        })
+        self.assertRedirects(res_upd, reverse('mi_perfil'))
+        pac.persona.refresh_from_db()
+        self.assertEqual(pac.persona.telefono_principal, '77712345')
+        self.assertEqual(pac.persona.direccion_residencia, 'Av. 6 de Marzo #450')
+        self.assertEqual(pac.persona.contacto_emergencia.nombres, 'Maria Perez')
 
     def test_ajustes_notificaciones_inbox_reminders_and_preferences(self):
         import json
@@ -713,6 +765,8 @@ class AjustesVsConfiguracionTests(TestCase):
         res_get = self.client.get(reverse('ajustes_notificaciones'))
         self.assertEqual(res_get.status_code, 200)
         self.assertContains(res_get, 'Se generó su Ficha Médica #01')
+        self.assertContains(res_get, 'id="modalDetalleNotificacion"')
+        self.assertNotContains(res_get, 'Notificaciones del Sistema')
 
         notif = NotificacionUsuario.objects.filter(user=pac).first()
         self.assertIsNotNone(notif)
@@ -907,10 +961,14 @@ class AjustesVsConfiguracionTests(TestCase):
         )
         self.assertEqual(res_pac_ajax.status_code, 403)
 
-        res_pac_view = self.client.get(reverse('configuracion_diseno'))
+        res_pac_view = self.client.get(reverse('ajustes_hub'))
         self.assertContains(res_pac_view, 'Ajustes')
-        self.assertContains(res_pac_view, 'Almacenamiento')
+        self.assertContains(res_pac_view, 'Mi Perfil')
+        self.assertContains(res_pac_view, 'Apariencia Visual')
+        self.assertContains(res_pac_view, 'Optimización')
+        self.assertContains(res_pac_view, 'Notificaciones')
         self.assertContains(res_pac_view, 'Acerca del Sistema')
+        self.assertNotContains(res_pac_view, 'Almacenamiento')
         self.assertNotContains(res_pac_view, 'Configuración del Sistema')
         self.assertNotContains(res_pac_view, 'Instalaciones')
 

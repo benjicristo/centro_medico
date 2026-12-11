@@ -6,7 +6,12 @@
 
 {% block hero_icon %}<i class="fa-solid fa-circle-info"></i>{% endblock %}
 {% block hero_title %}Acerca del Sistema{% endblock %}
-{% block hero_subtitle %}Información técnica, estado de la aplicación y canales oficiales de atención.{% endblock %}
+{% block hero_subtitle %}Información del sistema, estado de conexión y canales oficiales de atención.{% endblock %}
+{% block hero_actions %}
+<a href="{% url 'ajustes_hub' %}" class="btn bg-white hover:bg-white/95 text-primary font-black px-4 sm:px-5 py-2.5 rounded-2xl text-xs uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 border-0 transition-all hover:scale-105 min-h-[40px] no-underline">
+    <i class="fa-solid fa-arrow-left"></i> Volver a Ajustes
+</a>
+{% endblock %}
 
 {% block content %}
 <div class="max-w-5xl mx-auto space-y-6">
@@ -48,7 +53,7 @@
                 <span id="acerca-net-status" class="text-sm font-black text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
                     <i class="fa-solid fa-wifi text-xs"></i> En línea
                 </span>
-                <span id="acerca-pwa-status" class="text-[11px] text-subtitle-custom block">Verificando soporte PWA...</span>
+                <span id="acerca-pwa-status" class="text-[11px] text-subtitle-custom block">Verificando estado de la aplicación...</span>
             </div>
 
             <div class="p-4 rounded-2xl bg-slate-500/5 border border-card space-y-1">
@@ -115,7 +120,7 @@ document.addEventListener('DOMContentLoaded', async function() {
             netEl.innerHTML = '<i class="fa-solid fa-wifi text-xs"></i> En línea';
         } else {
             netEl.className = 'text-sm font-black text-amber-500 flex items-center gap-1.5';
-            netEl.innerHTML = '<i class="fa-solid fa-plane text-xs"></i> Sin conexión (Modo Offline)';
+            netEl.innerHTML = '<i class="fa-solid fa-plane text-xs"></i> Sin conexión';
         }
     }
 
@@ -132,7 +137,7 @@ document.addEventListener('DOMContentLoaded', async function() {
         }
         pwaEl.textContent = isStandalone
             ? 'App instalada en este dispositivo'
-            : (swActive ? 'Modo navegador · Caché offline lista' : 'Modo navegador estándar');
+            : (swActive ? 'Acceso desde navegador web' : 'Acceso desde navegador web');
     }
 });
 </script>

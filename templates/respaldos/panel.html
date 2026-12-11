@@ -5,8 +5,8 @@
 {% block breadcrumb %}Ajustes / Copias de Seguridad{% endblock %}
 
 {% block hero_icon %}<i class="fa-solid fa-database"></i>{% endblock %}
-{% block hero_title %}Copias de Seguridad de la Base de Datos{% endblock %}
-{% block hero_subtitle %}Exporta instantáneas de la base de datos en formato JSON o recupera registros desde un respaldo previo.{% endblock %}
+{% block hero_title %}Copias de Seguridad{% endblock %}
+{% block hero_subtitle %}Genera respaldos de la información del sistema o restaura registros desde un archivo guardado.{% endblock %}
 {% block hero_actions %}
 <div class="flex flex-wrap items-center gap-2">
     <div class="px-3 py-1.5 rounded-xl bg-white/20 backdrop-blur-md border border-white/30 text-white flex items-center gap-2 text-xs">
@@ -62,7 +62,7 @@
                             <i class="fa-solid fa-download text-primary text-xs"></i>
                             Generar nueva copia de seguridad
                         </h2>
-                        <p class="text-xs text-muted-custom m-0 mt-0.5">Selecciona el módulo que deseas exportar y descargar.</p>
+                        <p class="text-xs text-muted-custom m-0 mt-0.5">Selecciona el módulo que deseas exportar. Solo el sistema completo puede restaurarse; los demás son de consulta.</p>
                     </div>
                     <span class="px-2.5 py-1 rounded-md text-[11px] font-mono font-semibold bg-slate-500/10 text-subtitle-custom">
                         .JSON
@@ -86,7 +86,7 @@
                                     <i class="fa-solid fa-circle-check text-primary text-xs scope-check opacity-0 scale-75 transition-all"></i>
                                 </div>
                                 <p class="text-[11px] text-muted-custom mt-1.5 m-0 leading-relaxed">
-                                    Todos los módulos: sedes, personal, consultorios, agendas y horarios médicos.
+                                    Sistema completo: sedes, personal, consultorios, agendas, horarios y citas. Es el único restaurable (no incluye la bitácora de actividad).
                                 </p>
                             </div>
                         </label>
@@ -137,7 +137,7 @@
                                     <i class="fa-solid fa-circle-check text-primary text-xs scope-check opacity-0 scale-75 transition-all"></i>
                                 </div>
                                 <p class="text-[11px] text-muted-custom mt-1.5 m-0 leading-relaxed">
-                                    Bitácora de eventos, accesos y trazabilidad de actividad.
+                                    Registro de accesos y movimientos realizados en el sistema.
                                 </p>
                             </div>
                         </label>
@@ -181,7 +181,7 @@
                             </p>
 
                             <span class="text-[11px] text-muted-custom mt-1" id="file-size-display">
-                                Soporta archivos .json o .jsonl
+                                Archivos de respaldo (.json)
                             </span>
 
                             <!-- Badge dinámico de confirmación -->
@@ -190,7 +190,7 @@
                                 <span id="file-records-info">Archivo listo</span>
                             </div>
 
-                            <input type="file" id="archivo_backup" name="archivo_backup" accept=".json, .jsonl" required class="sr-only">
+                            <input type="file" id="archivo_backup" name="archivo_backup" accept=".json" required class="sr-only">
                         </label>
 
                         <!-- Botón flotante para quitar archivo cargado -->
@@ -201,12 +201,12 @@
 
                     <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed flex items-start gap-2.5">
                         <i class="fa-solid fa-triangle-exclamation text-amber-500 mt-0.5 shrink-0"></i>
-                        <span>Al restaurar, los registros existentes que coincidan con el identificador del archivo serán actualizados.</span>
+                        <span>La restauración web aplica solo sobre respaldos completos (FULL) en formato .json. Reemplaza los datos operativos actuales por los del archivo; la bitácora de actividad se conserva.</span>
                     </div>
 
                     <button type="button" id="btn-abrir-confirmacion-restaurar" disabled class="w-full py-2.5 px-4 rounded-xl text-xs font-bold shadow-sm bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white border-0 flex items-center justify-center gap-2 transition-all">
                         <i class="fa-solid fa-upload"></i>
-                        <span>Restaurar base de datos</span>
+                        <span>Restaurar información</span>
                     </button>
                 </form>
             </div>
@@ -222,7 +222,7 @@
                     <i class="fa-solid fa-clock-rotate-left text-primary text-xs"></i>
                     Historial de respaldos generados
                 </h2>
-                <p class="text-xs text-muted-custom m-0 mt-0.5">Registro de exportaciones almacenadas en el servidor.</p>
+                <p class="text-xs text-muted-custom m-0 mt-0.5">Respaldos guardados recientemente en el sistema.</p>
             </div>
         </div>
 
@@ -290,7 +290,7 @@
                                    data-cm-folder-download
                                    data-no-preloader
                                    class="btn-action-icon btn-action-icon-teal no-preloader" 
-                                   title="Descargar respaldo JSON">
+                                   title="Descargar respaldo">
                                     <i class="fa-solid fa-download"></i>
                                 </a>
                                 <form action="{% url 'eliminar_backup' b.id %}" method="POST" class="inline form-eliminar-backup" data-filename="{{ b.nombre_archivo }}">
@@ -311,7 +311,7 @@
     </div>
 </div>
 
-<!-- Modal Estándar Bootstrap de Confirmación -->
+<!-- Modal de confirmación -->
 <div class="modal fade" id="modal-confirmacion" tabindex="-1" aria-labelledby="modal-titulo" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content rounded-2xl bg-card border border-card shadow-xl overflow-hidden">
@@ -372,7 +372,7 @@
         function resetearDropzone() {
             fileInput.value = '';
             fileNameDisplay.textContent = 'Haz clic para seleccionar o arrastra un archivo';
-            fileSizeDisplay.textContent = 'Soporta archivos .json o .jsonl';
+            fileSizeDisplay.textContent = 'Archivos de respaldo (.json)';
             
             dropzoneLabel.className = 'group flex flex-col items-center justify-center w-full p-5 border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500/70 rounded-xl cursor-pointer bg-slate-500/5 hover:bg-emerald-500/5 transition-all duration-200 text-center';
             dropzoneIconBox.className = 'w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center mb-2.5 group-hover:scale-105 transition-all';
@@ -410,9 +410,9 @@
                 return;
             }
 
-            const extensionValida = /\.(json|jsonl)$/i.test(file.name);
+            const extensionValida = /\.json$/i.test(file.name);
             if (!extensionValida) {
-                mostrarErrorArchivo('Formato no válido', 'Solo se permiten archivos .json o .jsonl');
+                mostrarErrorArchivo('Formato no válido', 'Solo se permiten archivos de respaldo completo (.json)');
                 return;
             }
 
@@ -426,16 +426,8 @@
             reader.onload = function(event) {
                 try {
                     const contenido = event.target.result.trim();
-                    let totalRegistros = 0;
-
-                    if (file.name.toLowerCase().endsWith('.jsonl')) {
-                        const lineas = contenido.split('\n').filter(l => l.trim() !== '');
-                        lineas.forEach(linea => JSON.parse(linea));
-                        totalRegistros = lineas.length;
-                    } else {
-                        const data = JSON.parse(contenido);
-                        totalRegistros = Array.isArray(data) ? data.length : Object.keys(data).length;
-                    }
+                    const data = JSON.parse(contenido);
+                    const totalRegistros = Array.isArray(data) ? data.length : Object.keys(data).length;
 
                     // Reiniciar animación CSS
                     dropzoneLabel.classList.remove('animate-file-loaded');
@@ -569,7 +561,7 @@
             const nombreArchivo = fileInput.files[0].name;
             abrirModal({
                 titulo: 'Confirmar restauración de datos',
-                mensaje: `Estás por importar el archivo "${nombreArchivo}". Los registros incluidos se actualizarán en la base de datos del sistema.`,
+                mensaje: `Estás por restaurar el respaldo completo "${nombreArchivo}". Los datos operativos actuales serán reemplazados por los del archivo; la bitácora de actividad se conserva.`,
                 tipo: 'restore',
                 onConfirm: () => formRestaurar.submit()
             });

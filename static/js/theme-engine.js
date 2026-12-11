@@ -74,11 +74,23 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (sidebarToggle && sidebar) {
+        let sidebarResizeTimer = null;
+        const notifyLayoutResize = () => {
+            window.dispatchEvent(new Event('resize'));
+        };
+        sidebar.addEventListener('transitionend', (ev) => {
+            if (ev.target === sidebar && (ev.propertyName === 'margin-inline-start' || ev.propertyName === 'margin-inline-end' || ev.propertyName === 'width')) {
+                notifyLayoutResize();
+            }
+        });
+
         sidebarToggle.addEventListener('click', (e) => {
             e.stopPropagation();
             if (window.innerWidth >= 1024) {
                 sidebar.classList.toggle('collapsed');
                 localStorage.setItem('cm-sidebar-collapsed', sidebar.classList.contains('collapsed') ? 'true' : 'false');
+                if (sidebarResizeTimer) clearTimeout(sidebarResizeTimer);
+                sidebarResizeTimer = setTimeout(notifyLayoutResize, 330);
             } else {
                 sidebar.classList.toggle('mobile-open');
                 if (sidebar.classList.contains('mobile-open')) {
@@ -102,9 +114,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Resaltado de Enlace Activo en la Navegación
     const currentPath = window.location.pathname;
+    const ajustesPaths = ['/ajustes/', '/configuracion/diseno/', '/configuracion/notificaciones/', '/configuracion/mantenimiento/', '/configuracion/acerca/', '/usuarios/perfil/'];
     document.querySelectorAll('.sidebar-link, .sidebar-sublink').forEach(link => {
         const href = link.getAttribute('href');
-        if (href && (currentPath === href || (href !== '/' && currentPath.startsWith(href)))) {
+        if (!href) return;
+        const isAjustesLink = link.hasAttribute('data-ajustes-link') && ajustesPaths.some(p => currentPath.startsWith(p));
+        if (isAjustesLink || currentPath === href || (href !== '/' && currentPath.startsWith(href))) {
             link.classList.add('active');
             if (link.classList.contains('sidebar-sublink')) {
                 const parentCollapse = link.closest('.collapse');
@@ -413,7 +428,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (fontSizeSlider) fontSizeSlider.addEventListener('input', (e) => applyFontScale(e.target.value, true));
     if (pageFontSlider) pageFontSlider.addEventListener('input', (e) => applyFontScale(e.target.value, true));
 
-    // 8. Controles Estructurales Hope UI
+    // 8. Controles de diseño del panel
     const directionButtons = document.querySelectorAll('.direction-select-btn');
     const sidebarColorButtons = document.querySelectorAll('.sidebar-color-btn');
     const sidebarTypeButtons = document.querySelectorAll('.sidebar-type-btn');
@@ -421,12 +436,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const navbarStyleButtons = document.querySelectorAll('.navbar-style-btn');
     const resetColorsBtn = document.getElementById('reset-colors-btn');
 
+    const normalizeSidebarPosition = (val) => (val === 'rtl' || val === 'right') ? 'right' : 'left';
+
     const applyDirection = (dir) => {
-        document.documentElement.setAttribute('dir', dir);
-        document.cookie = `cm-direction=${dir}; path=/; max-age=31536000; SameSite=Lax`;
-        localStorage.setItem('cm-direction', dir);
+        const position = normalizeSidebarPosition(dir);
+        document.documentElement.setAttribute('dir', 'ltr');
+        document.documentElement.setAttribute('data-sidebar-position', position);
+        document.cookie = `cm-direction=${position}; path=/; max-age=31536000; SameSite=Lax`;
+        localStorage.setItem('cm-direction', position);
         directionButtons.forEach(btn => {
-            const active = btn.getAttribute('data-dir') === dir;
+            const btnPos = normalizeSidebarPosition(btn.getAttribute('data-sidebar-position') || btn.getAttribute('data-dir'));
+            const active = btnPos === position;
             btn.classList.toggle('active', active);
             btn.classList.toggle('border-primary', active);
             btn.classList.toggle('border-slate-200', !active);
@@ -496,7 +516,7 @@ document.addEventListener('DOMContentLoaded', () => {
         syncLiveSimulator();
     };
 
-    directionButtons.forEach(btn => btn.addEventListener('click', () => applyDirection(btn.getAttribute('data-dir'))));
+    directionButtons.forEach(btn => btn.addEventListener('click', () => applyDirection(btn.getAttribute('data-sidebar-position') || btn.getAttribute('data-dir'))));
     sidebarColorButtons.forEach(btn => btn.addEventListener('click', () => applySidebarColor(btn.getAttribute('data-sidebar-color'))));
     sidebarTypeButtons.forEach(btn => btn.addEventListener('click', () => applySidebarType(btn.getAttribute('data-sidebar-type'))));
     sidebarActiveButtons.forEach(btn => btn.addEventListener('click', () => applySidebarActiveStyle(btn.getAttribute('data-sidebar-active-style'))));
@@ -550,7 +570,7 @@ document.addEventListener('DOMContentLoaded', () => {
         localStorage.removeItem('cm-font-scale');
         applyMode('light');
         applyTheme('teal');
-        applyDirection('ltr');
+        applyDirection('left');
         applySidebarColor('default');
         applySidebarType('full');
         applySidebarActiveStyle('pill');
@@ -567,7 +587,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const savedMode = localStorage.getItem('cm-mode') || 'light';
         const savedTheme = localStorage.getItem('cm-theme') || 'teal';
         const isManualDevice = localStorage.getItem('cm-device-manual') === 'true';
-        const savedDir = localStorage.getItem('cm-direction') || 'ltr';
+        const savedDir = localStorage.getItem('cm-direction') || 'left';
         const savedSidebarColor = localStorage.getItem('cm-sidebar-color') || 'default';
         let savedSidebarType = localStorage.getItem('cm-sidebar-type') || 'full';
         if (savedSidebarType !== 'boxed') savedSidebarType = 'full';
@@ -629,7 +649,7 @@ window.purgarCacheYSistema = async function() {
     if (typeof Swal !== 'undefined') {
         const result = await Swal.fire({
             title: '¿Purga Total de Caché?',
-            text: 'Se limpiará la caché del servidor, Service Workers y archivos temporales del navegador sin cerrar su sesión.',
+            text: 'Se limpiarán los archivos temporales del sistema y del navegador sin cerrar su sesión.',
             icon: 'warning',
             showCancelButton: true,
             confirmButtonText: '<i class="fa-solid fa-broom mr-1"></i> Sí, Purgar y Refrescar',
@@ -650,14 +670,14 @@ window.purgarCacheYSistema = async function() {
     if (typeof Swal !== 'undefined') {
         Swal.fire({
             title: 'Purgando Caché...',
-            text: 'Limpiando Service Workers, Cache Storage y temporales del servidor.',
+            text: 'Limpiando archivos temporales y actualizando la vista...',
             allowOutsideClick: false,
             didOpen: () => { Swal.showLoading(); }
         });
     }
 
     try {
-        // 1. Desregistrar Service Workers
+        // 1. Limpiar procesos en segundo plano
         if ('serviceWorker' in navigator) {
             const registrations = await navigator.serviceWorker.getRegistrations();
             for (let reg of registrations) {
@@ -665,7 +685,7 @@ window.purgarCacheYSistema = async function() {
             }
         }
 
-        // 2. Limpiar Cache Storage API
+        // 2. Limpiar archivos temporales en caché
         if ('caches' in window) {
             const cacheNames = await caches.keys();
             await Promise.all(cacheNames.map(name => caches.delete(name)));

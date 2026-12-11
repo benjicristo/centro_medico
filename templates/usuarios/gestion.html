@@ -22,31 +22,48 @@
 
 {% block content %}
 <div>
-    <!-- Data Table Card Unificado Estilo Hope UI -->
+    <!-- Tabla de personal -->
     <div class="p-4 sm:p-6 md:p-8 rounded-2xl sm:rounded-[28px] bg-card border border-card shadow-lg transition-all duration-300 space-y-5">
         
-        <!-- Pestañas de Filtro Rápido por Sede Asignada -->
-        <div class="flex flex-col sm:flex-row sm:items-center gap-2 border-b border-card pb-4">
-            <a href="?sede=activa" class="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center justify-between sm:justify-start gap-2 border {% if filtro_actual == 'activa' and not estado_actual %}bg-primary text-white border-primary shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-card hover:bg-primary/10 hover:text-primary{% endif %}">
-                <span class="flex items-center gap-2"><i class="fa-solid fa-hospital text-xs"></i> Sede Activa: {{ clinica_actual.nombre|default:"Sede Actual" }}</span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if filtro_actual == 'activa' and not estado_actual %}bg-white/20 text-white{% else %}bg-primary/10 text-primary{% endif %}">{{ total_activa }}</span>
-            </a>
+        <!-- Pestañas Principales: Personal de Salud vs Administradores -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-card pb-4">
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="?categoria=salud&sede={{ filtro_actual }}" class="px-4 py-2 rounded-xl text-xs font-black transition-all duration-150 flex items-center gap-2 border no-underline {% if categoria_actual == 'salud' and not estado_actual %}bg-primary text-white border-primary shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-card hover:bg-primary/10 hover:text-primary{% endif %}">
+                    <i class="fa-solid fa-user-doctor text-xs"></i>
+                    <span>Personal de Salud</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if categoria_actual == 'salud' and not estado_actual %}bg-white/20 text-white{% else %}bg-primary/10 text-primary{% endif %}">{{ total_salud }}</span>
+                </a>
 
-            <a href="?sede=sin_asignar" class="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center justify-between sm:justify-start gap-2 border {% if filtro_actual == 'sin_asignar' and not estado_actual %}bg-amber-500 text-white border-amber-500 shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-card hover:bg-amber-500/10 hover:text-amber-600{% endif %}">
-                <span class="flex items-center gap-2"><i class="fa-solid fa-triangle-exclamation text-xs"></i> Sin Asignar a Sede</span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if filtro_actual == 'sin_asignar' and not estado_actual %}bg-white/20 text-white{% else %}bg-amber-500/10 text-amber-600{% endif %}">{{ total_sin_asignar }}</span>
-            </a>
+                <a href="?categoria=admins&sede={{ filtro_actual }}" class="px-4 py-2 rounded-xl text-xs font-black transition-all duration-150 flex items-center gap-2 border no-underline {% if categoria_actual == 'admins' and not estado_actual %}bg-primary text-white border-primary shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-card hover:bg-primary/10 hover:text-primary{% endif %}">
+                    <i class="fa-solid fa-user-shield text-xs"></i>
+                    <span>Administradores</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if categoria_actual == 'admins' and not estado_actual %}bg-white/20 text-white{% else %}bg-primary/10 text-primary{% endif %}">{{ total_admins }}</span>
+                </a>
 
-            <a href="?sede=todas" class="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center justify-between sm:justify-start gap-2 border {% if filtro_actual == 'todas' and not estado_actual %}bg-primary text-white border-primary shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-card hover:bg-primary/10 hover:text-primary{% endif %}">
-                <span class="flex items-center gap-2"><i class="fa-solid fa-globe text-xs"></i> Todas las Sedes</span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if filtro_actual == 'todas' and not estado_actual %}bg-white/20 text-white{% else %}bg-primary/10 text-primary{% endif %}">{{ total_todas }}</span>
-            </a>
+                {% if request.user.role == 'ADMIN' or request.user.is_superuser %}
+                <a href="?estado=papelera&sede={{ filtro_actual }}" class="px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center gap-2 border no-underline {% if estado_actual == 'papelera' %}bg-rose-600 text-white border-rose-600 shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-card hover:bg-rose-500/10 hover:text-rose-600{% endif %}">
+                    <i class="fa-solid fa-trash-can text-xs"></i>
+                    <span>Papelera</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if estado_actual == 'papelera' %}bg-white/20 text-white{% else %}bg-rose-500/10 text-rose-600{% endif %}">{{ total_eliminados }}</span>
+                </a>
+                {% endif %}
+            </div>
 
-            {% if request.user.role == 'ADMIN' or request.user.is_superuser %}
-            <a href="?estado=papelera" class="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 flex items-center justify-between sm:justify-start gap-2 border {% if estado_actual == 'papelera' %}bg-rose-600 text-white border-rose-600 shadow-xs{% else %}bg-slate-500/5 text-subtitle-custom border-card hover:bg-rose-500/10 hover:text-rose-600{% endif %}">
-                <span class="flex items-center gap-2"><i class="fa-solid fa-trash-can text-xs"></i> Papelera</span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-black {% if estado_actual == 'papelera' %}bg-white/20 text-white{% else %}bg-rose-500/10 text-rose-600{% endif %}">{{ total_eliminados }}</span>
-            </a>
+            {% if es_superadmin and not estado_actual %}
+            <div class="flex flex-wrap items-center gap-1.5">
+                <a href="?categoria={{ categoria_actual }}&sede=activa" class="px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all border no-underline flex items-center gap-1.5 {% if filtro_actual == 'activa' %}bg-primary-rgba text-primary border-primary/30{% else %}bg-slate-500/5 text-muted-custom border-card hover:text-primary{% endif %}">
+                    <i class="fa-solid fa-hospital text-[10px]"></i>
+                    <span>{{ clinica_actual.nombre|default:"Sede Actual" }} ({{ total_activa }})</span>
+                </a>
+                <a href="?categoria={{ categoria_actual }}&sede=sin_asignar" class="px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all border no-underline flex items-center gap-1.5 {% if filtro_actual == 'sin_asignar' %}bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30{% else %}bg-slate-500/5 text-muted-custom border-card hover:text-amber-600{% endif %}">
+                    <i class="fa-solid fa-triangle-exclamation text-[10px]"></i>
+                    <span>Sin Sede ({{ total_sin_asignar }})</span>
+                </a>
+                <a href="?categoria={{ categoria_actual }}&sede=todas" class="px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all border no-underline flex items-center gap-1.5 {% if filtro_actual == 'todas' %}bg-primary-rgba text-primary border-primary/30{% else %}bg-slate-500/5 text-muted-custom border-card hover:text-primary{% endif %}">
+                    <i class="fa-solid fa-globe text-[10px]"></i>
+                    <span>Todas ({{ total_todas }})</span>
+                </a>
+            </div>
             {% endif %}
         </div>
 
@@ -88,7 +105,7 @@
                         <!-- 2. Rol -->
                         <td class="py-3 px-4 whitespace-nowrap">
                             <span class="badge bg-primary-rgba text-primary text-[10px] font-black py-1.5 px-3 rounded-full border border-primary/10 uppercase whitespace-nowrap">
-                                {{ p.user.get_role_display }}
+                                {% if p.user.is_superuser %}Superadministrador{% else %}{{ p.user.get_role_display }}{% endif %}
                             </span>
                         </td>
 

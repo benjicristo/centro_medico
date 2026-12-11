@@ -17,7 +17,7 @@ from apps.auditoria.services import registrar_log_auditoria
 from apps.auditoria.models import LogAuditoria
 
 from .models import (
-    CentroMedico, Consultorio, ReportHeaderConfig, TipoConsultorio,
+    CentroMedico, PisoEstablecimiento, Consultorio, ReportHeaderConfig, TipoConsultorio,
     HorarioMedico, HorarioNoDisponible, TicketConfig, CitaMedica,
     Especialidad, MedicoEspecialidad
 )
@@ -25,7 +25,109 @@ from .forms import (
     CentroMedicoForm, ConsultorioForm, ReportHeaderConfigForm, TipoConsultorioForm,
     HorarioMedicoForm, HorarioNoDisponibleForm, TicketConfigForm, EspecialidadForm
 )
-from .helpers import obtener_sede_activa
+from .helpers import obtener_sede_activa, es_superadmin_global, obtener_sede_asignada_usuario
+
+
+def _validar_y_normalizar_pisos(pisos_raw, centro_existente=None):
+    """
+    Valida el JSON del editor 2D de pisos y salas.
+    Retorna (pisos_normalizados, error_msg).
+    """
+    if not pisos_raw:
+        return None, None
+    try:
+        datos = json.loads(pisos_raw)
+    except (ValueError, TypeError):
+        return None, "El formato de la estructura de pisos es inválido."
+
+    if not isinstance(datos, list) or not datos:
+        return None, "Debe configurar al menos un nivel en el establecimiento."
+
+    vistos = set()
+    normalizados = []
+    for item in datos:
+        if not isinstance(item, dict):
+            continue
+        try:
+            num = int(item.get('numero_piso', 0))
+            salas = int(item.get('cantidad_salas', 0) or 0)
+        except (ValueError, TypeError):
+            return None, "Los valores de piso y cantidad de salas deben ser numéricos."
+        if num < 0 or num > 50:
+            return None, "El número de piso debe estar entre 0 (Planta Baja) y 50."
+        if num in vistos:
+            continue
+        vistos.add(num)
+        habilitado = bool(item.get('habilitado', False))
+        if not habilitado:
+            salas = 0
+        elif salas < 1 or salas > 200:
+            nombre_p = 'Planta Baja' if num == 0 else f'Piso {num}'
+            return None, f"{nombre_p} está habilitado y debe tener entre 1 y 200 salas."
+        normalizados.append({
+            'numero_piso': num,
+            'nombre': 'Planta Baja' if num == 0 else f'Piso {num}',
+            'habilitado': habilitado,
+            'cantidad_salas': salas,
+        })
+
+    habilitados = [p for p in normalizados if p['habilitado']]
+    if not habilitados:
+        return None, "Debe habilitar al menos un piso o planta baja para el establecimiento."
+
+    if centro_existente and centro_existente.pk:
+        cons_por_piso = dict(
+            Consultorio.objects.filter(centro_medico=centro_existente, eliminado=False)
+            .values('piso')
+            .annotate(total=Count('id'))
+            .values_list('piso', 'total')
+        )
+        mapa_nuevos = {p['numero_piso']: p for p in normalizados}
+        for piso_num, cant_activos in cons_por_piso.items():
+            if cant_activos <= 0:
+                continue
+            nombre_p = 'Planta Baja' if piso_num == 0 else f'Piso {piso_num}'
+            cfg = mapa_nuevos.get(piso_num)
+            if not cfg or not cfg['habilitado']:
+                return None, f"No puede deshabilitar {nombre_p} porque tiene {cant_activos} consultorio(s) activo(s)."
+            if cfg['cantidad_salas'] < cant_activos:
+                return None, f"{nombre_p} tiene {cant_activos} consultorio(s) registrado(s); no puede reducir su capacidad a {cfg['cantidad_salas']}."
+
+    normalizados.sort(key=lambda x: x['numero_piso'])
+    return normalizados, None
+
+
+def _guardar_estructura_pisos(centro, pisos_normalizados):
+    """Guarda los niveles normalizados en PisoEstablecimiento y sincroniza totales en CentroMedico."""
+    if not pisos_normalizados:
+        if not centro.pisos_config.exists():
+            n_pisos = max(int(centro.numero_pisos or 1), 1)
+            total = max(int(centro.total_salas or 1), 1)
+            base, resto = divmod(total, n_pisos)
+            for idx in range(n_pisos):
+                PisoEstablecimiento.objects.create(
+                    centro_medico=centro,
+                    numero_piso=idx,
+                    nombre='Planta Baja' if idx == 0 else f'Piso {idx}',
+                    habilitado=True,
+                    cantidad_salas=base + (1 if idx < resto else 0),
+                )
+        return
+
+    numeros_activos = []
+    for p in pisos_normalizados:
+        numeros_activos.append(p['numero_piso'])
+        PisoEstablecimiento.objects.update_or_create(
+            centro_medico=centro,
+            numero_piso=p['numero_piso'],
+            defaults={
+                'nombre': p['nombre'],
+                'habilitado': p['habilitado'],
+                'cantidad_salas': p['cantidad_salas'],
+            },
+        )
+    centro.pisos_config.exclude(numero_piso__in=numeros_activos).delete()
+    centro.sincronizar_totales_desde_pisos(save=True)
 
 
 # Función para la gestión de sedes del centro médico
@@ -49,11 +151,26 @@ def clinica_sedes(request):
     Retorna:
         HttpResponse: Render del template 'clinica/sedes.html'.
     """
+    es_superadmin = es_superadmin_global(request.user)
+    sede_asignada = None if es_superadmin else obtener_sede_asignada_usuario(request.user)
+
     edit_mode = False
+    abrir_modal_form = False
+    error_pisos = None
     instance = None
     
     edit_id = request.GET.get('edit')
-    if edit_id:
+    if not es_superadmin:
+        # Un Administrador de Sede solo puede editar su propio establecimiento
+        if not sede_asignada:
+            messages.error(request, "Tu cuenta de administrador no tiene un establecimiento asignado.")
+            return redirect('dashboard')
+        if edit_id and str(edit_id) != str(sede_asignada.pk):
+            messages.error(request, "No tienes permisos para modificar otro establecimiento.")
+            return redirect('clinica_sedes')
+        instance = sede_asignada
+        edit_mode = bool(edit_id)
+    elif edit_id:
         try:
             instance = CentroMedico.objects.get(pk=edit_id)
             edit_mode = True
@@ -61,14 +178,42 @@ def clinica_sedes(request):
             messages.error(request, "El Centro Médico que intenta editar no existe.")
             return redirect('clinica_sedes')
             
+    if edit_mode:
+        abrir_modal_form = True
+
     if request.method == 'POST':
-        form = CentroMedicoForm(request.POST, request.FILES, instance=instance)
-        if form.is_valid():
+        pisos_raw = (request.POST.get('pisos_config_json') or '').strip()
+        pisos_normalizados, error_pisos = _validar_y_normalizar_pisos(pisos_raw, centro_existente=instance)
+
+        post_data = request.POST.copy()
+        if pisos_normalizados:
+            habilitados = [p for p in pisos_normalizados if p['habilitado']]
+            post_data['numero_pisos'] = str(len(habilitados))
+            post_data['total_salas'] = str(max(sum(p['cantidad_salas'] for p in habilitados), 1))
+
+        if not es_superadmin and instance:
+            # Impedir que un Admin de sede secundaria altere es_principal o activo
+            post_data['es_principal'] = 'on' if instance.es_principal else ''
+            post_data['activo'] = 'on' if instance.activo else ''
+
+        # Normalizar coma decimal en coordenadas antes de validar
+        for coord_key in ('latitud', 'longitud'):
+            if coord_key in post_data and post_data[coord_key]:
+                post_data[coord_key] = post_data[coord_key].replace(',', '.').strip()
+
+        form = CentroMedicoForm(post_data, request.FILES, instance=instance)
+        if not error_pisos and form.is_valid():
             with transaction.atomic():
-                centro = form.save(commit=False)
-                if centro.es_principal:
-                    CentroMedico.objects.filter(es_principal=True).exclude(pk=centro.pk).update(es_principal=False)
-                centro.save()
+                if not es_superadmin and instance:
+                    form.instance.es_principal = instance.es_principal
+                    form.instance.activo = instance.activo
+                elif form.cleaned_data.get('es_principal'):
+                    CentroMedico.objects.filter(es_principal=True).exclude(pk=getattr(instance, 'pk', None)).update(es_principal=False)
+                elif not CentroMedico.objects.filter(es_principal=True, eliminado=False).exclude(pk=getattr(instance, 'pk', None)).exists():
+                    # Si es la primera sede del sistema, marcarla automáticamente como principal
+                    form.instance.es_principal = True
+                centro = form.save(commit=True)
+                _guardar_estructura_pisos(centro, pisos_normalizados)
             
             estado_txt = "modificado" if edit_mode else "registrado"
             messages.success(request, f"Centro Médico '{centro.nombre}' {estado_txt} con éxito.")
@@ -82,6 +227,7 @@ def clinica_sedes(request):
                 'telefono': centro.telefono,
                 'numero_pisos': centro.numero_pisos,
                 'total_salas': centro.total_salas,
+                'fecha_creacion': centro.fecha_creacion.isoformat() if centro.fecha_creacion else None,
                 'es_principal': centro.es_principal,
                 'activo': centro.activo
             }
@@ -89,35 +235,82 @@ def clinica_sedes(request):
 
             return redirect('clinica_sedes')
         else:
-            errores = []
-            for field, errs in form.errors.items():
-                for err in errs:
-                    errores.append(f"{err}")
-            msg = " ".join(errores) if errores else "Por favor corrija los errores del formulario."
-            messages.error(request, msg)
+            # Mantener el modal abierto mostrando los errores directamente en el formulario
+            abrir_modal_form = True
     else:
         form = CentroMedicoForm(instance=instance)
         
-    estado = request.GET.get('estado', '')
+    estado = request.GET.get('estado', '') if es_superadmin else ''
     is_admin = (request.user.is_superuser or request.user.role == CustomUser.Roles.ADMIN)
+    sede_activa = obtener_sede_activa(request)
+    sede_actual_id = sede_activa.pk if sede_activa else None
 
-    if estado == 'papelera' and is_admin:
-        sedes_eliminadas = CentroMedico.objects.filter(eliminado=True).prefetch_related('telefonos').order_by('-fecha_eliminacion')
+    sedes_base_qs = CentroMedico.objects.filter(eliminado=False).prefetch_related('telefonos', 'pisos_config').annotate(
+        consultorios_activos=Count('consultorios', filter=Q(consultorios__eliminado=False), distinct=True)
+    )
+
+    if not es_superadmin:
+        sedes_eliminadas = []
+        principal = sedes_base_qs.filter(pk=sede_asignada.pk).first() if sede_asignada else None
+        sub_sedes = []
+        total_activas = 1 if (principal and principal.activo) else 0
+        total_inactivas = 0 if total_activas else 1
+        total_eliminadas = 0
+    elif estado == 'papelera' and is_admin:
+        sedes_eliminadas = CentroMedico.objects.filter(eliminado=True).prefetch_related('telefonos', 'pisos_config').order_by('-fecha_eliminacion')
         principal = None
         sub_sedes = []
+        total_activas = CentroMedico.objects.filter(activo=True, eliminado=False).count()
+        total_inactivas = CentroMedico.objects.filter(activo=False, eliminado=False).count()
+        total_eliminadas = CentroMedico.objects.filter(eliminado=True).count()
     else:
         sedes_eliminadas = []
         principal = (
-            CentroMedico.objects.filter(es_principal=True, eliminado=False).prefetch_related('telefonos').first()
-            or CentroMedico.objects.filter(eliminado=False).prefetch_related('telefonos').first()
+            sedes_base_qs.filter(es_principal=True).first()
+            or sedes_base_qs.first()
         )
-        sub_sedes = CentroMedico.objects.filter(es_principal=False, eliminado=False).prefetch_related('telefonos')
+        sub_sedes_qs = sedes_base_qs.filter(es_principal=False)
         if principal:
-            sub_sedes = sub_sedes.exclude(pk=principal.pk)
+            sub_sedes_qs = sub_sedes_qs.exclude(pk=principal.pk)
+        sub_sedes = list(sub_sedes_qs)
+        total_activas = CentroMedico.objects.filter(activo=True, eliminado=False).count()
+        total_inactivas = CentroMedico.objects.filter(activo=False, eliminado=False).count()
+        total_eliminadas = CentroMedico.objects.filter(eliminado=True).count()
 
-    total_activas = CentroMedico.objects.filter(activo=True, eliminado=False).count()
-    total_inactivas = CentroMedico.objects.filter(activo=False, eliminado=False).count()
-    total_eliminadas = CentroMedico.objects.filter(eliminado=True).count()
+    sedes_visibles = ([principal] if principal else []) + list(sub_sedes)
+    total_pisos_red = 0
+    total_salas_red = 0
+    total_consultorios_red = 0
+    for s_obj in sedes_visibles:
+        salas_impl = getattr(s_obj, 'consultorios_activos', None)
+        if salas_impl is None:
+            salas_impl = s_obj.consultorios.filter(eliminado=False).count()
+        s_obj.salas_implementadas = salas_impl
+        cap_total = max(int(s_obj.total_salas or 0), 0)
+        s_obj.capacidad_pct = min(round((salas_impl / cap_total) * 100), 100) if cap_total > 0 else 0
+        total_pisos_red += int(s_obj.numero_pisos or 0)
+        total_salas_red += cap_total
+        total_consultorios_red += salas_impl
+
+    if request.method == 'POST' and request.POST.get('pisos_config_json'):
+        try:
+            pisos_iniciales = json.loads(request.POST.get('pisos_config_json'))
+        except (ValueError, TypeError):
+            pisos_iniciales = [{'numero_piso': 0, 'nombre': 'Planta Baja', 'habilitado': True, 'cantidad_salas': 4}]
+        ocupacion_pisos = {}
+    elif instance and instance.pk:
+        pisos_iniciales = instance.obtener_pisos_estructura()
+        ocupacion_pisos = dict(
+            Consultorio.objects.filter(centro_medico=instance, eliminado=False)
+            .values('piso')
+            .annotate(total=Count('id'))
+            .values_list('piso', 'total')
+        )
+    else:
+        pisos_iniciales = [{'numero_piso': 0, 'nombre': 'Planta Baja', 'habilitado': True, 'cantidad_salas': 4}]
+        ocupacion_pisos = {}
+
+    es_sistema_vacio = es_superadmin and not CentroMedico.objects.filter(eliminado=False).exists()
             
     return render(request, 'clinica/sedes.html', {
         'form': form,
@@ -128,8 +321,18 @@ def clinica_sedes(request):
         'total_activas': total_activas,
         'total_inactivas': total_inactivas,
         'total_eliminadas': total_eliminadas,
+        'total_pisos_red': total_pisos_red,
+        'total_salas_red': total_salas_red,
+        'total_consultorios_red': total_consultorios_red,
+        'sede_actual_id': sede_actual_id,
         'edit_mode': edit_mode,
+        'abrir_modal_form': abrir_modal_form,
+        'error_pisos': error_pisos,
         'is_admin': is_admin,
+        'es_superadmin': es_superadmin,
+        'es_sistema_vacio': es_sistema_vacio,
+        'pisos_iniciales_json': json.dumps(pisos_iniciales, ensure_ascii=False),
+        'ocupacion_pisos_json': json.dumps(ocupacion_pisos, ensure_ascii=False),
     })
 
 
@@ -139,8 +342,11 @@ def clinica_sedes(request):
 def clinica_sede_toggle_activo(request, pk):
     """
     Alterna el estado operativo (Activo/Inactivo) de una sede del centro médico.
-    Si la sede desactivada era la principal, la desmarca como principal para prevenir inconsistencias.
+    Exclusivo para Superadministrador.
     """
+    if not es_superadmin_global(request.user):
+        messages.error(request, "Solo el Superadministrador puede activar o desactivar establecimientos.")
+        return redirect('clinica_sedes')
     try:
         centro = CentroMedico.objects.get(pk=pk, eliminado=False)
         centro.activo = not centro.activo
@@ -169,7 +375,11 @@ def clinica_sede_toggle_activo(request, pk):
 def clinica_sede_eliminar(request, pk):
     """
     Ejecuta el borrado lógico de una sede del centro médico (2 pasos: Deshabilitar -> Papelera).
+    Exclusivo para Superadministrador.
     """
+    if not es_superadmin_global(request.user):
+        messages.error(request, "Solo el Superadministrador puede eliminar establecimientos.")
+        return redirect('clinica_sedes')
     try:
         centro = CentroMedico.objects.get(pk=pk, eliminado=False)
 
@@ -217,8 +427,11 @@ def clinica_sede_eliminar(request, pk):
 def clinica_sede_restaurar(request, pk):
     """
     Restaura una sede médica desde la papelera devolviéndola al estado inactivo/pausado.
-    Exclusivo para Administradores.
+    Exclusivo para Superadministrador.
     """
+    if not es_superadmin_global(request.user):
+        messages.error(request, "Solo el Superadministrador puede restaurar establecimientos.")
+        return redirect('clinica_sedes')
     centro = get_object_or_404(CentroMedico, pk=pk, eliminado=True)
     centro.eliminado = False
     centro.fecha_eliminacion = None
@@ -362,8 +575,13 @@ def medico_configurar_horarios(request):
 
     total_cupos_semanales = sum(t.total_cupos for t in turnos)
 
-    # Consultorios o salas activas de la sede médica para asignación directa
-    consultorios = Consultorio.objects.filter(activo=True, centro_medico=clinica_actual).select_related('tipo', 'centro_medico').order_by('piso', 'nombre')
+    # Consultorios o salas habilitadas para atención médica o diagnóstico en la sede activa
+    consultorios = Consultorio.objects.filter(
+        activo=True,
+        eliminado=False,
+        centro_medico=clinica_actual,
+        uso_sala__in=[Consultorio.Usos.CONSULTA, Consultorio.Usos.APOYO],
+    ).select_related('tipo', 'centro_medico').order_by('piso', 'nombre')
 
     # Agrupar los turnos del médico por cada agenda (tipo_atencion)
     agendas_dict = {}
@@ -374,6 +592,7 @@ def medico_configurar_horarios(request):
             agendas_dict[ag_name] = {
                 'tipo_atencion': ag_name,
                 'duracion_consulta': t.duracion_consulta,
+                'receso_minutos': getattr(t, 'receso_minutos', 0) or 0,
                 'color': t.color_efectivo,
                 'consultorio_id': t.consultorio_id,
                 'consultorio_nombre': t.consultorio_display,
@@ -410,6 +629,7 @@ def medico_configurar_horarios(request):
         config_general = {
             'tipo_atencion': '',
             'duracion_consulta': 20,
+            'receso_minutos': 0,
             'consultorio_id': None,
             'nota': '',
             'color': color_default,
@@ -424,6 +644,7 @@ def medico_configurar_horarios(request):
         config_general = {
             'tipo_atencion': target_agenda,
             'duracion_consulta': ag_info['duracion_consulta'],
+            'receso_minutos': ag_info['receso_minutos'],
             'consultorio_id': ag_info['consultorio_id'],
             'nota': ag_info['nota'],
             'color': ag_info['color'],
@@ -856,6 +1077,13 @@ def horarios_semanales_guardar_lote(request):
     except (ValueError, TypeError):
         return JsonResponse({'ok': False, 'mensaje': 'Duración de consulta inválida.'}, status=400)
 
+    try:
+        receso_minutos = int(body.get('receso_minutos', 0) or 0)
+        if receso_minutos < 0 or receso_minutos > 60:
+            return JsonResponse({'ok': False, 'mensaje': 'El receso entre consultas debe estar entre 0 y 60 minutos.'}, status=400)
+    except (ValueError, TypeError):
+        return JsonResponse({'ok': False, 'mensaje': 'Receso entre consultas inválido.'}, status=400)
+
     consultorio_id = body.get('consultorio_id')
     consultorio = None
     if consultorio_id:
@@ -948,6 +1176,7 @@ def horarios_semanales_guardar_lote(request):
                 hora_inicio=t_ini,
                 hora_fin=t_fin,
                 duracion_consulta=duracion_consulta,
+                receso_minutos=receso_minutos,
                 tipo_atencion=tipo_atencion,
                 color=color,
                 nota=nota,
@@ -1246,6 +1475,85 @@ def horario_no_disponible_eliminar(request, pk):
 
 
 
+def _asegurar_pisos_sede(centro_medico):
+    """Garantiza filas PisoEstablecimiento para la sede si aún usa el esquema heredado."""
+    if PisoEstablecimiento.objects.filter(centro_medico=centro_medico).exists():
+        return
+    estructura = centro_medico.obtener_pisos_estructura()
+    for item in estructura:
+        PisoEstablecimiento.objects.get_or_create(
+            centro_medico=centro_medico,
+            numero_piso=item['numero_piso'],
+            defaults={
+                'nombre': item['nombre'],
+                'habilitado': item['habilitado'],
+                'cantidad_salas': item['cantidad_salas'],
+            },
+        )
+
+
+def _construir_slots_piso(salas_piso, num_piso, capacidad_piso):
+    """
+    Construye el mapa ordenado de posiciones (1..N) para un piso.
+    Respeta la posición exacta elegida por el administrador y ubica registros
+    legados sin posición en los primeros espacios libres disponibles.
+    """
+    slot_map = {}
+    sin_posicion = []
+    for sala in sorted(salas_piso, key=lambda s: (s.posicion or 9999, s.id)):
+        pos = sala.posicion
+        if pos and pos >= 1 and pos not in slot_map:
+            slot_map[pos] = sala
+        else:
+            sin_posicion.append(sala)
+
+    siguiente = 1
+    for sala in sin_posicion:
+        while siguiente in slot_map:
+            siguiente += 1
+        slot_map[siguiente] = sala
+
+    max_slot = max([capacidad_piso or 0] + list(slot_map.keys()) or [0])
+    prefijo = f"P{num_piso}" if num_piso > 0 else "PB"
+    slots = []
+    for pos in range(1, max_slot + 1):
+        if pos in slot_map:
+            slots.append({
+                'tipo_slot': 'sala',
+                'posicion': pos,
+                'sala': slot_map[pos],
+            })
+        else:
+            slots.append({
+                'tipo_slot': 'vacio',
+                'posicion': pos,
+                'sugerido': f"Consultorio {prefijo}-{pos:02d}",
+            })
+    return slots, slot_map
+
+
+def _resolver_posicion_en_piso(centro_medico, piso, preferida=None, excluir_pk=None):
+    """Retorna la posición solicitada si está libre, o la primera posición libre del piso."""
+    qs = Consultorio.objects.filter(centro_medico=centro_medico, eliminado=False, piso=piso)
+    if excluir_pk:
+        qs = qs.exclude(pk=excluir_pk)
+    ocupadas = {c.posicion for c in qs if c.posicion and c.posicion >= 1}
+    # Contar también salas sin posición asignada que ocupan los primeros espacios
+    sin_pos_count = sum(1 for c in qs if not c.posicion or c.posicion < 1)
+    idx = 1
+    for _ in range(sin_pos_count):
+        while idx in ocupadas:
+            idx += 1
+        ocupadas.add(idx)
+
+    if preferida and preferida >= 1 and preferida not in ocupadas:
+        return preferida
+    pos = 1
+    while pos in ocupadas:
+        pos += 1
+    return pos
+
+
 @login_required
 @requiere_roles(CustomUser.Roles.ADMIN)
 def clinica_consultorios(request):
@@ -1258,6 +1566,8 @@ def clinica_consultorios(request):
         return redirect('clinica_sedes')
 
     edit_mode = False
+    abrir_modal_form = False
+    error_pisos = None
     instance = None
     edit_id = request.GET.get('edit') or request.POST.get('consultorio_id')
     if edit_id:
@@ -1269,11 +1579,25 @@ def clinica_consultorios(request):
             return redirect('clinica_consultorios')
 
     if request.method == 'POST':
+        piso_anterior = instance.piso if instance else None
+        pos_anterior = instance.posicion if instance else None
         form = ConsultorioForm(request.POST, instance=instance, centro_medico=clinica_actual)
         if form.is_valid():
-            consultorio = form.save(commit=False)
-            consultorio.centro_medico = clinica_actual
-            consultorio.save()
+            with transaction.atomic():
+                consultorio = form.save(commit=False)
+                consultorio.centro_medico = clinica_actual
+                preferida = consultorio.posicion
+                if edit_mode and piso_anterior == consultorio.piso and not preferida:
+                    preferida = pos_anterior
+                elif edit_mode and piso_anterior != consultorio.piso and preferida == pos_anterior:
+                    preferida = None
+                consultorio.posicion = _resolver_posicion_en_piso(
+                    clinica_actual,
+                    consultorio.piso,
+                    preferida=preferida,
+                    excluir_pk=consultorio.pk if edit_mode else None,
+                )
+                consultorio.save()
             accion_txt = "actualizado" if edit_mode else "registrado"
             messages.success(request, f"El espacio '{consultorio.nombre}' fue {accion_txt} con éxito.")
 
@@ -1285,7 +1609,9 @@ def clinica_consultorios(request):
                 'id': consultorio.id,
                 'nombre': consultorio.nombre,
                 'piso': consultorio.piso,
-                'tipo': consultorio.tipo.nombre if consultorio.tipo else 'Sin tipo',
+                'uso_sala': consultorio.get_uso_sala_display(),
+                'equipamiento': consultorio.equipamiento or '',
+                'tipo': consultorio.tipo.nombre if consultorio.tipo else consultorio.get_uso_sala_display(),
                 'activo': consultorio.activo,
                 'sede': clinica_actual.nombre
             }
@@ -1293,6 +1619,7 @@ def clinica_consultorios(request):
 
             return redirect('clinica_consultorios')
         else:
+            abrir_modal_form = True
             for field, errs in form.errors.items():
                 for err in errs:
                     messages.error(request, f"{err}")
@@ -1309,9 +1636,17 @@ def clinica_consultorios(request):
     else:
         base_qs = all_cons.filter(eliminado=False).select_related('tipo')
 
-    # Tipos de consultorios/salas configurados por el administrador para esta sede (no eliminados)
-    tipos_disponibles = TipoConsultorio.objects.filter(centro_medico=clinica_actual, eliminado=False).order_by('nombre')
-    tipo_form = TipoConsultorioForm(centro_medico=clinica_actual)
+    # Tipos de consultorios/salas configurados por el administrador para esta sede
+    tipos_disponibles = (
+        TipoConsultorio.objects.filter(centro_medico=clinica_actual, eliminado=False)
+        .annotate(salas_activas_count=Count('consultorios', filter=Q(consultorios__eliminado=False), distinct=True))
+        .order_by('-activo', 'nombre')
+    )
+    tipos_eliminados = (
+        TipoConsultorio.objects.filter(centro_medico=clinica_actual, eliminado=True)
+        .order_by('-fecha_eliminacion')
+    )
+    tipo_form = TipoConsultorioForm(centro_medico=clinica_actual, auto_id='id_tipo_%s')
 
     # Métricas reales y directas según la infraestructura de la sede
     metricas = all_cons.aggregate(
@@ -1323,45 +1658,108 @@ def clinica_consultorios(request):
     total_activas = metricas['total_activas'] or 0
     total_inactivas = total_salas - total_activas
     total_eliminados = metricas['total_eliminados'] or 0
+    total_papelera = total_eliminados + tipos_eliminados.count()
     capacidad_total = getattr(clinica_actual, 'total_salas', 10) or 10
     salas_restantes = max(0, capacidad_total - total_salas)
 
-    # Pisos definidos por la infraestructura física real del establecimiento:
-    # 0 = Planta Baja (PB), 1 = Piso 1, 2 = Piso 2, etc.
-    max_pisos = max(1, getattr(clinica_actual, 'numero_pisos', 1) or 1)
-    pisos_disponibles = list(range(0, max_pisos))
+    # Pisos habilitados según la configuración 2D del establecimiento (PisoEstablecimiento)
+    pisos_hab = list(
+        PisoEstablecimiento.objects.filter(
+            centro_medico=clinica_actual,
+            habilitado=True,
+        ).order_by('numero_piso')
+    )
+    conteo_por_piso = dict(
+        all_cons.filter(eliminado=False).values('piso').annotate(total=Count('id')).values_list('piso', 'total')
+    )
 
-    # Obtener desglose por piso en una sola consulta SQL agrupada
-    conteo_por_piso = dict(base_qs.values('piso').annotate(total=Count('id')).values_list('piso', 'total'))
-
-    for p_bd in conteo_por_piso.keys():
-        if p_bd is not None and p_bd not in pisos_disponibles:
-            pisos_disponibles.append(p_bd)
-    pisos_disponibles.sort()
-
-    pisos_detalle = [
-        {
-            'piso': p,
-            'nombre': 'Planta Baja (PB)' if p == 0 else f'Piso {p}',
-            'count': conteo_por_piso.get(p, 0)
-        }
-        for p in pisos_disponibles
-    ]
+    if pisos_hab:
+        max_pisos = len(pisos_hab)
+        pisos_map = {p.numero_piso: p for p in pisos_hab}
+        pisos_disponibles = [p.numero_piso for p in pisos_hab]
+        for p_bd in conteo_por_piso.keys():
+            if p_bd is not None and p_bd not in pisos_disponibles:
+                pisos_disponibles.append(p_bd)
+        pisos_disponibles.sort()
+        pisos_detalle = [
+            {
+                'piso': p,
+                'nombre': pisos_map[p].nombre if p in pisos_map else ('Planta Baja (PB)' if p == 0 else f'Piso {p}'),
+                'count': conteo_por_piso.get(p, 0),
+                'capacidad': pisos_map[p].cantidad_salas if p in pisos_map else None,
+            }
+            for p in pisos_disponibles
+        ]
+    else:
+        estructura_fb = {item['numero_piso']: item for item in clinica_actual.obtener_pisos_estructura()}
+        max_pisos = max(1, len(estructura_fb) or getattr(clinica_actual, 'numero_pisos', 1) or 1)
+        pisos_disponibles = sorted(set(estructura_fb.keys()) | {p for p in conteo_por_piso.keys() if p is not None})
+        if not pisos_disponibles:
+            pisos_disponibles = list(range(0, max_pisos))
+        pisos_detalle = [
+            {
+                'piso': p,
+                'nombre': estructura_fb[p]['nombre'] if p in estructura_fb else ('Planta Baja (PB)' if p == 0 else f'Piso {p}'),
+                'count': conteo_por_piso.get(p, 0),
+                'capacidad': estructura_fb[p]['cantidad_salas'] if p in estructura_fb else None,
+            }
+            for p in pisos_disponibles
+        ]
 
     # Filtros de búsqueda
     q = request.GET.get('q', '').strip()
     tipo_filtro = request.GET.get('tipo', '').strip()
+    uso_filtro = request.GET.get('uso', '').strip()
     piso_filtro = request.GET.get('piso', '').strip()
 
-    consultorios = base_qs
+    consultorios_qs = base_qs
     if q:
-        consultorios = consultorios.filter(nombre__icontains=q)
+        consultorios_qs = consultorios_qs.filter(nombre__icontains=q)
     if tipo_filtro and tipo_filtro.isdigit():
-        consultorios = consultorios.filter(tipo_id=int(tipo_filtro))
+        consultorios_qs = consultorios_qs.filter(tipo_id=int(tipo_filtro))
+    if uso_filtro and uso_filtro in dict(Consultorio.Usos.choices):
+        consultorios_qs = consultorios_qs.filter(uso_sala=uso_filtro)
     if piso_filtro and piso_filtro.isdigit():
-        consultorios = consultorios.filter(piso=int(piso_filtro))
+        consultorios_qs = consultorios_qs.filter(piso=int(piso_filtro))
 
-    consultorios = consultorios.order_by('piso', 'nombre')
+    consultorios = list(consultorios_qs.order_by('piso', 'nombre'))
+
+    # Estructura arquitectónica 2D por niveles (de arriba hacia abajo) con posiciones espaciales fijas
+    salas_por_piso = {}
+    for c in consultorios:
+        salas_por_piso.setdefault(c.piso, []).append(c)
+
+    edificio_niveles = []
+    default_piso = pisos_disponibles[0] if pisos_disponibles else 0
+    encontrado_libre = False
+    for pd in pisos_detalle:
+        num_piso = pd['piso']
+        cap_piso = pd['capacidad'] if pd['capacidad'] is not None else 0
+        usadas_piso = pd['count']
+        libres_piso = max(0, cap_piso - usadas_piso)
+        if not encontrado_libre and libres_piso > 0:
+            default_piso = num_piso
+            encontrado_libre = True
+        slots_nivel, _ = _construir_slots_piso(salas_por_piso.get(num_piso, []), num_piso, cap_piso)
+        edificio_niveles.append({
+            'piso': num_piso,
+            'nombre': pd['nombre'],
+            'capacidad': cap_piso,
+            'count': usadas_piso,
+            'libres': libres_piso,
+            'slots': slots_nivel,
+        })
+    edificio_niveles.sort(key=lambda n: n['piso'], reverse=True)
+    tiene_tipos_activos = tipos_disponibles.filter(activo=True).exists()
+    pisos_info_map = {
+        str(n['piso']): {
+            'nombre': n['nombre'],
+            'capacidad': n['capacidad'],
+            'usadas': n['count'],
+            'libres': n['libres'],
+        }
+        for n in edificio_niveles
+    }
 
     return render(request, 'clinica/consultorios.html', {
         'clinica_actual': clinica_actual,
@@ -1370,7 +1768,10 @@ def clinica_consultorios(request):
         'tipo_form': tipo_form,
         'instance': instance,
         'edit_mode': edit_mode,
+        'abrir_modal_form': abrir_modal_form,
         'tipos_disponibles': tipos_disponibles,
+        'tipos_eliminados': tipos_eliminados,
+        'tiene_tipos_activos': tiene_tipos_activos,
         'total_salas': total_salas,
         'capacidad_total': capacidad_total,
         'salas_restantes': salas_restantes,
@@ -1378,12 +1779,18 @@ def clinica_consultorios(request):
         'total_activas': total_activas,
         'total_inactivas': total_inactivas,
         'total_eliminados': total_eliminados,
+        'total_papelera': total_papelera,
         'estado_actual': estado,
         'is_admin': is_admin,
         'pisos_disponibles': pisos_disponibles,
         'pisos_detalle': pisos_detalle,
+        'edificio_niveles': edificio_niveles,
+        'pisos_info_json': json.dumps(pisos_info_map, ensure_ascii=False),
+        'usos_choices': Consultorio.Usos.choices,
+        'default_piso': default_piso,
         'q': q,
         'tipo_filtro': tipo_filtro,
+        'uso_filtro': uso_filtro,
         'piso_filtro': piso_filtro,
     })
 
@@ -1520,6 +1927,165 @@ def clinica_tipo_consultorio_restaurar(request, pk):
     )
     messages.success(request, f"Tipo de sala '{tipo.nombre}' restaurado con éxito en estado Inactivo.")
     return redirect('clinica_consultorios')
+
+
+def _normalizar_posiciones_piso_db(centro_medico, piso, cap_piso):
+    """Persiste posiciones determinísticas para salas de un piso que aún no tengan posición fija."""
+    salas = list(Consultorio.objects.select_for_update().filter(centro_medico=centro_medico, eliminado=False, piso=piso))
+    _, slot_map = _construir_slots_piso(salas, piso, cap_piso)
+    for pos, sala in slot_map.items():
+        if sala.posicion != pos:
+            sala.posicion = pos
+            sala.save(update_fields=['posicion'])
+
+
+@login_required
+@requiere_roles(CustomUser.Roles.ADMIN)
+@require_POST
+def clinica_consultorio_mover(request, pk):
+    """
+    Mueve un consultorio/sala a otro espacio o piso mediante Drag & Drop.
+    Soporta intercambio directo con otra sala o ampliación (+1 espacio) en el piso destino si está lleno.
+    """
+    clinica_actual = obtener_sede_activa(request)
+    if not clinica_actual:
+        return JsonResponse({'ok': False, 'mensaje': 'No hay sede médica activa.', 'data': {}}, status=400)
+
+    try:
+        payload = json.loads(request.body.decode('utf-8')) if request.content_type == 'application/json' else request.POST
+    except (ValueError, UnicodeDecodeError):
+        payload = request.POST
+
+    def _to_int(val):
+        try:
+            return int(val) if val not in (None, '') else None
+        except (TypeError, ValueError):
+            return None
+
+    target_piso = _to_int(payload.get('target_piso'))
+    target_posicion = _to_int(payload.get('target_posicion'))
+    swap_id = _to_int(payload.get('swap_consultorio_id'))
+    ampliar_piso = str(payload.get('ampliar_piso', '')).lower() in ('1', 'true', 'yes', 'on')
+
+    with transaction.atomic():
+        centro = CentroMedico.objects.select_for_update().get(pk=clinica_actual.pk)
+        _asegurar_pisos_sede(centro)
+
+        try:
+            consultorio = Consultorio.objects.select_for_update().get(pk=pk, centro_medico=centro, eliminado=False)
+        except Consultorio.DoesNotExist:
+            return JsonResponse({'ok': False, 'mensaje': 'El espacio solicitado no existe en esta sede.', 'data': {}}, status=404)
+
+        piso_origen = consultorio.piso
+        pisos_cfg_map = {
+            p.numero_piso: p
+            for p in PisoEstablecimiento.objects.select_for_update().filter(centro_medico=centro, habilitado=True)
+        }
+
+        if swap_id:
+            if swap_id == consultorio.pk:
+                return JsonResponse({'ok': True, 'mensaje': 'Sin cambios.', 'data': {}})
+            try:
+                otro = Consultorio.objects.select_for_update().get(pk=swap_id, centro_medico=centro, eliminado=False)
+            except Consultorio.DoesNotExist:
+                return JsonResponse({'ok': False, 'mensaje': 'La sala destino no existe.', 'data': {}}, status=404)
+
+            cap_orig = pisos_cfg_map[piso_origen].cantidad_salas if piso_origen in pisos_cfg_map else 0
+            cap_dest = pisos_cfg_map[otro.piso].cantidad_salas if otro.piso in pisos_cfg_map else 0
+            _normalizar_posiciones_piso_db(centro, piso_origen, cap_orig)
+            if otro.piso != piso_origen:
+                _normalizar_posiciones_piso_db(centro, otro.piso, cap_dest)
+            consultorio.refresh_from_db()
+            otro.refresh_from_db()
+
+            piso_a, pos_a = consultorio.piso, consultorio.posicion
+            piso_b, pos_b = otro.piso, otro.posicion
+            consultorio.piso, consultorio.posicion = piso_b, pos_b
+            otro.piso, otro.posicion = piso_a, pos_a
+            consultorio.save(update_fields=['piso', 'posicion'])
+            otro.save(update_fields=['piso', 'posicion'])
+
+            registrar_log_auditoria(
+                request,
+                accion=LogAuditoria.Acciones.MODIFICACION,
+                modulo='Clínica - Consultorios y Salas',
+                descripcion=f"Intercambió ubicación entre '{consultorio.nombre}' y '{otro.nombre}'",
+                metadatos={'id': consultorio.id, 'swap_id': otro.id, 'sede': centro.nombre},
+            )
+            return JsonResponse({
+                'ok': True,
+                'mensaje': f"Se intercambió '{consultorio.nombre}' con '{otro.nombre}'.",
+                'data': {'piso': consultorio.piso, 'posicion': consultorio.posicion},
+            })
+
+        if target_piso is None:
+            return JsonResponse({'ok': False, 'mensaje': 'Debe indicar un piso destino válido.', 'data': {}}, status=400)
+
+        piso_cfg = pisos_cfg_map.get(target_piso)
+        if not piso_cfg:
+            nombre_p = 'Planta Baja' if target_piso == 0 else f'Piso {target_piso}'
+            return JsonResponse({'ok': False, 'mensaje': f"{nombre_p} no está habilitado en esta sede.", 'data': {}}, status=400)
+
+        _normalizar_posiciones_piso_db(centro, target_piso, piso_cfg.cantidad_salas)
+        if piso_origen != target_piso:
+            cap_orig = pisos_cfg_map[piso_origen].cantidad_salas if piso_origen in pisos_cfg_map else 0
+            _normalizar_posiciones_piso_db(centro, piso_origen, cap_orig)
+        consultorio.refresh_from_db()
+
+        usadas_destino = (
+            Consultorio.objects.filter(centro_medico=centro, eliminado=False, piso=target_piso)
+            .exclude(pk=consultorio.pk)
+            .count()
+        )
+        ampliado = False
+        if target_piso != piso_origen and usadas_destino >= piso_cfg.cantidad_salas:
+            if not ampliar_piso:
+                return JsonResponse({
+                    'ok': False,
+                    'mensaje': f"{piso_cfg.nombre} ya tiene todos sus espacios ocupados ({usadas_destino}/{piso_cfg.cantidad_salas}).",
+                    'data': {
+                        'code': 'PISO_LLENO',
+                        'piso': target_piso,
+                        'piso_nombre': piso_cfg.nombre,
+                        'usadas': usadas_destino,
+                        'capacidad': piso_cfg.cantidad_salas,
+                    },
+                })
+            piso_cfg.cantidad_salas = usadas_destino + 1
+            piso_cfg.save(update_fields=['cantidad_salas'])
+            centro.sincronizar_totales_desde_pisos(save=True)
+            ampliado = True
+
+        preferida = target_posicion if (target_posicion and 1 <= target_posicion <= piso_cfg.cantidad_salas) else None
+        nueva_pos = _resolver_posicion_en_piso(centro, target_piso, preferida=preferida, excluir_pk=consultorio.pk)
+        consultorio.piso = target_piso
+        consultorio.posicion = nueva_pos
+        consultorio.save(update_fields=['piso', 'posicion'])
+
+        extra_desc = " (ampliando +1 espacio en la sede)" if ampliado else ""
+        registrar_log_auditoria(
+            request,
+            accion=LogAuditoria.Acciones.MODIFICACION,
+            modulo='Clínica - Consultorios y Salas',
+            descripcion=f"Movió '{consultorio.nombre}' a {piso_cfg.nombre} · Espacio #{nueva_pos}{extra_desc}",
+            metadatos={
+                'id': consultorio.id,
+                'piso': target_piso,
+                'posicion': nueva_pos,
+                'ampliado': ampliado,
+                'sede': centro.nombre,
+            },
+        )
+        return JsonResponse({
+            'ok': True,
+            'mensaje': f"'{consultorio.nombre}' movido a {piso_cfg.nombre} (Espacio #{nueva_pos}){' y capacidad ampliada +1' if ampliado else ''}.",
+            'data': {
+                'piso': target_piso,
+                'posicion': nueva_pos,
+                'ampliado': ampliado,
+                'nueva_capacidad': piso_cfg.cantidad_salas,
+            },
+        })
 
 
 @login_required

@@ -1,14 +1,18 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}{% if edit_mode %}Modificar Paciente{% else %}Registrar Paciente{% endif %} - Centro Médico{% endblock %}
-{% block breadcrumb %}Personal / {% if edit_mode %}Modificar Paciente{% else %}Registrar Paciente{% endif %}{% endblock %}
+{% block title %}{% if es_mi_perfil %}Editar Mi Perfil{% elif edit_mode %}Modificar Paciente{% else %}Registrar Paciente{% endif %} - Centro Médico{% endblock %}
+{% block breadcrumb %}{% if es_mi_perfil %}Ajustes / Mi Perfil / Editar{% else %}Personal / {% if edit_mode %}Modificar Paciente{% else %}Registrar Paciente{% endif %}{% endif %}{% endblock %}
 
-{% block hero_icon %}<i class="fa-solid fa-hospital-user"></i>{% endblock %}
-{% block hero_title %}{% if edit_mode %}Modificar Paciente{% else %}Registro de Pacientes del Centro Médico{% endif %}{% endblock %}
-{% block hero_subtitle %}Formulario clínico para pacientes pediátricos, adultos y adultos mayores.{% endblock %}
+{% block hero_icon %}<i class="fa-solid {% if es_mi_perfil %}fa-id-card{% else %}fa-hospital-user{% endif %}"></i>{% endblock %}
+{% block hero_title %}{% if es_mi_perfil %}Editar Mi Perfil{% elif edit_mode %}Modificar Paciente{% else %}Registro de Pacientes del Centro Médico{% endif %}{% endblock %}
+{% block hero_subtitle %}{% if es_mi_perfil %}Actualice sus datos personales, domicilio, acceso al portal y contacto de emergencia.{% else %}Formulario clínico para pacientes pediátricos, adultos y adultos mayores.{% endif %}{% endblock %}
 {% block hero_actions %}
-{% if next_param == 'agenda' %}
+{% if es_mi_perfil %}
+<a href="{% url 'mi_perfil' %}" class="btn bg-white hover:bg-white/95 text-primary font-black px-4 sm:px-5 py-2.5 rounded-2xl text-xs uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 border-0 transition-all hover:scale-105 min-h-[42px] no-underline">
+    <i class="fa-solid fa-arrow-left"></i> Volver a Mi Perfil
+</a>
+{% elif next_param == 'agenda' %}
 <a href="{% url 'agenda_hub' %}" class="btn bg-white hover:bg-white/95 text-primary font-black px-4 sm:px-5 py-2.5 rounded-2xl text-xs uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 border-0 transition-all hover:scale-105 min-h-[42px]">
     <i class="fa-solid fa-arrow-left"></i> Volver a Agenda
 </a>
@@ -23,14 +27,25 @@
 <!-- Leaflet CSS CDN -->
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <style>
-    /* Estilos del Stepper Wizard M3 por Nodos */
+    /* Estilos del formulario por pasos clicables */
     .stepper-node {
-        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        border: 1.5px solid var(--card-border, rgba(148, 163, 184, 0.25));
+        background-color: var(--bg-main);
+        cursor: pointer;
+        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .stepper-node:hover {
+        border-color: var(--primary);
+        transform: translateY(-1px);
+    }
+    .stepper-node.active {
+        border-color: var(--primary);
+        background-color: var(--primary-rgba, rgba(15, 118, 110, 0.1));
+        box-shadow: 0 4px 12px -4px var(--primary-rgba, rgba(15, 118, 110, 0.25));
     }
     .stepper-node.active .stepper-icon {
-        background-color: var(--primary-color, #0284c7);
+        background-color: var(--primary);
         color: #ffffff;
-        box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.2);
     }
     .stepper-node.completed .stepper-icon {
         background-color: #10b981;
@@ -48,11 +63,16 @@
 {% block content %}
 <div class="max-w-5xl mx-auto space-y-6">
     <!-- Stepper Navigation Bar -->
-    <div class="p-3 sm:p-4 rounded-2xl bg-card border border-card shadow-sm">
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-4">
-            <!-- Node 1 -->
-            <button type="button" class="stepper-node active relative flex items-center gap-2 sm:gap-3 p-2 sm:p-3 rounded-xl hover:bg-slate-500/5 transition-all text-left" id="step-btn-1" onclick="switchStep(1)">
-                <div class="stepper-icon w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-extrabold flex items-center justify-center text-xs sm:text-sm shrink-0">
+    <div class="p-3 sm:p-4 rounded-2xl bg-card border border-card shadow-sm space-y-2.5">
+        <div class="flex items-center justify-between px-1">
+            <span class="text-[11px] font-bold text-muted-custom flex items-center gap-1.5">
+                <i class="fa-solid fa-hand-pointer text-primary"></i> Selecciona cualquier sección para ir directo
+            </span>
+        </div>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-3">
+            <!-- Paso 1 -->
+            <button type="button" class="stepper-node active relative flex items-center gap-2 sm:gap-3 p-2.5 sm:p-3 rounded-xl transition-all text-left" id="step-btn-1" onclick="switchStep(1)">
+                <div class="stepper-icon w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-extrabold flex items-center justify-center text-xs sm:text-sm shrink-0">
                     1
                 </div>
                 <div class="min-w-0 flex-1">
@@ -64,9 +84,9 @@
                 {% endif %}
             </button>
 
-            <!-- Node 2 -->
-            <button type="button" class="stepper-node relative flex items-center gap-2 sm:gap-3 p-2 sm:p-3 rounded-xl hover:bg-slate-500/5 transition-all text-left opacity-60" id="step-btn-2" onclick="switchStep(2)">
-                <div class="stepper-icon w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-extrabold flex items-center justify-center text-xs sm:text-sm shrink-0">
+            <!-- Paso 2 -->
+            <button type="button" class="stepper-node relative flex items-center gap-2 sm:gap-3 p-2.5 sm:p-3 rounded-xl transition-all text-left" id="step-btn-2" onclick="switchStep(2)">
+                <div class="stepper-icon w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-extrabold flex items-center justify-center text-xs sm:text-sm shrink-0">
                     2
                 </div>
                 <div class="min-w-0 flex-1">
@@ -78,9 +98,9 @@
                 {% endif %}
             </button>
 
-            <!-- Node 3 -->
-            <button type="button" class="stepper-node relative flex items-center gap-2 sm:gap-3 p-2 sm:p-3 rounded-xl hover:bg-slate-500/5 transition-all text-left opacity-60" id="step-btn-3" onclick="switchStep(3)">
-                <div class="stepper-icon w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-extrabold flex items-center justify-center text-xs sm:text-sm shrink-0">
+            <!-- Paso 3 -->
+            <button type="button" class="stepper-node relative flex items-center gap-2 sm:gap-3 p-2.5 sm:p-3 rounded-xl transition-all text-left" id="step-btn-3" onclick="switchStep(3)">
+                <div class="stepper-icon w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-extrabold flex items-center justify-center text-xs sm:text-sm shrink-0">
                     3
                 </div>
                 <div class="min-w-0 flex-1">
@@ -92,8 +112,8 @@
                 {% endif %}
             </button>
 
-            <!-- Node 4 -->
-            <button type="button" class="stepper-node relative flex items-center gap-2 sm:gap-3 p-2 sm:p-3 rounded-xl hover:bg-slate-500/5 transition-all text-left opacity-60" id="step-btn-4" onclick="switchStep(4)">
+            <!-- Paso 4 -->
+            <button type="button" class="stepper-node relative flex items-center gap-2 sm:gap-3 p-2.5 sm:p-3 rounded-xl transition-all text-left" id="step-btn-4" onclick="switchStep(4)">
                 <div class="stepper-icon w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-extrabold flex items-center justify-center text-xs sm:text-sm shrink-0">
                     4
                 </div>
@@ -146,14 +166,14 @@
             <input type="hidden" name="edit_id" value="{{ persona_obj.pk }}">
         {% endif %}
 
-        <!-- ==================== NODO 1: IDENTIFICACIÓN ==================== -->
+        <!-- ==================== PASO 1: IDENTIFICACIÓN ==================== -->
         <div class="step-pane p-4 sm:p-6 rounded-2xl bg-card border border-card shadow-sm space-y-4 sm:space-y-6" id="step-pane-1">
             <div class="flex items-center gap-3 pb-4 border-b border-card">
                 <div class="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-bold">
                     <i class="fa-solid fa-id-card"></i>
                 </div>
                 <div>
-                    <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0">Nodo 1: Identificación y Perfil del Paciente</h3>
+                    <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0">Paso 1: Datos del Paciente</h3>
                     <p class="text-xs text-muted-custom font-medium m-0">Registre nombres completos, documento de identidad (nacional o extranjero) y fecha de nacimiento.</p>
                 </div>
             </div>
@@ -285,21 +305,22 @@
                 </p>
             </div>
 
-            <div class="flex justify-end pt-4 border-t border-card">
+            <div class="flex flex-col-reverse sm:flex-row items-center justify-between gap-3 pt-4 border-t border-card">
+                <div></div>
                 <button type="button" onclick="switchStep(2)" class="w-full sm:w-auto btn btn-primary px-6 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 min-h-[42px]">
-                    Continuar a Ubicación <i class="fa-solid fa-arrow-right"></i>
+                    Siguiente <i class="fa-solid fa-arrow-right"></i>
                 </button>
             </div>
         </div>
 
-        <!-- ==================== NODO 2: UBICACIÓN Y CONTACTO ==================== -->
+        <!-- ==================== PASO 2: UBICACIÓN Y CONTACTO ==================== -->
         <div class="step-pane hidden p-4 sm:p-6 rounded-2xl bg-card border border-card shadow-sm space-y-4 sm:space-y-6" id="step-pane-2">
             <div class="flex items-center gap-3 pb-4 border-b border-card">
                 <div class="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-bold">
                     <i class="fa-solid fa-map-location-dot"></i>
                 </div>
                 <div>
-                    <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0">Nodo 2: Ubicación y Contacto</h3>
+                    <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0">Paso 2: Ubicación y Contacto</h3>
                     <p class="text-xs text-muted-custom font-medium m-0">Establecimiento de atención asignado, teléfonos de contacto y georreferenciación domiciliaria.</p>
                 </div>
             </div>
@@ -358,19 +379,19 @@
                     <i class="fa-solid fa-arrow-left"></i> Anterior
                 </button>
                 <button type="button" onclick="switchStep(3)" class="w-full sm:w-auto btn btn-primary px-6 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 min-h-[42px]">
-                    Continuar a Portal & Notificaciones <i class="fa-solid fa-arrow-right"></i>
+                    Siguiente <i class="fa-solid fa-arrow-right"></i>
                 </button>
             </div>
         </div>
 
-        <!-- ==================== NODO 3: PORTAL Y ACCESO ==================== -->
+        <!-- ==================== PASO 3: PORTAL Y ACCESO ==================== -->
         <div class="step-pane hidden p-4 sm:p-6 rounded-2xl bg-card border border-card shadow-sm space-y-4 sm:space-y-6" id="step-pane-3">
             <div class="flex items-center gap-3 pb-4 border-b border-card">
                 <div class="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-bold">
                     <i class="fa-solid fa-envelope-circle-check"></i>
                 </div>
                 <div>
-                    <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0">Nodo 3: Acceso al Portal y Notificaciones</h3>
+                    <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0">Paso 3: Acceso al Portal y Notificaciones</h3>
                     <p class="text-xs text-muted-custom font-medium m-0">Configure el correo para verificación, avisos de citas y recepción de comprobantes térmicos digitales.</p>
                 </div>
             </div>
@@ -446,19 +467,19 @@
                     <i class="fa-solid fa-arrow-left"></i> Anterior
                 </button>
                 <button type="button" onclick="switchStep(4)" class="w-full sm:w-auto btn btn-primary px-6 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 min-h-[42px]">
-                    Continuar a Familiar / Tutor <i class="fa-solid fa-arrow-right"></i>
+                    Siguiente <i class="fa-solid fa-arrow-right"></i>
                 </button>
             </div>
         </div>
 
-        <!-- ==================== NODO 4: FAMILIAR / TUTOR ==================== -->
+        <!-- ==================== PASO 4: FAMILIAR / TUTOR ==================== -->
         <div class="step-pane hidden p-4 sm:p-6 rounded-2xl bg-card border border-card shadow-sm space-y-4 sm:space-y-6" id="step-pane-4">
             <div class="flex items-center gap-3 pb-4 border-b border-card">
                 <div class="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-bold">
                     <i class="fa-solid fa-people-roof"></i>
                 </div>
                 <div>
-                    <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0">Nodo 4: Familiar Responsable / Tutor / Emergencia</h3>
+                    <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0">Paso 4: Familiar Responsable o Emergencia</h3>
                     <p class="text-xs text-muted-custom font-medium m-0">Persona responsable de contacto en caso de emergencia médica o tutor en pacientes pediátricos.</p>
                 </div>
             </div>
@@ -494,11 +515,22 @@
                 <button type="button" onclick="switchStep(3)" class="w-full sm:w-auto btn btn-outline-secondary px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 min-h-[42px]">
                     <i class="fa-solid fa-arrow-left"></i> Anterior
                 </button>
-                <button type="submit" id="btn-save-paciente" class="w-full sm:w-auto btn btn-success px-8 py-3 rounded-xl text-xs font-black uppercase tracking-wider shadow-lg bg-emerald-600 hover:bg-emerald-700 text-white border-0 flex items-center justify-center gap-2 min-h-[44px]">
+                {% if not edit_mode %}
+                <button type="submit" id="btn-save-paciente" class="w-full sm:w-auto btn btn-primary px-8 py-3 rounded-xl text-xs font-black uppercase tracking-wider shadow-lg border-0 flex items-center justify-center gap-2 min-h-[44px] cursor-pointer">
                     <i class="fa-solid fa-floppy-disk text-sm"></i> Guardar Paciente
                 </button>
+                {% else %}
+                <div></div>
+                {% endif %}
             </div>
         </div>
+
+        {% if edit_mode %}
+        <!-- Botón Guardar flotante fijo en esquina inferior derecha (color adaptativo al tema) -->
+        <button type="submit" id="btn-save-paciente" class="fixed bottom-5 right-6 z-40 btn btn-primary px-6 py-3 rounded-full text-xs font-black uppercase tracking-wider shadow-2xl border-0 flex items-center gap-2 cursor-pointer hover:scale-105 active:scale-95 transition-all">
+            <i class="fa-solid fa-floppy-disk text-sm"></i> Guardar Cambios
+        </button>
+        {% endif %}
     </form>
 </div>
 {% endblock %}
@@ -533,11 +565,9 @@
             if (i === currentStep) {
                 pane.classList.remove('hidden');
                 btn.classList.add('active');
-                btn.classList.remove('opacity-60');
             } else {
                 pane.classList.add('hidden');
                 btn.classList.remove('active');
-                if (i > currentStep) btn.classList.add('opacity-60');
             }
         }
 

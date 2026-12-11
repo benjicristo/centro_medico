@@ -193,6 +193,40 @@ def notificar_paciente_en_sala(cita):
         )
 
 
+def notificar_paciente_llamado(cita):
+    """Notifica al paciente cuando es llamado en Sala de Espera para pasar a consultorio."""
+    if not cita or not cita.paciente_id:
+        return
+
+    ahora = timezone.now()
+    NotificacionUsuario.objects.filter(
+        user=cita.paciente,
+        codigo_referencia__in=[
+            f"REM-HOY-{cita.codigo_cita}",
+            f"REM-MANANA-{cita.codigo_cita}",
+            f"ATRASO-{cita.codigo_cita}",
+            f"SALA-PAC-{cita.codigo_cita}",
+        ],
+        leida=False,
+    ).update(leida=True, fecha_lectura=ahora)
+
+    ticket_url = reverse('cita_ticket_view', kwargs={'codigo_cita': cita.codigo_cita})
+    consultorio = cita.consultorio.nombre if cita.consultorio else 'Consultorio'
+    piso_txt = f" (Piso {cita.consultorio.piso})" if cita.consultorio else ""
+    medico_nombre = _nombre_corto(cita.medico)
+
+    crear_notificacion(
+        user=cita.paciente,
+        tipo=NotificacionUsuario.Tipos.CITA,
+        titulo=f"¡Es su turno! Pase a {consultorio} · Ficha #{cita.numero_ficha:02d}",
+        mensaje=(
+            f"Lo están llamando en sala de espera para pasar a consulta con Dr(a). {medico_nombre} "
+            f"en {consultorio}{piso_txt}. Por favor acérquese con su Ficha #{cita.numero_ficha:02d} ({cita.codigo_cita})."
+        ),
+        url_accion=ticket_url,
+    )
+
+
 def _registrar_aviso_inasistencia(cita, ahora, expira_en=None):
     """Cierra recordatorios/avisos de atraso previos y genera el aviso de cita expirada/inasistencia."""
     hora_str = cita.hora_inicio.strftime('%H:%M')
@@ -238,8 +272,9 @@ def _registrar_aviso_inasistencia(cita, ahora, expira_en=None):
 
 def procesar_inasistencias_vencidas(user=None, sede=None):
     """
-    Convierte automáticamente las citas en estado PROGRAMADA cuyo margen de tolerancia (15 min)
-    ya venció (últimos 30 días hasta hoy) a estado NO_ASISTIO (Inasistencia) y notifica a paciente/médico.
+    Convierte automáticamente:
+      1. Citas en PROGRAMADA cuyo margen de tolerancia (15 min) ya venció -> NO_ASISTIO.
+      2. Citas de días pasados (fecha < hoy) que quedaron en EN_ESPERA o EN_ATENCION -> NO_ASISTIO.
     """
     from apps.clinica.models import CitaMedica
 
@@ -248,17 +283,20 @@ def procesar_inasistencias_vencidas(user=None, sede=None):
     hace_30_dias = hoy - timedelta(days=30)
     tz_actual = timezone.get_current_timezone()
 
+    filtro_scope = Q()
+    if user and getattr(user, 'pk', None):
+        filtro_scope = Q(paciente=user) | Q(medico=user)
+    elif sede:
+        filtro_scope = Q(centro_medico=sede) | Q(consultorio__centro_medico=sede)
+
     qs = CitaMedica.objects.select_related(
         'paciente__persona', 'medico__persona', 'consultorio'
     ).filter(
+        filtro_scope,
         estado=CitaMedica.Estados.PROGRAMADA,
         fecha__gte=hace_30_dias,
         fecha__lte=hoy,
     )
-    if user and getattr(user, 'pk', None):
-        qs = qs.filter(Q(paciente=user) | Q(medico=user))
-    elif sede:
-        qs = qs.filter(Q(centro_medico=sede) | Q(consultorio__centro_medico=sede))
 
     procesadas = 0
     for cita in qs.order_by('fecha', 'hora_inicio')[:50]:
@@ -273,6 +311,29 @@ def procesar_inasistencias_vencidas(user=None, sede=None):
             ).update(
                 estado=CitaMedica.Estados.NO_ASISTIO,
                 motivo_cancelacion='Inasistencia automática: superó el margen de tolerancia sin registro de llegada.',
+            )
+            if actualizadas:
+                procesadas += 1
+                _registrar_aviso_inasistencia(cita, ahora, expira_en=expira_en)
+
+    # Cerrar citas de jornadas anteriores que quedaron abiertas en sala o atención
+    qs_rezagadas = CitaMedica.objects.select_related(
+        'paciente__persona', 'medico__persona', 'consultorio'
+    ).filter(
+        filtro_scope,
+        estado__in=[CitaMedica.Estados.EN_ESPERA, CitaMedica.Estados.EN_ATENCION],
+        fecha__gte=hace_30_dias,
+        fecha__lt=hoy,
+    )
+    for cita in qs_rezagadas.order_by('fecha', 'hora_inicio')[:50]:
+        _, expira_en = _calcular_ventana_cita(cita, tz_actual)
+        with transaction.atomic():
+            actualizadas = CitaMedica.objects.filter(
+                pk=cita.pk,
+                estado__in=[CitaMedica.Estados.EN_ESPERA, CitaMedica.Estados.EN_ATENCION],
+            ).update(
+                estado=CitaMedica.Estados.NO_ASISTIO,
+                motivo_cancelacion='Jornada finalizada sin completar atención (cierre automático).',
             )
             if actualizadas:
                 procesadas += 1

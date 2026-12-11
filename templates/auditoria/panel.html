@@ -6,7 +6,7 @@
 
 {% block hero_icon %}<i class="fa-solid fa-fingerprint"></i>{% endblock %}
 {% block hero_title %}Historial de Actividad del Sistema{% endblock %}
-{% block hero_subtitle %}Registro de trazabilidad y eventos de seguridad. Inspeccione IP, usuario, acción y metadatos técnicos.{% endblock %}
+{% block hero_subtitle %}Registro de movimientos y eventos de seguridad del sistema por usuario, fecha y sede.{% endblock %}
 {% block hero_actions %}
 <span class="bg-white/20 backdrop-blur-md border border-white/30 text-white font-black text-xs px-3.5 py-1.5 rounded-full flex items-center gap-1.5 shadow-xs uppercase tracking-wider">
     <i class="fa-solid fa-shield-halved text-xs"></i> Monitoreo Activo
@@ -22,14 +22,14 @@
 
 {% block content %}
 <div class="space-y-4 sm:space-y-6">
-    <!-- Tabla DataTables de Auditoría -->
+    <!-- Tabla de historial de actividad -->
     <div class="p-4 sm:p-6 rounded-2xl sm:rounded-[28px] bg-card border border-card shadow-sm transition-all duration-300 space-y-4">
         
         <!-- Barra de Filtro Multi-Sede -->
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-card pb-3">
             <div class="flex items-center gap-2">
                 <span class="text-xs font-black uppercase tracking-wider text-muted-custom">
-                    <i class="fa-solid fa-hospital text-primary mr-1"></i> Trazabilidad Operativa:
+                    <i class="fa-solid fa-hospital text-primary mr-1"></i> Registros de Actividad:
                 </span>
                 <span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-primary-rgba text-primary border border-primary/20">
                     {% if todas_sedes %}Todas las Sedes (Institucional){% else %}{{ sede_actual.nombre|default:"Sede Principal" }}{% endif %}
@@ -58,7 +58,7 @@
                         <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Módulo</th>
                         <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Dirección IP</th>
                         <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Descripción</th>
-                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3 text-end no-print no-export">Metadatos</th>
+                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3 text-end no-print no-export">Detalles</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -109,9 +109,9 @@
                         </td>
                         <td class="py-3 px-4 text-end whitespace-nowrap no-print no-export">
                             <button type="button" 
-                                    onclick="verMetadatosJSON({{ log.id }})" 
+                                    onclick="verDetalleEvento({{ log.id }})" 
                                     class="btn-action-icon btn-action-icon-indigo ml-auto" 
-                                    title="Ver Huella Digital y Metadatos JSON">
+                                    title="Ver detalles del registro">
                                 <i class="fa-solid fa-code"></i>
                             </button>
                         </td>
@@ -125,13 +125,13 @@
 {% endblock %}
 
 {% block modals %}
-<!-- Modal Visor de JSON de Huella Digital -->
-<div class="modal fade" id="modalMetadatosJSON" tabindex="-1" aria-hidden="true">
+<!-- Modal de detalles del registro -->
+<div class="modal fade" id="modalDetalleEvento" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content bg-card border border-card rounded-[28px] shadow-2xl overflow-hidden">
             <div class="modal-header border-b border-card px-5 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between">
                 <h5 class="modal-title text-sm font-black text-title-custom uppercase tracking-wider flex items-center gap-2 m-0">
-                    <i class="fa-solid fa-code text-primary"></i> Huella Digital & Metadatos del Evento
+                    <i class="fa-solid fa-code text-primary"></i> Detalles del Registro de Actividad
                 </h5>
                 <button type="button" class="btn-close text-slate-400 hover:text-slate-600 border-0 bg-transparent text-lg focus:outline-none" data-bs-dismiss="modal" aria-label="Close">
                     <i class="fa-solid fa-xmark"></i>
@@ -161,7 +161,7 @@
                     </div>
                 </div>
                 <div>
-                    <label class="text-xs font-black uppercase tracking-wider text-title-custom block mb-2">Metadatos Estructurados (JSON Pretty Print):</label>
+                    <label class="text-xs font-black uppercase tracking-wider text-title-custom block mb-2">Información adicional registrada:</label>
                     <pre id="json-viewer" class="p-4 rounded-xl bg-slate-950 text-emerald-400 text-xs font-mono overflow-x-auto max-h-80 border border-slate-800 shadow-inner leading-relaxed"></pre>
                 </div>
             </div>
@@ -186,7 +186,7 @@
         });
     });
 
-    function verMetadatosJSON(logId) {
+    function verDetalleEvento(logId) {
         fetch(`/auditoria/log/${logId}/json/`)
             .then(res => res.json())
             .then(data => {
@@ -198,9 +198,9 @@
                 const hasData = data.metadatos && Object.keys(data.metadatos).length > 0;
                 document.getElementById('json-viewer').innerText = hasData
                     ? JSON.stringify(data.metadatos, null, 4)
-                    : '// Sin metadatos adicionales capturados para este registro histórico';
+                    : 'Sin información adicional registrada para este evento.';
 
-                const modal = new bootstrap.Modal(document.getElementById('modalMetadatosJSON'));
+                const modal = new bootstrap.Modal(document.getElementById('modalDetalleEvento'));
                 modal.show();
             })
             .catch(err => console.error(err));

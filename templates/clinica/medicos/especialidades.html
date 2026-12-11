@@ -50,7 +50,7 @@ Especialidades Médicas
         flex-shrink: 0;
     }
 
-    /* Swatches de Color Estilo Google Calendar / M3 */
+    /* Selector de colores */
     .color-swatch-btn {
         width: 28px;
         height: 28px;
@@ -346,7 +346,7 @@ Especialidades Médicas
         </div>
 
         <!-- ========================================================= -->
-        <!-- 3B. VISTA EN LISTA (DATATABLES COMPLETO Y ORDENABLE)       -->
+        <!-- 3B. VISTA EN LISTA -->
         <!-- ========================================================= -->
         <div id="list-view-container" class="hidden">
             {% if especialidades %}
@@ -587,7 +587,7 @@ Especialidades Médicas
                             </div>
                         </div>
 
-                        <!-- Grid de Tarjetas Interactivas de Médicos (Estilo M3) -->
+                        <!-- Cuadrícula de médicos -->
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-56 overflow-y-auto pr-1" id="grid-medicos-modal">
                             {% for med in medicos_disponibles %}
                             <div class="doctor-select-card p-3 rounded-2xl border border-card bg-slate-500/5 flex items-center justify-between gap-3"
@@ -970,7 +970,7 @@ Especialidades Médicas
     }
 
     // =========================================================================
-    // COLOR SWATCH SELECTION (ESTILO GOOGLE / M3 LIMPIO)
+    // Selección de color
     // =========================================================================
     function seleccionarSwatch(btnEl) {
         const color = btnEl.dataset.color;

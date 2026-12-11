@@ -1,0 +1,152 @@
+<div class="sede-card {% if is_principal %}org-node-principal{% else %}org-node-sub{% endif %} {% if sede_actual_id == sede.pk %}sede-card--current{% elif not sede.activo %}sede-card--inactive{% endif %} bg-card flex flex-col transition-all duration-300 relative overflow-hidden">
+
+    {% if sede_actual_id == sede.pk %}
+    <div class="sede-card__shimmer"></div>
+    {% elif not sede.activo %}
+    <div class="h-1 w-full bg-rose-500/40"></div>
+    {% elif is_principal %}
+    <div class="h-1 w-full bg-amber-500/50"></div>
+    {% else %}
+    <div class="h-1 w-full bg-primary/25"></div>
+    {% endif %}
+
+    <div class="p-5 flex flex-col flex-1 gap-4">
+        <!-- Fila de Badges -->
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-1.5 flex-wrap">
+                {% if sede.es_principal %}
+                <span class="inline-flex items-center gap-1 bg-amber-500/15 text-amber-600 dark:text-amber-300 text-[10px] font-black py-1 px-2.5 rounded-full uppercase border border-amber-500/30">
+                    <i class="fa-solid fa-crown text-amber-500"></i> Matriz Central
+                </span>
+                {% elif is_principal and not es_superadmin %}
+                <span class="inline-flex items-center gap-1 bg-primary-rgba text-primary text-[10px] font-black py-1 px-2.5 rounded-full uppercase border border-primary/25">
+                    <i class="fa-solid fa-hospital"></i> Mi Sede
+                </span>
+                {% else %}
+                <span class="inline-flex items-center gap-1 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 text-[10px] font-black py-1 px-2.5 rounded-full uppercase border border-indigo-500/20">
+                    <i class="fa-solid fa-code-branch"></i> Sub-Sede #{{ sub_index }}
+                </span>
+                {% endif %}
+
+                {% if sede.activo %}
+                <span class="inline-flex items-center gap-1 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-black py-1 px-2 rounded-full uppercase border border-emerald-500/20">
+                    <i class="fa-solid fa-circle-check"></i> Activa
+                </span>
+                {% else %}
+                <span class="inline-flex items-center gap-1 bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[10px] font-black py-1 px-2 rounded-full uppercase border border-rose-500/20">
+                    <i class="fa-solid fa-circle-xmark"></i> Inactiva
+                </span>
+                {% endif %}
+            </div>
+
+            {% if sede_actual_id == sede.pk %}
+            <span class="inline-flex items-center gap-1.5 bg-primary text-white text-[10px] font-black py-1 px-2.5 rounded-full uppercase tracking-wide shadow-sm">
+                <span class="relative flex h-2 w-2 shrink-0">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-80"></span>
+                    <span class="relative inline-flex rounded-full h-2 w-2 bg-white"></span>
+                </span>
+                Sede Actual
+            </span>
+            {% endif %}
+        </div>
+
+        <!-- Identidad: Logo + Nombre + NIT -->
+        <div class="flex items-center gap-3.5">
+            {% if sede.logo %}
+            <div class="w-12 h-12 rounded-2xl bg-white dark:bg-slate-800 p-1.5 border border-card shadow-xs shrink-0 flex items-center justify-center">
+                <img src="{{ sede.logo.url }}" alt="Logo {{ sede.nombre }}" class="w-full h-full object-contain">
+            </div>
+            {% else %}
+            <div class="w-12 h-12 rounded-2xl {% if sede_actual_id == sede.pk %}bg-primary text-white shadow-sm{% elif sede.es_principal %}bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/25{% else %}bg-primary-rgba text-primary border border-primary/20{% endif %} flex items-center justify-center text-lg shrink-0">
+                <i class="fa-solid fa-hospital"></i>
+            </div>
+            {% endif %}
+
+            <div class="min-w-0 flex-1 text-start">
+                <h4 class="text-base font-black text-title-custom m-0 leading-snug truncate {% if not sede.activo %}line-through opacity-75{% endif %}" title="{{ sede.nombre }}">
+                    {{ sede.nombre }}
+                </h4>
+                <div class="flex items-center gap-2.5 mt-0.5 text-[11px] text-muted-custom font-semibold flex-wrap">
+                    <span>NIT: <strong class="text-subtitle-custom">{{ sede.nit|default:"N/R" }}</strong></span>
+                    {% if sede.fecha_creacion %}
+                    <span class="opacity-50">•</span>
+                    <span title="Fecha de fundación"><i class="fa-regular fa-calendar text-primary mr-1"></i>{{ sede.fecha_creacion|date:"d/m/Y" }}</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Información de Contacto y Ubicación (limpia, sin cajas anidadas) -->
+        <div class="space-y-2 pt-3 border-t border-card text-xs text-start">
+            <div class="flex items-start gap-2.5">
+                <i class="fa-solid fa-location-dot text-primary mt-0.5 w-3.5 text-center shrink-0"></i>
+                <span class="text-subtitle-custom font-medium leading-snug line-clamp-2" title="{{ sede.direccion }}">
+                    {{ sede.direccion|truncatechars:64 }}
+                </span>
+            </div>
+            <div class="flex items-center gap-2.5">
+                <i class="fa-solid fa-phone text-muted-custom w-3.5 text-center shrink-0"></i>
+                <span class="text-muted-custom font-semibold truncate">{{ sede.telefono|default:"Sin teléfono" }}</span>
+            </div>
+            {% if sede.email %}
+            <div class="flex items-center gap-2.5">
+                <i class="fa-solid fa-envelope text-muted-custom w-3.5 text-center shrink-0"></i>
+                <span class="text-muted-custom font-medium truncate" title="{{ sede.email }}">{{ sede.email }}</span>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Resumen de Infraestructura -->
+        <div class="grid grid-cols-2 divide-x divide-slate-200 dark:divide-slate-700/70 rounded-xl bg-slate-500/5 border border-card py-2 text-center">
+            <div class="px-2">
+                <span class="text-[9px] uppercase font-bold tracking-wider text-muted-custom block">Niveles</span>
+                <span class="text-xs font-black text-title-custom inline-flex items-center gap-1.5 mt-0.5">
+                    <i class="fa-solid fa-layer-group text-primary"></i>
+                    {{ sede.numero_pisos }} {% if sede.numero_pisos == 1 %}Planta{% else %}Pisos{% endif %}
+                </span>
+            </div>
+            <div class="px-2">
+                <span class="text-[9px] uppercase font-bold tracking-wider text-muted-custom block">Salas</span>
+                <span class="text-xs font-black text-title-custom inline-flex items-center gap-1.5 mt-0.5">
+                    <i class="fa-solid fa-door-open text-primary"></i>
+                    {{ sede.salas_implementadas|default:0 }} / {{ sede.total_salas }}
+                </span>
+            </div>
+        </div>
+
+        <!-- Acciones -->
+        <div class="flex flex-col gap-2 w-full mt-auto pt-3 border-t border-card">
+            {% if puede_cambiar_sede and sede.activo and sede_actual_id != sede.pk %}
+            <a href="{% url 'cambiar_sede' sede.pk %}?next={{ request.path }}" class="w-full py-2 px-3 rounded-xl text-xs font-black bg-primary-rgba text-primary border border-primary/25 flex justify-center items-center gap-1.5 hover:bg-primary hover:text-white transition-all no-underline">
+                <i class="fa-solid fa-arrow-right-to-bracket"></i> Operar en esta sede
+            </a>
+            {% endif %}
+
+            <div class="flex items-center gap-2 w-full">
+                <a href="?edit={{ sede.pk }}" class="flex-1 py-2 px-3 rounded-xl text-xs font-bold border border-card bg-slate-500/5 text-title-custom flex justify-center items-center gap-1.5 hover:bg-primary hover:text-white hover:border-primary transition-all no-underline">
+                    <i class="fa-solid fa-pen-to-square"></i> Modificar
+                </a>
+                {% if es_superadmin %}
+                    {% if sede.activo %}
+                    <form method="POST" action="{% url 'clinica_sede_toggle_activo' sede.pk %}" class="flex-1 m-0">
+                        {% csrf_token %}
+                        <button type="submit" class="w-full py-2 px-3 rounded-xl text-xs font-bold flex justify-center items-center gap-1.5 border border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500 hover:text-white transition-all cursor-pointer" title="Desactivar Sede">
+                            <i class="fa-solid fa-pause"></i> Desactivar
+                        </button>
+                    </form>
+                    {% else %}
+                    <form method="POST" action="{% url 'clinica_sede_toggle_activo' sede.pk %}" class="flex-1 m-0">
+                        {% csrf_token %}
+                        <button type="submit" class="w-full py-2 px-3 rounded-xl text-xs font-bold flex justify-center items-center gap-1.5 border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500 hover:text-white transition-all cursor-pointer" title="Activar Sede">
+                            <i class="fa-solid fa-play"></i> Activar
+                        </button>
+                    </form>
+                    <button type="button" class="py-2 px-3 rounded-xl text-xs font-bold flex justify-center items-center gap-1.5 border border-rose-500/30 bg-rose-500/10 text-rose-600 hover:bg-rose-500 hover:text-white btn-delete-sede transition-all cursor-pointer" data-pk="{{ sede.pk }}" data-nombre="{{ sede.nombre }}" data-principal="{% if sede.es_principal %}true{% else %}false{% endif %}" title="Mover a Papelera">
+                        <i class="fa-solid fa-trash-can"></i>
+                    </button>
+                    {% endif %}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>

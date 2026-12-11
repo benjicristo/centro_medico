@@ -72,6 +72,12 @@
 
 {% block content %}
 <div class="space-y-6">
+    <div class="flex items-center justify-between gap-3">
+        <a href="{% url 'ajustes_hub' %}" class="px-4 py-2 rounded-2xl bg-card border border-card text-title-custom hover:border-primary/50 hover:text-primary text-xs font-black uppercase tracking-wider shadow-xs inline-flex items-center gap-2 transition-all no-underline">
+            <i class="fa-solid fa-arrow-left"></i> Volver a Ajustes
+        </a>
+        <span class="text-xs font-bold text-muted-custom hidden sm:inline">Apariencia Visual</span>
+    </div>
 
     <!-- Header Banner Cinemático: Arco del Montículo & Nevado Illimani (Fotografía Panorámica HD + Ciclo Día/Noche) -->
     <div id="monticulo-banner-container" class="relative w-full h-72 sm:h-80 md:h-96 lg:h-[400px] rounded-3xl overflow-hidden border border-card shadow-2xl transition-all duration-300">
@@ -519,7 +525,7 @@
                 <div>
                     <label class="block text-xs font-bold text-subtitle-custom uppercase mb-2">Ubicación del Menú Lateral</label>
                     <div class="grid grid-cols-2 gap-4">
-                        <button type="button" class="direction-select-btn p-3 rounded-2xl border-2 hover:border-primary/60 transition-all text-center group focus:outline-none cursor-pointer" data-dir="ltr">
+                        <button type="button" class="direction-select-btn p-3 rounded-2xl border-2 hover:border-primary/60 transition-all text-center group focus:outline-none cursor-pointer" data-sidebar-position="left" data-dir="left">
                             <div class="w-full h-16 rounded-xl bg-slate-500/10 p-2 flex gap-1.5 mb-2 border border-card">
                                 <div class="w-1/3 h-full rounded-lg bg-primary/30 flex flex-col gap-1 p-1.5">
                                     <div class="w-full h-1.5 bg-primary rounded"></div>
@@ -530,7 +536,7 @@
                             <span class="text-xs font-bold text-title-custom group-[.active]:text-primary">Menú a la Izquierda (Estándar)</span>
                         </button>
 
-                        <button type="button" class="direction-select-btn p-3 rounded-2xl border-2 hover:border-primary/60 transition-all text-center group focus:outline-none cursor-pointer" data-dir="rtl">
+                        <button type="button" class="direction-select-btn p-3 rounded-2xl border-2 hover:border-primary/60 transition-all text-center group focus:outline-none cursor-pointer" data-sidebar-position="right" data-dir="right">
                             <div class="w-full h-16 rounded-xl bg-slate-500/10 p-2 flex gap-1.5 mb-2 border border-card">
                                 <div class="flex-1 h-full rounded-lg bg-card border border-card"></div>
                                 <div class="w-1/3 h-full rounded-lg bg-primary/30 flex flex-col gap-1 p-1.5">
@@ -594,42 +600,42 @@
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                         <button type="button" class="sidebar-active-btn p-2 rounded-2xl border-2 hover:border-primary/60 transition-all text-center group focus:outline-none cursor-pointer" data-sidebar-active-style="rounded-menu">
                             <div class="w-full h-12 rounded-xl bg-slate-500/10 p-1 flex gap-1 mb-1 border border-card">
-                                <div class="w-1/3 h-full rounded bg-card flex flex-col justify-center p-0.5">
-                                    <div class="w-full h-2.5 rounded-l-md bg-primary"></div>
+                                <div class="w-2/5 h-full rounded bg-card flex flex-col justify-center pr-1">
+                                    <div class="w-full h-3 rounded-r-full bg-primary"></div>
                                 </div>
                                 <div class="flex-1 h-full rounded bg-card"></div>
                             </div>
-                            <span class="text-[11px] font-bold text-title-custom group-[.active]:text-primary">Curva Lateral</span>
+                            <span class="text-[11px] font-bold text-title-custom group-[.active]:text-primary">Pestaña Lateral</span>
                         </button>
 
                         <button type="button" class="sidebar-active-btn p-2 rounded-2xl border-2 hover:border-primary/60 transition-all text-center group focus:outline-none cursor-pointer" data-sidebar-active-style="rounded-all">
                             <div class="w-full h-12 rounded-xl bg-slate-500/10 p-1 flex gap-1 mb-1 border border-card">
-                                <div class="w-1/3 h-full rounded bg-card flex flex-col justify-center p-0.5">
-                                    <div class="w-full h-2.5 rounded-md bg-primary"></div>
+                                <div class="w-2/5 h-full rounded bg-card flex flex-col justify-center px-1">
+                                    <div class="w-full h-3 rounded-md bg-primary/20 border border-primary/50"></div>
                                 </div>
                                 <div class="flex-1 h-full rounded bg-card"></div>
                             </div>
-                            <span class="text-[11px] font-bold text-title-custom group-[.active]:text-primary">Rectángulo Suave</span>
+                            <span class="text-[11px] font-bold text-title-custom group-[.active]:text-primary">Tarjeta Suave</span>
                         </button>
 
                         <button type="button" class="sidebar-active-btn p-2 rounded-2xl border-2 hover:border-primary/60 transition-all text-center group focus:outline-none cursor-pointer" data-sidebar-active-style="bordered">
                             <div class="w-full h-12 rounded-xl bg-slate-500/10 p-1 flex gap-1 mb-1 border border-card">
-                                <div class="w-1/3 h-full rounded bg-card flex flex-col justify-center p-0.5">
-                                    <div class="w-full h-2.5 rounded-l-full bg-primary"></div>
+                                <div class="w-2/5 h-full rounded bg-card flex flex-col justify-center px-1">
+                                    <div class="w-full h-3 rounded-r bg-primary/10 border-l-[3px] border-primary"></div>
                                 </div>
                                 <div class="flex-1 h-full rounded bg-card"></div>
                             </div>
-                            <span class="text-[11px] font-bold text-title-custom group-[.active]:text-primary">Gota Lateral</span>
+                            <span class="text-[11px] font-bold text-title-custom group-[.active]:text-primary">Barra Lateral</span>
                         </button>
 
                         <button type="button" class="sidebar-active-btn p-2 rounded-2xl border-2 hover:border-primary/60 transition-all text-center group focus:outline-none cursor-pointer" data-sidebar-active-style="pill">
                             <div class="w-full h-12 rounded-xl bg-slate-500/10 p-1 flex gap-1 mb-1 border border-card">
-                                <div class="w-1/3 h-full rounded bg-card flex flex-col justify-center p-0.5">
-                                    <div class="w-full h-2.5 rounded-full bg-primary"></div>
+                                <div class="w-2/5 h-full rounded bg-card flex flex-col justify-center px-1">
+                                    <div class="w-full h-3 rounded-full bg-primary"></div>
                                 </div>
                                 <div class="flex-1 h-full rounded bg-card"></div>
                             </div>
-                            <span class="text-[11px] font-bold text-title-custom group-[.active]:text-primary">Píldora Redonda</span>
+                            <span class="text-[11px] font-bold text-title-custom group-[.active]:text-primary">Píldora Flotante</span>
                         </button>
                     </div>
                 </div>

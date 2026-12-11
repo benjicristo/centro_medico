@@ -1,26 +1,331 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}Sin Conexión - Centro Médico{% endblock %}
+{% block title %}Sin conexión a internet - Centro Médico{% endblock %}
+{% block breadcrumb %}Sin Conexión{% endblock %}
+{% block welcome_banner %}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .offline-card {
+        max-width: 520px;
+        width: 100%;
+        padding: 36px 28px 28px;
+        text-align: center;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .illustration-wrapper {
+        width: 100%;
+        max-width: 360px;
+        margin: 0 auto 18px;
+        position: relative;
+    }
+
+    svg.scene {
+        width: 100%;
+        height: auto;
+        display: block;
+        overflow: visible;
+    }
+
+    .wifi-wave {
+        fill: none;
+        stroke: #cbd5e1;
+        stroke-width: 12;
+        stroke-linecap: round;
+        transition: stroke 0.4s ease, opacity 0.4s ease;
+    }
+
+    :root[data-mode="dark"] .wifi-wave {
+        stroke: #334155;
+    }
+
+    .state-offline .wifi-wave-1 { animation: wifiPulseOffline 2.8s infinite ease-in-out 0s; }
+    .state-offline .wifi-wave-2 { animation: wifiPulseOffline 2.8s infinite ease-in-out 0.35s; }
+    .state-offline .wifi-wave-3 { animation: wifiPulseOffline 2.8s infinite ease-in-out 0.7s; }
+
+    @keyframes wifiPulseOffline {
+        0%, 100% { opacity: 0.55; }
+        50% { opacity: 1; }
+    }
+
+    .state-retrying .wifi-wave { stroke: var(--primary, #0f766e); }
+    .state-retrying .wifi-wave-1 { animation: wifiPulseSearch 1.2s infinite ease-in-out 0s; }
+    .state-retrying .wifi-wave-2 { animation: wifiPulseSearch 1.2s infinite ease-in-out 0.2s; }
+    .state-retrying .wifi-wave-3 { animation: wifiPulseSearch 1.2s infinite ease-in-out 0.4s; }
+
+    @keyframes wifiPulseSearch {
+        0%, 100% { opacity: 0.2; }
+        50% { opacity: 1; }
+    }
+
+    .state-online .wifi-wave {
+        stroke: #10b981;
+        opacity: 1;
+        animation: none;
+    }
+
+    .wifi-cracks {
+        stroke: var(--card-bg, #ffffff);
+        transition: opacity 0.35s ease;
+    }
+    .state-online .wifi-cracks { opacity: 0; }
+
+    .head-group {
+        transform-origin: 158px 168px;
+        animation: headThink 4.5s infinite ease-in-out;
+    }
+    .state-online .head-group {
+        animation: headHappy 2.5s infinite ease-in-out;
+    }
+
+    @keyframes headThink {
+        0%, 100% { transform: rotate(0deg) translateY(0px); }
+        40% { transform: rotate(-2.5deg) translateY(1px); }
+        75% { transform: rotate(1.5deg) translateY(0px); }
+    }
+
+    @keyframes headHappy {
+        0%, 100% { transform: translateY(0px); }
+        50% { transform: translateY(-2.5px); }
+    }
+
+    .eye-blink {
+        transform-origin: center;
+        transform-box: fill-box;
+        animation: blinkEyes 4.2s infinite;
+    }
+
+    @keyframes blinkEyes {
+        0%, 92%, 100% { transform: scaleY(1); }
+        95% { transform: scaleY(0.1); }
+    }
+
+    .hand-group {
+        transform-origin: 155px 228px;
+        animation: handTap 2.4s infinite ease-in-out;
+    }
+
+    @keyframes handTap {
+        0%, 100% { transform: translateY(0px) rotate(0deg); }
+        25% { transform: translateY(-2px) rotate(-1.5deg); }
+        50% { transform: translateY(0px) rotate(0deg); }
+        75% { transform: translateY(-1.5px) rotate(-1deg); }
+    }
+
+    .laptop-glow {
+        animation: screenGlow 3s infinite ease-in-out;
+    }
+
+    @keyframes screenGlow {
+        0%, 100% { opacity: 0.25; }
+        50% { opacity: 0.65; }
+    }
+
+    .status-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 14px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+        background-color: rgba(239, 68, 90, 0.12);
+        color: #ef445a;
+        margin-bottom: 12px;
+        transition: all 0.3s ease;
+    }
+
+    .status-badge.retrying {
+        background-color: var(--primary-rgba, rgba(15, 118, 110, 0.14));
+        color: var(--primary, #0f766e);
+    }
+
+    .status-badge.online {
+        background-color: rgba(16, 185, 129, 0.14);
+        color: #10b981;
+    }
+
+    .status-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background-color: currentColor;
+        animation: dotPulse 1.5s infinite;
+    }
+
+    @keyframes dotPulse {
+        0%, 100% { transform: scale(1); opacity: 1; }
+        50% { transform: scale(1.35); opacity: 0.5; }
+    }
+
+    .offline-spinner {
+        width: 15px;
+        height: 15px;
+        border: 2.5px solid rgba(255, 255, 255, 0.35);
+        border-top-color: #ffffff;
+        border-radius: 50%;
+        animation: offlineSpin 0.75s linear infinite;
+        display: none;
+    }
+
+    .btn-retry.loading .offline-spinner {
+        display: inline-block;
+    }
+
+    @keyframes offlineSpin {
+        to { transform: rotate(360deg); }
+    }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="min-h-[60vh] flex flex-col items-center justify-center text-center p-6 space-y-6">
-    <div class="w-20 h-20 rounded-full bg-rose-500/10 flex items-center justify-center text-rose-500 text-3xl border border-rose-500/10 animate-pulse">
-        <i class="fa-solid fa-wifi-slash"></i>
-    </div>
-    <div class="space-y-2 max-w-md">
-        <h2 class="text-2xl font-black text-title-custom m-0">Sin Conexión a Internet</h2>
-        <p class="text-sm text-subtitle-custom m-0 mt-2 leading-relaxed">
-            El sistema requiere de una conexión activa a Internet para conectarse con la Base de Datos central en tiempo real.
+<div class="min-h-[75vh] flex items-center justify-center p-4">
+    <main class="offline-card state-offline rounded-[28px] bg-card border border-card shadow-lg transition-all duration-300" id="cardContainer">
+        <div class="illustration-wrapper">
+            <svg class="scene" viewBox="0 0 400 280" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Ilustración de persona con audífonos frente a una laptop sin señal Wi-Fi">
+                <g id="wifiGroup">
+                    <path class="wifi-wave wifi-wave-3" d="M 205 95 A 95 95 0 0 1 335 95" />
+                    <path class="wifi-wave wifi-wave-2" d="M 225 117 A 65 65 0 0 1 315 117" />
+                    <path class="wifi-wave wifi-wave-1" d="M 245 139 A 35 35 0 0 1 295 139" />
+                    <g class="wifi-cracks" stroke-width="3.5" stroke-linecap="round">
+                        <polyline points="268,75 273,82 267,89" fill="none" />
+                        <polyline points="274,100 269,107 275,113" fill="none" />
+                        <line x1="268" y1="126" x2="273" y2="135" />
+                    </g>
+                </g>
+
+                <g class="head-group">
+                    <circle cx="136" cy="112" r="16" fill="#14161f" />
+                    <circle cx="132" cy="130" r="14" fill="#14161f" />
+                    <circle cx="148" cy="96" r="18" fill="#14161f" />
+                    <circle cx="168" cy="94" r="18" fill="#14161f" />
+                    <circle cx="185" cy="106" r="16" fill="#14161f" />
+
+                    <path d="M 136 122 C 134 78, 194 78, 192 122" fill="none" stroke="#ef445a" stroke-width="4" stroke-linecap="round" />
+                    <path d="M 142 89 C 156 81, 174 81, 186 90" fill="none" stroke="#c92a40" stroke-width="5.5" stroke-linecap="round" />
+
+                    <path d="M 150 148 L 150 176 L 175 176 L 175 148 Z" fill="#f3b5a0" />
+                    <path d="M 150 152 Q 163 160 175 152 L 175 162 Q 162 167 150 160 Z" fill="#e09c85" opacity="0.6" />
+
+                    <path d="M 142 114 C 142 98, 186 98, 186 116 L 186 134 C 186 151, 174 159, 163 159 C 151 159, 142 150, 142 134 Z" fill="#f3b5a0" />
+
+                    <path d="M 140 120 C 138 102, 152 92, 166 94 C 178 95, 189 104, 188 120 C 184 114, 178 111, 174 114 C 169 119, 160 123, 149 122 C 144 122, 142 121, 140 120 Z" fill="#14161f" />
+
+                    <path id="browLeft" d="M 155 119 Q 160 116 164 118" fill="none" stroke="#14161f" stroke-width="2.4" stroke-linecap="round" />
+                    <path id="browRight" d="M 173 118 Q 178 116 182 119" fill="none" stroke="#14161f" stroke-width="2.4" stroke-linecap="round" />
+
+                    <circle class="eye-blink" cx="161" cy="125" r="2.3" fill="#14161f" />
+                    <circle class="eye-blink" cx="177" cy="125" r="2.3" fill="#14161f" />
+
+                    <path d="M 170 124 L 173 133 L 168 134" fill="none" stroke="#14161f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                    <path id="mouthExpr" d="M 164 143 Q 168 140 172 143" fill="none" stroke="#14161f" stroke-width="2.2" stroke-linecap="round" />
+
+                    <rect x="184" y="121" width="9" height="18" rx="4.5" fill="#ef445a" />
+                    <circle cx="141" cy="130" r="11" fill="#ef445a" />
+                    <circle cx="141" cy="130" r="4.5" fill="#c92a40" />
+
+                    <path d="M 141 139 Q 147 148 158 147" fill="none" stroke="#f3b5a0" stroke-width="2.5" stroke-linecap="round" />
+                    <rect x="155" y="143" width="11" height="7" rx="3.5" transform="rotate(-12 160 146)" fill="#ef445a" />
+                </g>
+
+                <path d="M 86 244 C 90 190, 114 166, 150 166 L 175 166 C 210 166, 224 190, 232 244 Z" fill="#36c5f8" />
+                <polygon points="148,166 162,188 176,166" fill="#f3b5a0" />
+                <path d="M 116 205 L 114 233 L 160 233" fill="none" stroke="#189fd1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+
+                <g class="hand-group">
+                    <path d="M 156 226 C 162 222, 174 222, 182 227 L 194 237 C 197 240, 195 244, 191 244 L 156 244 Z" fill="#f3b5a0" />
+                    <line x1="176" y1="232" x2="185" y2="242" stroke="#14161f" stroke-width="1.6" stroke-linecap="round" />
+                    <line x1="181" y1="229" x2="190" y2="240" stroke="#14161f" stroke-width="1.6" stroke-linecap="round" />
+                </g>
+
+                <rect x="190" y="238" width="42" height="6" rx="2" fill="#386bf6" />
+                <polygon class="laptop-glow" points="224,244 242,182 332,182 314,244" fill="#93c5fd" />
+                <polygon points="224,244 242,182 336,182 318,244" fill="#386bf6" />
+                <line x1="224" y1="244" x2="242" y2="182" stroke="#7ea6ff" stroke-width="2" />
+                <rect x="76" y="244" width="256" height="7" rx="3.5" fill="#161822" />
+            </svg>
+        </div>
+
+        <div class="status-badge" id="statusBadge">
+            <span class="status-dot"></span>
+            <span id="statusText">Sin conexión</span>
+        </div>
+
+        <h1 id="mainTitle" class="text-xl md:text-2xl font-black text-title-custom mb-2">Sin conexión a internet</h1>
+        <p class="text-sm text-subtitle-custom max-w-sm mx-auto mb-6 leading-relaxed" id="mainDesc">
+            No pudimos establecer conexión con la red. Verifica tu Wi-Fi o tus datos móviles e inténtalo de nuevo.
         </p>
-        <p class="text-xs text-muted-custom m-0 mt-1 leading-relaxed">
-            Las funciones que requieren consultas o inserciones en la base de datos están temporalmente deshabilitadas. Puedes volver a intentar la conexión presionando el botón de abajo.
-        </p>
-    </div>
-    <div>
-        <button type="button" onclick="window.location.reload();" class="btn btn-primary px-5 py-3 rounded-xl text-xs font-bold uppercase tracking-wider shadow-md shadow-teal-500/10 flex items-center gap-2 m-auto border-0">
-            <i class="fa-solid fa-rotate-right"></i> Reintentar Conexión
+
+        <button class="btn-retry btn btn-primary px-6 py-3 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 border-0 cursor-pointer" id="retryBtn" type="button">
+            <span class="offline-spinner"></span>
+            <span id="btnLabel">Reintentar conexión</span>
         </button>
-    </div>
+    </main>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const cardContainer = document.getElementById('cardContainer');
+    const statusBadge = document.getElementById('statusBadge');
+    const statusText = document.getElementById('statusText');
+    const mainTitle = document.getElementById('mainTitle');
+    const mainDesc = document.getElementById('mainDesc');
+    const retryBtn = document.getElementById('retryBtn');
+    const btnLabel = document.getElementById('btnLabel');
+    const browLeft = document.getElementById('browLeft');
+    const browRight = document.getElementById('browRight');
+    const mouthExpr = document.getElementById('mouthExpr');
+
+    function setOfflineState() {
+        cardContainer.className = 'offline-card state-offline rounded-[28px] bg-card border border-card shadow-lg transition-all duration-300';
+        statusBadge.className = 'status-badge';
+        statusText.textContent = 'Sin conexión';
+        mainTitle.textContent = 'Sin conexión a internet';
+        mainDesc.textContent = 'No pudimos establecer conexión con la red. Verifica tu Wi-Fi o tus datos móviles e inténtalo de nuevo.';
+        btnLabel.textContent = 'Reintentar conexión';
+        retryBtn.disabled = false;
+        retryBtn.classList.remove('loading');
+        browLeft.setAttribute('d', 'M 155 119 Q 160 116 164 118');
+        browRight.setAttribute('d', 'M 173 118 Q 178 116 182 119');
+        mouthExpr.setAttribute('d', 'M 164 143 Q 168 140 172 143');
+    }
+
+    function setRetryingState() {
+        cardContainer.className = 'offline-card state-retrying rounded-[28px] bg-card border border-card shadow-lg transition-all duration-300';
+        statusBadge.className = 'status-badge retrying';
+        statusText.textContent = 'Buscando red...';
+        btnLabel.textContent = 'Conectando...';
+        retryBtn.disabled = true;
+        retryBtn.classList.add('loading');
+    }
+
+    function setOnlineState() {
+        cardContainer.className = 'offline-card state-online rounded-[28px] bg-card border border-card shadow-lg transition-all duration-300';
+        statusBadge.className = 'status-badge online';
+        statusText.textContent = 'Conectado';
+        mainTitle.textContent = '¡Conexión restablecida!';
+        mainDesc.textContent = 'Ya vuelves a estar en línea. Recargando el sistema...';
+        btnLabel.textContent = 'Recargando...';
+        retryBtn.disabled = true;
+        retryBtn.classList.add('loading');
+        browLeft.setAttribute('d', 'M 155 117 Q 160 115 164 117');
+        browRight.setAttribute('d', 'M 173 117 Q 178 115 182 117');
+        mouthExpr.setAttribute('d', 'M 163 141 Q 168 146 173 141');
+        setTimeout(() => window.location.reload(), 650);
+    }
+
+    retryBtn.addEventListener('click', () => {
+        setRetryingState();
+        fetch(window.location.href, { method: 'HEAD', cache: 'no-store' })
+            .then(() => setOnlineState())
+            .catch(() => setTimeout(setOfflineState, 600));
+    });
+
+    window.addEventListener('online', setOnlineState);
+    window.addEventListener('offline', setOfflineState);
+</script>
 {% endblock %}

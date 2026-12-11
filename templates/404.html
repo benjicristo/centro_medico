@@ -8,11 +8,11 @@
     <title>Página No Encontrada (404) | Centro Médico Escobar</title>
     <meta name="robots" content="noindex, nofollow">
 
-    <!-- PWA & FAVICON -->
+    <!-- Icono y color del navegador -->
     <link rel="icon" type="image/png" href="{% static 'img/icono.png' %}">
     <meta name="theme-color" content="#0f766e">
 
-    <!-- TAILWIND CSS -->
+    <!-- Configuración de estilos -->
     <script>
         window.tailwind = window.tailwind || {};
         tailwind.config = {
@@ -36,13 +36,13 @@
     <link href="{% static 'vendor/fontawesome/css/all.min.css' %}" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
 
-    <!-- ESTILOS VECTORIALES ADOBE ILLUSTRATOR -->
+    <!-- Hoja de estilos principal -->
     <link rel="stylesheet" href="{% static 'web/css/estilos.css' %}?v=13.0.0">
 </head>
 
 <body class="bg-white text-[#0a192f] antialiased min-h-screen flex flex-col justify-between">
 
-    <!-- LIENZO DE FONDO GEMINI CON REPULSIÓN CROMÁTICA -->
+    <!-- Fondo animado -->
     <canvas id="medical-3d-canvas" aria-hidden="true"></canvas>
 
     <!-- CAPA DE CONTENIDOS -->
@@ -72,18 +72,18 @@
             <div class="ai-card max-w-xl w-full p-8 sm:p-10 bg-white relative text-center">
                 <div class="card-accent-bar-pink"></div>
                 
-                <!-- Nodos Bézier en las esquinas -->
+                <!-- Esquinas decorativas -->
                 <span class="ai-node ai-node-tl"></span>
                 <span class="ai-node ai-node-tr"></span>
                 <span class="ai-node ai-node-bl"></span>
                 <span class="ai-node ai-node-br"></span>
 
-                <!-- Cabecera Técnica del Artboard -->
+                <!-- Encabezado de tarjeta -->
                 <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-6 mt-1">
                     <div class="flex items-center gap-2">
                         <span class="w-2.5 h-2.5 rounded-full bg-[#ff1493] animate-pulse"></span>
                         <span class="text-[11px] font-mono font-bold uppercase tracking-widest text-[#0a192f]">
-                            CME-ARTBOARD // DIAGNÓSTICO 404
+                            CENTRO MÉDICO ESCOBAR · ERROR 404
                         </span>
                     </div>
                     <span class="px-2.5 py-0.5 rounded-md bg-pink-100 border border-[#ff1493] text-[10px] font-extrabold text-[#be185d] font-mono">
@@ -91,10 +91,10 @@
                     </span>
                 </div>
 
-                <!-- Ilustración Vectorial Médica en SVG con Color -->
+                <!-- Ilustración 404 -->
                 <div class="bg-gradient-to-b from-slate-50 to-pink-50/30 rounded-xl border border-dashed border-pink-300 p-6 mb-6 flex items-center justify-center">
                     <svg viewBox="0 0 360 180" class="w-full h-auto max-h-[170px]" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <!-- Guías técnicas -->
+                        <!-- Líneas de guía -->
                         <line x1="0" y1="45" x2="360" y2="45" stroke="#e2e8f0" stroke-dasharray="4 4"/>
                         <line x1="0" y1="90" x2="360" y2="90" stroke="#e2e8f0" stroke-dasharray="4 4"/>
                         <line x1="0" y1="135" x2="360" y2="135" stroke="#e2e8f0" stroke-dasharray="4 4"/>
@@ -108,19 +108,19 @@
                         <!-- Cruz médica -->
                         <path d="M168 62H192V78H208V102H192V118H168V102H152V78H168V62Z" fill="#0f766e" fill-opacity="0.18" stroke="#0f766e" stroke-width="2"/>
 
-                        <!-- Trazo ECG alterado / 404 con nodos Bézier -->
+                        <!-- Trazo de pulso cardíaco -->
                         <path d="M20 90 H90 L105 60 L120 120 L135 45 L150 135 L165 90 H200 L215 50 L230 130 L245 90 H340" stroke="#0a192f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
                         <path d="M120 120 L135 45 L150 135" stroke="#ff1493" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
 
-                        <!-- Nodos de anclaje de Illustrator sobre la gráfica -->
+                        <!-- Puntos de referencia -->
                         <rect x="131" y="41" width="8" height="8" fill="#ffffff" stroke="#ff1493" stroke-width="2"/>
                         <rect x="146" y="131" width="8" height="8" fill="#ffffff" stroke="#0a192f" stroke-width="2"/>
                         <circle cx="180" cy="90" r="4" fill="#ff1493"/>
 
-                        <!-- Texto técnico "404" integrado -->
+                        <!-- Etiqueta 404 -->
                         <rect x="140" y="14" width="80" height="24" rx="5" fill="#0a192f"/>
                         <circle cx="150" cy="26" r="3" fill="#ff1493"/>
-                        <text x="160" y="30" fill="#ffffff" font-size="10.5" font-family="monospace" font-weight="bold">CODE: 404</text>
+                        <text x="160" y="30" fill="#ffffff" font-size="10.5" font-family="monospace" font-weight="bold">ERROR 404</text>
                     </svg>
                 </div>
 
@@ -161,7 +161,7 @@
 
     </div>
 
-    <!-- SCRIPT DEL MOTOR DE REPULSIÓN GEMINI -->
+    <!-- Animación de fondo -->
     <script src="{% static 'web/js/medical-3d.js' %}" defer></script>
 </body>
 

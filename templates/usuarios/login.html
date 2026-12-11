@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Acceso al Sistema - {{ clinica_actual.nombre|default:"Centro Médico Escóbar" }}</title>
 
-    <!-- Meta PWA -->
+    <!-- Iconos y manifiesto -->
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#0f766e">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -14,7 +14,7 @@
     <link rel="icon" type="image/png" href="{% static 'img/icono.png' %}">
     <link rel="apple-touch-icon" href="{% static 'img/icono.png' %}">
 
-    <!-- Tailwind Config -->
+    <!-- Configuración de colores -->
     <script>
         window.tailwind = window.tailwind || {};
         tailwind.config = {
@@ -37,8 +37,8 @@
     <link rel="stylesheet" href="{% static 'vendor/fontawesome/css/all.min.css' %}">
     <link rel="stylesheet" href="{% static 'css/fonts.css' %}">
     <link rel="stylesheet" href="{% static 'css/themes.css' %}?v=3.1.0">
-    <link rel="stylesheet" href="{% static 'css/base.css' %}?v=3.2.0">
-    <link rel="stylesheet" href="{% static 'css/login.css' %}?v=1.0.0">
+    <link rel="stylesheet" href="{% static 'css/base.css' %}?v=4.2.0">
+    <link rel="stylesheet" href="{% static 'css/login.css' %}?v=1.1.0">
 
     <!-- Detección Temprana de Tema (evita parpadeo al cargar) -->
     <script>
@@ -151,7 +151,7 @@
                     <button id="pwa-install-btn"
                             type="button"
                             class="pwa-install-trigger hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-extrabold uppercase tracking-wider border-0 transition-colors cursor-pointer"
-                            title="Instalar Aplicación PWA">
+                            title="Instalar aplicación">
                         <i class="fa-solid fa-mobile-screen-button text-xs"></i>
                         <span>Instalar App</span>
                     </button>
@@ -168,7 +168,7 @@
                         </p>
                     </div>
 
-                    <!-- Mensajes del Servidor (Django Messages) -->
+                    <!-- Mensajes de alerta -->
                     {% if messages %}
                         <div class="space-y-2" role="alert">
                             {% for message in messages %}

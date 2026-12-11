@@ -24,12 +24,48 @@
             </a>
         </div>
 
-        <!-- Apartado Directo: AGENDA MÉDICA (CNS Sucre Style) -->
-        <div class="sidebar-item">
-            <a class="sidebar-link m3-nav-item flex items-center gap-3 px-4 py-3 text-sm font-bold transition-all duration-200 whitespace-nowrap" href="{% url 'agenda_hub' %}">
-                <i class="fa-solid fa-calendar-check text-base text-primary"></i>
-                <span>Agenda Médica</span>
-            </a>
+        <!-- Categoría Desplegable: INSTALACIONES (Solo ADMIN) -->
+        {% if user.role == 'ADMIN' or user.is_superuser %}
+        <div class="sidebar-dropdown">
+            <button type="button" class="sidebar-dropdown-toggle w-full flex items-center justify-between sidebar-link m3-nav-item px-4 py-3 text-sm font-bold transition-all duration-200 whitespace-nowrap" 
+                    data-bs-toggle="collapse" data-bs-target="#menu-clinica" aria-expanded="false">
+                <span class="flex items-center gap-3 truncate">
+                    <i class="fa-solid fa-hospital text-base"></i>
+                    <span>Instalaciones</span>
+                </span>
+                <i class="fa-solid fa-chevron-down text-[10px] transition-transform duration-200 arrow-icon"></i>
+            </button>
+            <div id="menu-clinica" class="collapse px-1 mt-1 space-y-1 border-l-2 border-primary/20 ml-3.5">
+                <a href="/clinica/sedes/" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Sedes y Clínicas">
+                    <i class="fa-solid fa-building-circle-check mr-1.5"></i> Sedes y Clínicas
+                </a>
+                <a href="/clinica/consultorios/" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Consultorios">
+                    <i class="fa-solid fa-door-open mr-1.5"></i> Consultorios
+                </a>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Categoría Desplegable: AGENDA MÉDICA -->
+        <div class="sidebar-dropdown">
+            <button type="button" class="sidebar-dropdown-toggle w-full flex items-center justify-between sidebar-link m3-nav-item px-4 py-3 text-sm font-bold transition-all duration-200 whitespace-nowrap"
+                    data-bs-toggle="collapse" data-bs-target="#menu-agenda" aria-expanded="false">
+                <span class="flex items-center gap-3 truncate">
+                    <i class="fa-solid fa-calendar-check text-base"></i>
+                    <span>Agenda Médica</span>
+                </span>
+                <i class="fa-solid fa-chevron-down text-[10px] transition-transform duration-200 arrow-icon"></i>
+            </button>
+            <div id="menu-agenda" class="collapse px-1 mt-1 space-y-1 border-l-2 border-primary/20 ml-3.5">
+                <a href="{% url 'agenda_hub' %}" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Agenda y Emisión de Fichas">
+                    <i class="fa-solid fa-ticket mr-1.5"></i> Agenda y Emisión
+                </a>
+                {% if user.role != 'PACIENTE' %}
+                <a href="{% url 'sala_espera' %}" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Sala de Espera de Hoy">
+                    <i class="fa-solid fa-tv mr-1.5"></i> Sala de Espera de Hoy
+                </a>
+                {% endif %}
+            </div>
         </div>
 
         <!-- Categoría Desplegable: PERSONAL Y PACIENTES -->
@@ -50,35 +86,13 @@
                 </a>
                 {% endif %}
                 <a href="{% url 'gestion_pacientes' %}" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Pacientes">
-                    <i class="fa-solid fa-hospital-user mr-1.5 text-primary"></i> Pacientes
+                    <i class="fa-solid fa-hospital-user mr-1.5"></i> Pacientes
                 </a>
                 {% if user.role == 'ADMIN' or user.is_superuser %}
                 <a href="/usuarios/roles/" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Roles y Accesos">
                     <i class="fa-solid fa-shield-halved mr-1.5"></i> Roles y Accesos
                 </a>
                 {% endif %}
-            </div>
-        </div>
-        {% endif %}
-
-        <!-- Categoría Desplegable: INSTALACIONES (Solo ADMIN) -->
-        {% if user.role == 'ADMIN' or user.is_superuser %}
-        <div class="sidebar-dropdown">
-            <button type="button" class="sidebar-dropdown-toggle w-full flex items-center justify-between sidebar-link m3-nav-item px-4 py-3 text-sm font-bold transition-all duration-200 whitespace-nowrap" 
-                    data-bs-toggle="collapse" data-bs-target="#menu-clinica" aria-expanded="false">
-                <span class="flex items-center gap-3 truncate">
-                    <i class="fa-solid fa-hospital text-base"></i>
-                    <span>Instalaciones</span>
-                </span>
-                <i class="fa-solid fa-chevron-down text-[10px] transition-transform duration-200 arrow-icon"></i>
-            </button>
-            <div id="menu-clinica" class="collapse px-1 mt-1 space-y-1 border-l-2 border-primary/20 ml-3.5">
-                <a href="/clinica/sedes/" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Sedes y Clínicas">
-                    <i class="fa-solid fa-building-circle-check mr-1.5"></i> Sedes y Clínicas
-                </a>
-                <a href="/clinica/consultorios/" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Consultorios">
-                    <i class="fa-solid fa-door-open mr-1.5"></i> Consultorios
-                </a>
             </div>
         </div>
         {% endif %}
@@ -103,43 +117,6 @@
                 </a>
                 <a href="{% url 'medico_especialidades' %}" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Especialidades">
                     <i class="fa-solid fa-stethoscope mr-1.5"></i> Especialidades
-                </a>
-            </div>
-        </div>
-        {% endif %}
-
-        <!-- Categoría Desplegable: AJUSTES PERSONALES (Todos los Roles y Pacientes) -->
-        {% if user.is_authenticated %}
-        <div class="sidebar-dropdown">
-            <button type="button" class="sidebar-dropdown-toggle w-full flex items-center justify-between sidebar-link m3-nav-item px-4 py-3 text-sm font-bold transition-all duration-200 whitespace-nowrap" 
-                    data-bs-toggle="collapse" data-bs-target="#menu-ajustes" aria-expanded="false">
-                <span class="flex items-center gap-3 truncate">
-                    <i class="fa-solid fa-gears text-base"></i>
-                    <span>Ajustes</span>
-                </span>
-                <i class="fa-solid fa-chevron-down text-[10px] transition-transform duration-200 arrow-icon"></i>
-            </button>
-            <div id="menu-ajustes" class="collapse px-1 mt-1 space-y-1 border-l-2 border-primary/20 ml-3.5">
-                <a href="{% url 'mi_perfil' %}" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Mi Perfil">
-                    <i class="fa-solid fa-id-card mr-1.5"></i> Mi Perfil
-                </a>
-                <a href="{% url 'configuracion_diseno' %}" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Apariencia Visual">
-                    <i class="fa-solid fa-palette mr-1.5"></i> Apariencia Visual
-                </a>
-                <a href="{% url 'configuracion_mantenimiento' %}" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Optimización del Sistema">
-                    <i class="fa-solid fa-broom mr-1.5"></i> Optimización
-                </a>
-                <a href="{% url 'ajustes_almacenamiento' %}" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Carpeta de Almacenamiento y Descargas">
-                    <i class="fa-solid fa-folder-open mr-1.5"></i> Almacenamiento
-                </a>
-                <a href="{% url 'ajustes_notificaciones' %}" class="sidebar-sublink flex items-center justify-between py-1.5 pl-2.5 pr-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Notificaciones">
-                    <span><i class="fa-solid fa-bell mr-1.5"></i> Notificaciones</span>
-                    {% if notificaciones_no_leidas > 0 %}
-                    <span id="sidebar-notif-badge" class="px-1.5 py-0.5 rounded-full text-[9px] font-black bg-primary text-white leading-none">{{ notificaciones_no_leidas }}</span>
-                    {% endif %}
-                </a>
-                <a href="{% url 'ajustes_acerca' %}" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Acerca del Sistema">
-                    <i class="fa-solid fa-circle-info mr-1.5"></i> Acerca del Sistema
                 </a>
             </div>
         </div>
@@ -175,9 +152,29 @@
 
     </nav>
 
-    <!-- SECCIÓN DE USUARIO ACTIVO (FOOTER DEL SIDEBAR) -->
+    <!-- BOTÓN INFERIOR DE AJUSTES -->
     {% if user.is_authenticated %}
-    <div class="mt-auto p-4" style="border-top: 1px solid var(--card-border); background-color: var(--bg-main);">
+    <div class="mt-auto px-3 pt-2 pb-1 shrink-0">
+        <div class="sidebar-item">
+            <a href="{% url 'ajustes_hub' %}"
+               data-ajustes-link="true"
+               class="sidebar-link m3-nav-item flex items-center justify-between px-4 py-3 text-sm font-bold transition-all duration-200 whitespace-nowrap no-underline"
+               title="Ajustes">
+                <span class="flex items-center gap-3 truncate">
+                    <i class="fa-solid fa-gears text-base"></i>
+                    <span>Ajustes</span>
+                </span>
+                {% if notificaciones_no_leidas > 0 %}
+                <span id="sidebar-notif-badge" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-white text-primary leading-none shrink-0">
+                    {{ notificaciones_no_leidas }}
+                </span>
+                {% endif %}
+            </a>
+        </div>
+    </div>
+
+    <!-- TARJETA DE USUARIO Y SEDE ACTIVA -->
+    <div class="p-4 pt-2" style="border-top: 1px solid var(--card-border); background-color: var(--bg-main);">
         <div class="flex flex-col gap-2.5 p-3 rounded-2xl transition-all duration-300 hover:scale-[1.01]" style="background-color: var(--card-bg); border: 1px solid var(--card-border); box-shadow: var(--shadow-sm);">
             <!-- Fila Superior: Perfil e Indicador -->
             <div class="flex items-center gap-3">
@@ -196,16 +193,17 @@
                 <!-- Datos del Usuario -->
                 <div class="min-w-0 flex-1">
                     <p class="text-xs font-bold text-title-custom truncate m-0">{{ user.persona.get_nombre_completo|default:user.email|title }}</p>
-                    <p class="text-[10px] font-semibold text-muted-custom truncate m-0">{{ user.get_role_display }}</p>
+                    <p class="text-[10px] font-semibold text-muted-custom truncate m-0">
+                        {% if user.is_superuser %}Superadministrador{% else %}{{ user.get_role_display }}{% endif %}
+                    </p>
                 </div>
             </div>
 
-            <!-- Fila Inferior: Sede / Subsede Activa (Diseño en Dos Micro-filas Limpias) -->
+            <!-- Fila Inferior: Sede / Subsede Activa -->
             <div class="mt-1.5 pt-2 border-t border-slate-100 dark:border-slate-800/50 flex flex-col gap-1.5">
                 <span class="text-[9px] font-black uppercase tracking-wider text-muted-custom">Establecimiento Activo</span>
                 
-                {% if user.role == 'ADMIN' and todas_las_sedes|length > 1 %}
-                    <!-- Selector interactivo para Administradores -->
+                {% if puede_cambiar_sede %}
                     <div class="dropdown">
                         <button class="w-full text-left bg-main hover:bg-slate-500/10 p-2 rounded-xl border border-card flex flex-col gap-1 focus:outline-none dropdown-toggle no-arrow transition-colors" type="button" id="sedeSwitcherDropdown" data-bs-toggle="dropdown" aria-expanded="false">
                             <div class="flex items-center justify-between w-full min-w-0">
@@ -244,7 +242,6 @@
                         </ul>
                     </div>
                 {% else %}
-                    <!-- Etiqueta estática para personal general o si solo hay 1 sede -->
                     <div class="p-2 rounded-xl bg-main border border-card flex flex-col gap-1">
                         <div class="flex items-center gap-1.5 min-w-0">
                             <i class="fa-solid fa-hospital text-primary text-[11px] shrink-0"></i>

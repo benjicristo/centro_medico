@@ -13,7 +13,8 @@ class LogAuditoria(models.Model):
         LOGOUT = 'LOGOUT', 'Cierre de Sesión'
         INTENTO_FALLIDO = 'INTENTO_FALLIDO', 'Intento Fallido'
         BACKUP_EXPORT = 'BACKUP_EXPORT', 'Exportación de Respaldo'
-        BACKUP_IMPORT = 'BACKUP_IMPORT', 'Restauración de Respaldo'
+        BACKUP_IMPORT = 'BACKUP_IMPORT', 'Restauración de Respaldo (histórico)'
+        BACKUP_RESTORE = 'BACKUP_RESTORE', 'Restauración de Respaldo'
 
     id = models.BigAutoField(primary_key=True, db_column='idLogAuditoria')
     usuario = models.ForeignKey(

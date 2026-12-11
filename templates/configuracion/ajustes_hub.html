@@ -1,0 +1,144 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Ajustes - Centro Médico Escóbar{% endblock %}
+{% block breadcrumb %}Ajustes{% endblock %}
+
+{% block hero_icon %}<i class="fa-solid fa-gears"></i>{% endblock %}
+{% block hero_title %}Ajustes{% endblock %}
+{% block hero_subtitle %}Centro de cuenta, apariencia del sistema, avisos e información del establecimiento.{% endblock %}
+
+{% block extra_css %}{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto space-y-6">
+
+    <!-- Tarjeta de Identidad de Cuenta (Acceso directo a Mi Perfil) -->
+    <a href="{% url 'mi_perfil' %}" class="group p-5 sm:p-6 rounded-[24px] bg-card border border-card hover:border-primary/40 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4 no-underline">
+        <div class="flex items-center gap-4 min-w-0">
+            {% if user.persona and user.persona.foto_perfil %}
+                <img src="{{ user.persona.foto_perfil.url }}" alt="Foto de perfil" class="w-14 h-14 rounded-2xl object-cover border border-card shrink-0">
+            {% else %}
+                <div class="w-14 h-14 rounded-2xl bg-primary text-white flex items-center justify-center font-black text-lg shrink-0 shadow-sm">
+                    {% if user.persona %}
+                        {{ user.persona.nombres|slice:":1"|upper }}{{ user.persona.apellido_paterno|slice:":1"|upper }}
+                    {% else %}
+                        {{ user.email|slice:":1"|upper }}
+                    {% endif %}
+                </div>
+            {% endif %}
+
+            <div class="min-w-0 space-y-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <h2 class="text-base sm:text-lg font-black text-title-custom m-0 truncate group-hover:text-primary transition-colors">
+                        {% if user.persona %}{{ user.persona.get_nombre_completo }}{% else %}{{ user.email }}{% endif %}
+                    </h2>
+                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-primary-rgba text-primary border border-primary/20">
+                        {{ user.get_role_display }}
+                    </span>
+                </div>
+                <p class="text-xs text-muted-custom m-0 truncate">
+                    {{ user.email }}{% if clinica_actual %} · {{ clinica_actual.nombre }}{% endif %}
+                </p>
+            </div>
+        </div>
+
+        <span class="px-4 py-2 rounded-xl text-xs font-black bg-slate-500/5 group-hover:bg-primary text-title-custom group-hover:text-white border border-card group-hover:border-primary transition-all inline-flex items-center justify-center gap-2 shrink-0">
+            <i class="fa-solid fa-user-pen"></i>
+            <span>Mi Perfil</span>
+            <i class="fa-solid fa-chevron-right text-[10px]"></i>
+        </span>
+    </a>
+
+    <!-- Grupo 1: Cuenta y Avisos -->
+    <div class="rounded-[24px] bg-card border border-card shadow-sm overflow-hidden">
+        <div class="px-5 py-3 border-b border-card bg-slate-500/5">
+            <span class="text-[11px] font-black uppercase tracking-wider text-muted-custom">Cuenta y Comunicaciones</span>
+        </div>
+
+        <div class="divide-y divide-slate-200/70 dark:divide-slate-800">
+            <a href="{% url 'mi_perfil' %}" class="group px-5 py-4 flex items-center justify-between gap-4 hover:bg-slate-500/5 transition-colors no-underline">
+                <div class="flex items-center gap-3.5 min-w-0">
+                    <span class="w-10 h-10 rounded-xl bg-primary-rgba text-primary flex items-center justify-center text-base shrink-0">
+                        <i class="fa-solid fa-id-card"></i>
+                    </span>
+                    <div class="min-w-0">
+                        <span class="text-sm font-bold text-title-custom block group-hover:text-primary transition-colors">Datos Personales y Seguridad</span>
+                        <span class="text-xs text-muted-custom block truncate">Actualiza tu foto, teléfonos, domicilio, contacto de emergencia o contraseña</span>
+                    </div>
+                </div>
+                <i class="fa-solid fa-chevron-right text-xs text-muted-custom group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0"></i>
+            </a>
+
+            <a href="{% url 'ajustes_notificaciones' %}" class="group px-5 py-4 flex items-center justify-between gap-4 hover:bg-slate-500/5 transition-colors no-underline">
+                <div class="flex items-center gap-3.5 min-w-0">
+                    <span class="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center text-base shrink-0">
+                        <i class="fa-solid fa-bell"></i>
+                    </span>
+                    <div class="min-w-0">
+                        <span class="text-sm font-bold text-title-custom block group-hover:text-primary transition-colors">Notificaciones y Avisos</span>
+                        <span class="text-xs text-muted-custom block truncate">Bandeja de fichas, llamados a consultorio y recordatorios</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2.5 shrink-0">
+                    {% if notificaciones_no_leidas > 0 %}
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-primary text-white">
+                        {{ notificaciones_no_leidas }}
+                    </span>
+                    {% endif %}
+                    <i class="fa-solid fa-chevron-right text-xs text-muted-custom group-hover:text-primary group-hover:translate-x-0.5 transition-all"></i>
+                </div>
+            </a>
+        </div>
+    </div>
+
+    <!-- Grupo 2: Apariencia y Sistema -->
+    <div class="rounded-[24px] bg-card border border-card shadow-sm overflow-hidden">
+        <div class="px-5 py-3 border-b border-card bg-slate-500/5">
+            <span class="text-[11px] font-black uppercase tracking-wider text-muted-custom">Sistema y Dispositivo</span>
+        </div>
+
+        <div class="divide-y divide-slate-200/70 dark:divide-slate-800">
+            <a href="{% url 'configuracion_diseno' %}" class="group px-5 py-4 flex items-center justify-between gap-4 hover:bg-slate-500/5 transition-colors no-underline">
+                <div class="flex items-center gap-3.5 min-w-0">
+                    <span class="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-base shrink-0">
+                        <i class="fa-solid fa-palette"></i>
+                    </span>
+                    <div class="min-w-0">
+                        <span class="text-sm font-bold text-title-custom block group-hover:text-primary transition-colors">Apariencia Visual</span>
+                        <span class="text-xs text-muted-custom block truncate">Tema de color, modo claro u oscuro, menú lateral y escala de lectura</span>
+                    </div>
+                </div>
+                <i class="fa-solid fa-chevron-right text-xs text-muted-custom group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0"></i>
+            </a>
+
+            <a href="{% url 'configuracion_mantenimiento' %}" class="group px-5 py-4 flex items-center justify-between gap-4 hover:bg-slate-500/5 transition-colors no-underline">
+                <div class="flex items-center gap-3.5 min-w-0">
+                    <span class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-base shrink-0">
+                        <i class="fa-solid fa-broom"></i>
+                    </span>
+                    <div class="min-w-0">
+                        <span class="text-sm font-bold text-title-custom block group-hover:text-primary transition-colors">Optimización del Dispositivo</span>
+                        <span class="text-xs text-muted-custom block truncate">Limpia caché temporal del navegador para mantener la aplicación ágil</span>
+                    </div>
+                </div>
+                <i class="fa-solid fa-chevron-right text-xs text-muted-custom group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0"></i>
+            </a>
+
+            <a href="{% url 'ajustes_acerca' %}" class="group px-5 py-4 flex items-center justify-between gap-4 hover:bg-slate-500/5 transition-colors no-underline">
+                <div class="flex items-center gap-3.5 min-w-0">
+                    <span class="w-10 h-10 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center text-base shrink-0">
+                        <i class="fa-solid fa-circle-info"></i>
+                    </span>
+                    <div class="min-w-0">
+                        <span class="text-sm font-bold text-title-custom block group-hover:text-primary transition-colors">Acerca del Sistema</span>
+                        <span class="text-xs text-muted-custom block truncate">Versión del sistema, sede activa, estado de red y soporte</span>
+                    </div>
+                </div>
+                <i class="fa-solid fa-chevron-right text-xs text-muted-custom group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0"></i>
+            </a>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

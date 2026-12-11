@@ -16,6 +16,7 @@ class CentroMedico(models.Model):
     longitud = models.FloatField('Longitud (Coordenada)', blank=True, null=True, db_column='longitud')
     numero_pisos = models.PositiveSmallIntegerField('Número de Pisos / Plantas', default=1, db_column='numeroPisos')
     total_salas = models.PositiveSmallIntegerField('Capacidad Total de Salas / Consultorios', default=10, db_column='totalSalas')
+    fecha_creacion = models.DateField('Fecha de Creación / Fundación', blank=True, null=True, db_column='fechaCreacion')
     es_principal = models.BooleanField('¿Es sede principal?', default=False, db_column='esPrincipal')
     activo = models.BooleanField('Activo', default=True, db_column='activo')
     eliminado = models.BooleanField('¿Eliminado lógicamente?', default=False, db_index=True, db_column='eliminado')
@@ -37,6 +38,80 @@ class CentroMedico(models.Model):
 
     def __str__(self):
         return self.nombre
+
+    def obtener_pisos_estructura(self):
+        """Retorna la estructura de pisos/niveles configurados para el editor 2D y validaciones."""
+        pisos = list(self.pisos_config.all().order_by('numero_piso'))
+        if pisos:
+            return [
+                {
+                    'numero_piso': p.numero_piso,
+                    'nombre': p.nombre or ('Planta Baja' if p.numero_piso == 0 else f'Piso {p.numero_piso}'),
+                    'habilitado': p.habilitado,
+                    'cantidad_salas': p.cantidad_salas,
+                }
+                for p in pisos
+            ]
+        # Fallback compatible para sedes sin configuración detallada
+        n_pisos = max(int(self.numero_pisos or 1), 1)
+        total = max(int(self.total_salas or 1), 1)
+        base, resto = divmod(total, n_pisos)
+        estructura = []
+        for idx in range(n_pisos):
+            estructura.append({
+                'numero_piso': idx,
+                'nombre': 'Planta Baja' if idx == 0 else f'Piso {idx}',
+                'habilitado': True,
+                'cantidad_salas': base + (1 if idx < resto else 0),
+            })
+        return estructura
+
+    def sincronizar_totales_desde_pisos(self, save=True):
+        """Recalcula numero_pisos y total_salas en base a los niveles habilitados."""
+        habilitados = list(self.pisos_config.filter(habilitado=True).order_by('numero_piso'))
+        if not habilitados:
+            return
+        self.numero_pisos = len(habilitados)
+        self.total_salas = max(sum(p.cantidad_salas for p in habilitados), 1)
+        if save:
+            CentroMedico.objects.filter(pk=self.pk).update(
+                numero_pisos=self.numero_pisos,
+                total_salas=self.total_salas,
+            )
+
+
+# Modelo normalizado (3FN) para la estructura de pisos/niveles y salas por piso de cada establecimiento
+class PisoEstablecimiento(models.Model):
+    id = models.BigAutoField(primary_key=True, db_column='idPisoEstablecimiento')
+    centro_medico = models.ForeignKey(
+        CentroMedico,
+        on_delete=models.CASCADE,
+        related_name='pisos_config',
+        verbose_name='Centro Médico',
+        db_column='idCentroMedico',
+    )
+    numero_piso = models.PositiveSmallIntegerField('Número de Piso / Nivel', default=0, db_column='numeroPiso')
+    nombre = models.CharField('Nombre del Nivel', max_length=60, blank=True, db_column='nombre')
+    habilitado = models.BooleanField('¿Habilitado para el establecimiento?', default=True, db_column='habilitado')
+    cantidad_salas = models.PositiveSmallIntegerField('Cantidad de Salas / Habitaciones', default=0, db_column='cantidadSalas')
+
+    class Meta:
+        db_table = 'tblPisoEstablecimiento'
+        verbose_name = 'Piso de Establecimiento'
+        verbose_name_plural = 'Pisos de Establecimientos'
+        unique_together = ('centro_medico', 'numero_piso')
+        ordering = ['centro_medico', 'numero_piso']
+
+    def save(self, *args, **kwargs):
+        if not (self.nombre or '').strip():
+            self.nombre = 'Planta Baja' if self.numero_piso == 0 else f'Piso {self.numero_piso}'
+        if not self.habilitado:
+            self.cantidad_salas = 0
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        estado = f'{self.cantidad_salas} salas' if self.habilitado else 'No habilitado'
+        return f"{self.nombre} ({estado}) - {self.centro_medico.nombre}"
 
 
 # Modelo normalizado (1FN) para los teléfonos de cada centro médico / sede
@@ -132,11 +207,30 @@ class TipoConsultorio(models.Model):
 
 # Modelo para registrar los consultorios médicos y salas físicas
 class Consultorio(models.Model):
+    class Usos(models.TextChoices):
+        CONSULTA = 'CONSULTA', 'Consulta Médica'
+        TRIAJE = 'TRIAJE', 'Triaje / Enfermería'
+        APOYO = 'APOYO', 'Diagnóstico / Procedimientos'
+        COMUN = 'COMUN', 'Área Común / Espera'
+        OTRO = 'OTRO', 'Otro uso'
+
     id = models.BigAutoField(primary_key=True, db_column='idConsultorio')
     centro_medico = models.ForeignKey(CentroMedico, on_delete=models.PROTECT, related_name='consultorios', db_column='idCentroMedico')
     nombre = models.CharField('Nombre / Número de Sala', max_length=100, db_column='nombre')
     piso = models.IntegerField('Piso / Planta', default=1, db_column='piso')
-    tipo = models.ForeignKey(TipoConsultorio, on_delete=models.PROTECT, related_name='consultorios', db_column='idTipoConsultorio', verbose_name='Tipo de Consultorio / Sala')
+    posicion = models.PositiveSmallIntegerField('Posición en el Piso', blank=True, null=True, db_column='posicion')
+    uso_sala = models.CharField('Uso del Ambiente', max_length=20, choices=Usos.choices, default=Usos.CONSULTA, db_column='usoSala')
+    uso_personalizado = models.CharField('Uso personalizado', max_length=80, blank=True, null=True, db_column='usoPersonalizado')
+    equipamiento = models.CharField('Equipamiento / Características', max_length=255, blank=True, null=True, db_column='equipamiento')
+    tipo = models.ForeignKey(
+        TipoConsultorio,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='consultorios',
+        db_column='idTipoConsultorio',
+        verbose_name='Categoría Opcional',
+    )
     activo = models.BooleanField('Activo', default=True, db_column='activo')
     eliminado = models.BooleanField('¿Eliminado lógicamente?', default=False, db_index=True, db_column='eliminado')
     fecha_eliminacion = models.DateTimeField('Fecha y hora de eliminación', blank=True, null=True, db_column='fechaEliminacion')
@@ -147,6 +241,16 @@ class Consultorio(models.Model):
         verbose_name_plural = 'Consultorios / Salas'
         unique_together = ('centro_medico', 'nombre')
         ordering = ['centro_medico', 'piso', 'nombre']
+
+    @property
+    def permite_horarios_medicos(self):
+        return self.uso_sala in (self.Usos.CONSULTA, self.Usos.APOYO)
+
+    @property
+    def uso_display(self):
+        if self.uso_sala == self.Usos.OTRO and self.uso_personalizado:
+            return self.uso_personalizado
+        return self.get_uso_sala_display()
 
     def clean(self):
         super().clean()
@@ -281,6 +385,7 @@ class HorarioMedico(models.Model):
     hora_inicio = models.TimeField('Hora de Inicio', db_column='horaInicio')
     hora_fin = models.TimeField('Hora de Fin', db_column='horaFin')
     duracion_consulta = models.IntegerField('Duración de consulta (minutos)', default=20, db_column='duracionConsulta')
+    receso_minutos = models.IntegerField('Receso entre consultas (minutos)', default=0, db_column='recesoMinutos')
     especialidad = models.ForeignKey(
         'Especialidad',
         on_delete=models.SET_NULL,
@@ -314,6 +419,8 @@ class HorarioMedico(models.Model):
         super().clean()
         if self.duracion_consulta is not None and (self.duracion_consulta < 5 or self.duracion_consulta > 240):
             raise ValidationError({'duracion_consulta': 'La duración de la consulta debe estar entre 5 y 240 minutos.'})
+        if self.receso_minutos is not None and (self.receso_minutos < 0 or self.receso_minutos > 60):
+            raise ValidationError({'receso_minutos': 'El receso entre consultas debe estar entre 0 y 60 minutos.'})
         if self.hora_inicio and self.hora_fin:
             if self.hora_inicio >= self.hora_fin:
                 raise ValidationError('La hora de inicio debe ser estrictamente anterior a la hora de finalización.')
@@ -344,9 +451,12 @@ class HorarioMedico(models.Model):
         min_inicio = self.hora_inicio.hour * 60 + self.hora_inicio.minute
         min_fin = self.hora_fin.hour * 60 + self.hora_fin.minute
         minutos_totales = min_fin - min_inicio
-        if minutos_totales <= 0:
+        if minutos_totales < self.duracion_consulta:
             return 0
-        return minutos_totales // self.duracion_consulta
+        receso = self.receso_minutos if (self.receso_minutos and self.receso_minutos > 0) else 0
+        if receso == 0:
+            return minutos_totales // self.duracion_consulta
+        return 1 + (minutos_totales - self.duracion_consulta) // (self.duracion_consulta + receso)
 
     @property
     def tiempo_total_formateado(self):

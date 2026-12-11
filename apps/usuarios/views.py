@@ -7,7 +7,7 @@ from django.contrib.auth import authenticate, login, logout, update_session_auth
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_POST, require_http_methods
 from django.contrib import messages
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -185,6 +185,94 @@ def mi_perfil(request):
 
 
 @login_required
+@require_POST
+def mi_perfil_actualizar(request):
+    """
+    Permite a cualquier usuario autenticado (Admin, Médico, Enfermería, Recepción o Paciente)
+    actualizar sus propios datos de contacto, domicilio, foto, contacto de emergencia y contraseña,
+    sin alterar su rol, sede ni documento de filiación.
+    """
+    persona = Persona.objects.select_related('user', 'contacto_emergencia').filter(user=request.user).first()
+    if persona is None:
+        messages.error(request, "Tu cuenta no tiene una ficha personal asociada para editar.")
+        return redirect('ajustes_hub')
+
+    tel_1 = (request.POST.get('telefono_principal') or '').strip()[:30]
+    tel_2 = (request.POST.get('telefono_secundario') or '').strip()[:30]
+    depto = (request.POST.get('departamento_residencia') or '').strip()[:50]
+    direccion = (request.POST.get('direccion_residencia') or '').strip()
+
+    ce_nombres = (request.POST.get('ce_nombres') or '').strip()[:100]
+    ce_parentesco = (request.POST.get('ce_parentesco') or '').strip()[:50]
+    ce_telefono = (request.POST.get('ce_telefono') or '').strip()[:30]
+
+    pwd_actual = request.POST.get('password_actual') or ''
+    pwd_nueva = request.POST.get('password_nueva') or ''
+    pwd_confirmar = request.POST.get('password_confirmar') or ''
+
+    foto = request.FILES.get('foto_perfil')
+    if foto:
+        if foto.size > 5 * 1024 * 1024:
+            messages.error(request, "La foto de perfil no debe superar los 5 MB.")
+            return redirect('mi_perfil')
+        if not (foto.content_type or '').startswith('image/'):
+            messages.error(request, "El archivo seleccionado no es una imagen válida.")
+            return redirect('mi_perfil')
+
+    if pwd_nueva or pwd_confirmar or pwd_actual:
+        if not pwd_actual or not request.user.check_password(pwd_actual):
+            messages.error(request, "La contraseña actual es incorrecta.")
+            return redirect('mi_perfil')
+        if len(pwd_nueva) < 8:
+            messages.error(request, "La nueva contraseña debe tener al menos 8 caracteres.")
+            return redirect('mi_perfil')
+        if pwd_nueva != pwd_confirmar:
+            messages.error(request, "La confirmación de la nueva contraseña no coincide.")
+            return redirect('mi_perfil')
+
+    with transaction.atomic():
+        persona.telefono_principal = tel_1 or None
+        persona.telefono_secundario = tel_2 or None
+        persona.departamento_residencia = depto or None
+        persona.direccion_residencia = direccion or None
+        if foto:
+            persona.foto_perfil = foto
+        persona.save()
+
+        if ce_nombres:
+            ce_obj = getattr(persona, 'contacto_emergencia', None)
+            if ce_obj:
+                ce_obj.nombres = ce_nombres
+                ce_obj.parentesco = ce_parentesco or None
+                ce_obj.telefono = ce_telefono or None
+                ce_obj.save()
+            else:
+                ContactoEmergencia.objects.create(
+                    persona=persona,
+                    nombres=ce_nombres,
+                    parentesco=ce_parentesco or None,
+                    telefono=ce_telefono or None,
+                )
+
+        cambio_pwd = False
+        if pwd_nueva:
+            request.user.set_password(pwd_nueva)
+            request.user.save(update_fields=['password'])
+            update_session_auth_hash(request, request.user)
+            cambio_pwd = True
+
+    registrar_log_auditoria(
+        request,
+        accion=LogAuditoria.Acciones.MODIFICACION,
+        modulo='Usuarios - Mi Perfil',
+        descripcion=f"Actualizó sus propios datos de perfil{' y contraseña' if cambio_pwd else ''}",
+        metadatos={'persona_id': persona.id, 'cambio_password': cambio_pwd},
+    )
+    messages.success(request, "Tus datos personales se actualizaron correctamente.")
+    return redirect('mi_perfil')
+
+
+@login_required
 def cambiar_sede(request, sede_id):
     """
     Cambia el contexto de trabajo del usuario estableciendo la sede médica activa en la sesión.
@@ -197,19 +285,33 @@ def cambiar_sede(request, sede_id):
         HttpResponse: Redirección segura a la página previa o al dashboard.
     """
     from apps.clinica.models import CentroMedico
+    from apps.clinica.helpers import es_superadmin_global
+
+    if not es_superadmin_global(request.user):
+        messages.error(request, "No tienes permisos para cambiar de establecimiento. Tu cuenta está vinculada a tu sede asignada.")
+        return redirect('dashboard')
+
     if CentroMedico.objects.filter(id=sede_id, activo=True, eliminado=False).exists():
         request.session['active_sede_id'] = sede_id
+        # Limpiar contexto de paciente seleccionado en Agenda Médica para evitar mezclar datos entre sedes
+        request.session.pop('agenda_paciente_id', None)
         messages.success(request, "Se ha cambiado de centro médico correctamente.")
     else:
         messages.error(request, "El centro médico seleccionado no está disponible.")
 
-    raw_next = request.GET.get('next') or request.META.get('HTTP_REFERER')
+    explicit_next = request.GET.get('next')
+    raw_next = explicit_next or request.META.get('HTTP_REFERER')
     if raw_next and url_has_allowed_host_and_scheme(
         url=raw_next,
         allowed_hosts={request.get_host()},
         require_https=request.is_secure(),
     ):
         next_url = raw_next
+        if not explicit_next and 'paciente_id=' in next_url:
+            from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+            parts = urlsplit(next_url)
+            filtered_qs = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k != 'paciente_id']
+            next_url = urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(filtered_qs), parts.fragment))
     else:
         next_url = 'dashboard'
     return redirect(next_url)
@@ -219,15 +321,22 @@ def cambiar_sede(request, sede_id):
 @requiere_roles(CustomUser.Roles.ADMIN)
 def gestion_usuarios(request):
     """
-    Lista y filtra la nómina de personal médico y administrativo filtrado por sede de trabajo.
-    Soporta visualización de papelera exclusiva para Administradores (?estado=papelera).
+    Lista y filtra la nómina separando claramente Personal de Salud (Médicos, Enfermería,
+    Recepción) de Administradores, respetando el alcance Superadmin vs Admin de Sede.
     """
-    from apps.clinica.models import CentroMedico
+    from apps.clinica.helpers import es_superadmin_global
     clinica_actual = obtener_sede_activa(request)
-    filtro = request.GET.get('sede', 'activa')
+    es_superadmin = es_superadmin_global(request.user)
+
+    filtro = request.GET.get('sede', 'activa') if es_superadmin else 'activa'
     estado = request.GET.get('estado', '')
+    categoria = (request.GET.get('categoria') or 'salud').strip().lower()
+    if categoria not in ('salud', 'admins'):
+        categoria = 'salud'
 
     queryset = Persona.objects.select_related('user', 'centro_medico').exclude(user__role=CustomUser.Roles.PACIENTE)
+    if not es_superadmin and clinica_actual:
+        queryset = queryset.filter(centro_medico=clinica_actual)
 
     # Filtrar según estado (papelera vs operativo)
     if estado == 'papelera' and (request.user.is_superuser or request.user.role == CustomUser.Roles.ADMIN):
@@ -235,31 +344,55 @@ def gestion_usuarios(request):
     else:
         base_filtrada = queryset.filter(user__eliminado=False)
 
-    if filtro == 'activa' and clinica_actual:
-        personas = base_filtrada.filter(centro_medico=clinica_actual)
-    elif filtro == 'sin_asignar':
-        personas = base_filtrada.filter(centro_medico__isnull=True)
-    elif filtro.isdigit():
-        personas = base_filtrada.filter(centro_medico_id=int(filtro))
-    else:
-        personas = base_filtrada.all()
+    # Filtro de sede (solo Superadmin puede cambiar a sin_asignar/todas)
+    def _filtrar_por_sede(qs_in):
+        if filtro == 'activa' and clinica_actual:
+            return qs_in.filter(centro_medico=clinica_actual)
+        if es_superadmin and filtro == 'sin_asignar':
+            return qs_in.filter(centro_medico__isnull=True)
+        if es_superadmin and filtro.isdigit():
+            return qs_in.filter(centro_medico_id=int(filtro))
+        if not es_superadmin and clinica_actual:
+            return qs_in.filter(centro_medico=clinica_actual)
+        return qs_in.all()
 
-    conteos = queryset.aggregate(
-        total_activa=Count('id', filter=Q(centro_medico=clinica_actual, user__eliminado=False)) if clinica_actual else Count('id', filter=Q(pk__isnull=True)),
-        total_sin_asignar=Count('id', filter=Q(centro_medico__isnull=True, user__eliminado=False)),
-        total_todas=Count('id', filter=Q(user__eliminado=False)),
-        total_eliminados=Count('id', filter=Q(user__eliminado=True)),
+    base_sede = _filtrar_por_sede(base_filtrada)
+
+    q_admins = Q(user__role=CustomUser.Roles.ADMIN) | Q(user__is_superuser=True)
+    q_salud = ~q_admins
+
+    if estado == 'papelera':
+        personas = base_sede
+    elif categoria == 'admins':
+        personas = base_sede.filter(q_admins)
+    else:
+        personas = base_sede.filter(q_salud)
+
+    base_activos_sede = _filtrar_por_sede(queryset.filter(user__eliminado=False))
+    total_salud = base_activos_sede.filter(q_salud).count()
+    total_admins = base_activos_sede.filter(q_admins).count()
+
+    base_cat_activos = queryset.filter(user__eliminado=False).filter(q_admins if categoria == 'admins' else q_salud)
+    conteos = base_cat_activos.aggregate(
+        total_activa=Count('id', filter=Q(centro_medico=clinica_actual)) if clinica_actual else Count('id', filter=Q(pk__isnull=True)),
+        total_sin_asignar=Count('id', filter=Q(centro_medico__isnull=True)),
+        total_todas=Count('id'),
     )
     total_activa = conteos['total_activa']
     total_sin_asignar = conteos['total_sin_asignar']
     total_todas = conteos['total_todas']
-    total_eliminados = conteos['total_eliminados']
+    # Papelera estrictamente aislada al filtro/sede actual (nunca mezclar datos de otra sede)
+    total_eliminados = _filtrar_por_sede(queryset.filter(user__eliminado=True)).count()
 
     return render(request, 'usuarios/gestion.html', {
         'personas': personas,
         'filtro_actual': filtro,
         'estado_actual': estado,
+        'categoria_actual': categoria,
+        'es_superadmin': es_superadmin,
         'clinica_actual': clinica_actual,
+        'total_salud': total_salud,
+        'total_admins': total_admins,
         'total_activa': total_activa,
         'total_sin_asignar': total_sin_asignar,
         'total_todas': total_todas,
@@ -271,14 +404,18 @@ def gestion_usuarios(request):
 @requiere_roles(CustomUser.Roles.ADMIN, CustomUser.Roles.RECEPCIONISTA)
 def gestion_pacientes(request):
     """
-    Lista y gestiona la nómina completa de pacientes registrados en el sistema.
-    Soporta visualización de papelera exclusiva para Administradores (?estado=papelera).
+    Lista y gestiona la nómina completa de pacientes registrados en el sistema,
+    aislando estrictamente activos y papelera por establecimiento.
     """
+    from apps.clinica.helpers import es_superadmin_global
     clinica_actual = obtener_sede_activa(request)
-    filtro = request.GET.get('sede', 'activa')
+    es_superadmin = es_superadmin_global(request.user)
+    filtro = request.GET.get('sede', 'activa') if es_superadmin else 'activa'
     estado = request.GET.get('estado', '')
 
     queryset = Persona.objects.select_related('user', 'centro_medico').filter(user__role=CustomUser.Roles.PACIENTE)
+    if not es_superadmin and clinica_actual:
+        queryset = queryset.filter(centro_medico=clinica_actual)
 
     # Filtrar según estado (papelera vs operativo)
     if estado == 'papelera' and (request.user.is_superuser or request.user.role == CustomUser.Roles.ADMIN):
@@ -286,30 +423,34 @@ def gestion_pacientes(request):
     else:
         base_filtrada = queryset.filter(user__eliminado=False)
 
-    if filtro == 'activa' and clinica_actual:
-        pacientes = base_filtrada.filter(centro_medico=clinica_actual)
-    elif filtro == 'sin_asignar':
-        pacientes = base_filtrada.filter(centro_medico__isnull=True)
-    elif filtro.isdigit():
-        pacientes = base_filtrada.filter(centro_medico_id=int(filtro))
-    else:
-        pacientes = base_filtrada.all()
+    def _filtrar_pac_sede(qs_in):
+        if filtro == 'activa' and clinica_actual:
+            return qs_in.filter(centro_medico=clinica_actual)
+        if es_superadmin and filtro == 'sin_asignar':
+            return qs_in.filter(centro_medico__isnull=True)
+        if es_superadmin and filtro.isdigit():
+            return qs_in.filter(centro_medico_id=int(filtro))
+        if not es_superadmin and clinica_actual:
+            return qs_in.filter(centro_medico=clinica_actual)
+        return qs_in.all()
+
+    pacientes = _filtrar_pac_sede(base_filtrada)
 
     conteos = queryset.aggregate(
         total_activa=Count('id', filter=Q(centro_medico=clinica_actual, user__eliminado=False)) if clinica_actual else Count('id', filter=Q(pk__isnull=True)),
         total_sin_asignar=Count('id', filter=Q(centro_medico__isnull=True, user__eliminado=False)),
         total_todas=Count('id', filter=Q(user__eliminado=False)),
-        total_eliminados=Count('id', filter=Q(user__eliminado=True)),
     )
     total_activa = conteos['total_activa']
     total_sin_asignar = conteos['total_sin_asignar']
     total_todas = conteos['total_todas']
-    total_eliminados = conteos['total_eliminados']
+    total_eliminados = _filtrar_pac_sede(queryset.filter(user__eliminado=True)).count()
 
     return render(request, 'usuarios/pacientes.html', {
         'pacientes': pacientes,
         'filtro_actual': filtro,
         'estado_actual': estado,
+        'es_superadmin': es_superadmin,
         'clinica_actual': clinica_actual,
         'total_activa': total_activa,
         'total_sin_asignar': total_sin_asignar,
@@ -325,7 +466,6 @@ def registrar_paciente(request):
     Formulario completo para registrar un nuevo paciente o editar uno existente.
     Exclusivo para Administrador y Recepcionista.
     """
-    from .forms import PacienteClinicaForm
     edit_mode = False
     persona_obj = None
     user_obj = None
@@ -341,8 +481,27 @@ def registrar_paciente(request):
         user_obj = persona_obj.user
         edit_mode = True
 
+    return _procesar_formulario_paciente(
+        request,
+        persona_obj=persona_obj,
+        user_obj=user_obj,
+        edit_mode=edit_mode,
+        es_mi_perfil=False,
+    )
+
+
+def _procesar_formulario_paciente(request, persona_obj=None, user_obj=None, edit_mode=False, es_mi_perfil=False):
+    """Lógica compartida para registrar/editar pacientes y autoedición de perfil de paciente."""
+    from .forms import PacienteClinicaForm
+    first_error_step = 1
+
     if request.method == 'POST':
-        form = PacienteClinicaForm(request.POST, request.FILES, instance=persona_obj)
+        post_data = request.POST
+        if es_mi_perfil and persona_obj:
+            post_data = request.POST.copy()
+            post_data['centro_medico'] = str(persona_obj.centro_medico_id or '')
+
+        form = PacienteClinicaForm(post_data, request.FILES, instance=persona_obj)
         if form.is_valid():
             try:
                 from .services import PacienteRegistroError, registrar_o_actualizar_paciente
@@ -351,9 +510,9 @@ def registrar_paciente(request):
                     form.cleaned_data,
                     persona_obj=persona_obj,
                     foto_perfil=form.cleaned_data.get('foto_perfil') if 'foto_perfil' in request.FILES else None,
-                    sede_activa=obtener_sede_activa(request),
+                    sede_activa=getattr(persona_obj, 'centro_medico', None) if es_mi_perfil else obtener_sede_activa(request),
                     request=request,
-                    modulo_auditoria='Usuarios - Registro de Pacientes',
+                    modulo_auditoria='Usuarios - Mi Perfil (Paciente)' if es_mi_perfil else 'Usuarios - Registro de Pacientes',
                     manage_emergencia=True,
                 )
                 user_obj = resultado['user']
@@ -363,26 +522,33 @@ def registrar_paciente(request):
                 correo_enviado = resultado['correo_enviado']
                 debe_enviar_verificacion = resultado['debe_enviar_verificacion']
 
+                if es_mi_perfil and form.cleaned_data.get('password'):
+                    update_session_auth_hash(request, user_obj)
+
                 if edit_mode and email_cambio:
                     if debe_enviar_verificacion and correo_enviado:
                         prefijo = "Por seguridad, se retiró la verificación anterior y se envió" if estaba_verificado else "Se envió"
                         messages.success(
                             request,
-                            f"Paciente '{persona.get_nombre_completo()}' modificado con éxito. {prefijo} un nuevo enlace de confirmación a {user_obj.email}."
+                            f"{'Tu perfil fue actualizado' if es_mi_perfil else f'Paciente {persona.get_nombre_completo()} modificado'} con éxito. {prefijo} un nuevo enlace de confirmación a {user_obj.email}."
                         )
                     elif debe_enviar_verificacion:
                         prefijo = "Por seguridad, se retiró la verificación anterior y el" if estaba_verificado else "El"
                         messages.success(
                             request,
-                            f"Paciente '{persona.get_nombre_completo()}' modificado con éxito. {prefijo} nuevo correo quedó pendiente de verificación (no se pudo enviar el enlace en este momento)."
+                            f"{'Tu perfil fue actualizado' if es_mi_perfil else f'Paciente {persona.get_nombre_completo()} modificado'} con éxito. {prefijo} nuevo correo quedó pendiente de verificación (no se pudo enviar el enlace en este momento)."
                         )
                     else:
                         messages.success(
                             request,
-                            f"Paciente '{persona.get_nombre_completo()}' modificado con éxito. El correo quedó marcado como no verificado."
+                            f"{'Tu perfil fue actualizado' if es_mi_perfil else f'Paciente {persona.get_nombre_completo()} modificado'} con éxito. El correo quedó marcado como no verificado."
                         )
                 else:
-                    messages.success(request, f"Paciente '{persona.get_nombre_completo()}' {'modificado' if edit_mode else 'registrado'} con éxito.")
+                    msg_ok = "Tu perfil fue actualizado correctamente." if es_mi_perfil else f"Paciente '{persona.get_nombre_completo()}' {'modificado' if edit_mode else 'registrado'} con éxito."
+                    messages.success(request, msg_ok)
+
+                if es_mi_perfil:
+                    return redirect('mi_perfil')
 
                 next_url = request.GET.get('next') or request.POST.get('next')
                 if next_url == 'agenda':
@@ -438,53 +604,57 @@ def registrar_paciente(request):
     return render(request, 'usuarios/registrar_paciente.html', {
         'form': form,
         'edit_mode': edit_mode,
+        'es_mi_perfil': es_mi_perfil,
         'persona_obj': persona_obj,
         'clinica_activa': getattr(persona_obj, 'centro_medico', None) or sede_activa,
         'next_param': next_param,
-        'first_error_step': locals().get('first_error_step', 1),
+        'first_error_step': first_error_step if request.method == 'POST' and not form.is_valid() else 1,
     })
 
 
 
 @login_required
-@requiere_roles(CustomUser.Roles.ADMIN)
-def registrar_personal(request):
+def mi_perfil_editar(request):
     """
-    Registra una nueva cuenta de personal clínico o edita la información de un perfil existente.
-
-    Flujo de ejecución:
-    1. Si se provee `?edit=<id>` en la URL, activa el modo edición y recupera los objetos Persona y CustomUser.
-    2. En peticiones POST:
-       - Valida los campos con `PersonalClinicaForm`.
-       - En modo creación, instancia una cuenta `CustomUser` con la contraseña e email asignados.
-       - En modo edición, actualiza email, rol y contraseña opcional.
-       - Guarda los datos de `Persona` y vincula el documento de identidad (`CI`).
-       - Procesa la información de contacto de emergencia de forma relacional.
-    3. En peticiones GET:
-       - Prepara los datos iniciales con la sede activa seleccionada en la sesión.
-
-    Parámetros:
-        request (HttpRequest): Petición HTTP que transporta el formulario de personal.
-
-    Retorna:
-        HttpResponse: Render del formulario o redirección a la nómina de usuarios (`gestion_usuarios`).
+    Permite a cualquier usuario autenticado editar su propio perfil reutilizando
+    su formulario oficial: `registrar_paciente` si es Paciente, o `registrar_personal`
+    si pertenece al equipo clínico/administrativo.
     """
-    edit_mode = False
-    persona_obj = None
-    user_obj = None
-
-    edit_id = request.POST.get('edit_id') or request.GET.get('edit')
-    if edit_id:
-        persona_obj = get_object_or_404(
-            Persona.objects.select_related('user'),
-            pk=edit_id,
-            user__eliminado=False,
+    persona = Persona.objects.select_related('user').filter(user=request.user).first()
+    if persona is None:
+        messages.info(request, "Tu cuenta no tiene una ficha personal asociada todavía.")
+        return redirect('mi_perfil')
+    if request.user.role == CustomUser.Roles.PACIENTE:
+        return _procesar_formulario_paciente(
+            request,
+            persona_obj=persona,
+            user_obj=request.user,
+            edit_mode=True,
+            es_mi_perfil=True,
         )
-        user_obj = persona_obj.user
-        edit_mode = True
+    return _procesar_formulario_personal(
+        request,
+        persona_obj=persona,
+        user_obj=request.user,
+        edit_mode=True,
+        es_mi_perfil=True,
+    )
 
+
+def _procesar_formulario_personal(request, persona_obj=None, user_obj=None, edit_mode=False, es_mi_perfil=False):
+    """Lógica compartida para registrar/editar personal y editar el propio perfil."""
+    first_error_step = 1
     if request.method == 'POST':
-        form = PersonalClinicaForm(request.POST, request.FILES, instance=persona_obj)
+        post_data = request.POST
+        if es_mi_perfil and user_obj and persona_obj:
+            post_data = request.POST.copy()
+            post_data['role'] = user_obj.role
+            post_data['centro_medico'] = str(persona_obj.centro_medico_id or '')
+
+        form = PersonalClinicaForm(post_data, request.FILES, instance=persona_obj)
+        if es_mi_perfil:
+            form.fields['role'].choices = list(CustomUser.Roles.choices)
+
         if form.is_valid():
             try:
                 email_cambio = False
@@ -492,8 +662,7 @@ def registrar_personal(request):
                 with transaction.atomic():
                     email = (form.cleaned_data['email'] or '').strip().lower()
                     password = form.cleaned_data.get('password')
-                    role = form.cleaned_data['role']
-                    telefono = form.cleaned_data.get('telefono_principal')
+                    role = user_obj.role if (es_mi_perfil and user_obj) else form.cleaned_data['role']
                     if edit_mode:
                         email_anterior = (user_obj.email or '').lower().strip()
                         estaba_verificado = bool(user_obj.email_verificado)
@@ -506,6 +675,8 @@ def registrar_personal(request):
                         if password:
                             user_obj.set_password(password)
                         user_obj.save()
+                        if es_mi_perfil and password:
+                            update_session_auth_hash(request, user_obj)
                     else:
                         user_obj = CustomUser.objects.create_user(
                             email=email,
@@ -516,7 +687,9 @@ def registrar_personal(request):
 
                     persona = form.save(commit=False)
                     persona.user = user_obj
-                    
+                    if es_mi_perfil and persona_obj:
+                        persona.centro_medico_id = persona_obj.centro_medico_id
+
                     if form.cleaned_data.get('firma_digital'):
                         persona.fecha_aceptacion_confidencialidad = timezone.now()
 
@@ -537,16 +710,18 @@ def registrar_personal(request):
                     elif edit_mode and hasattr(persona, 'contacto_emergencia'):
                         persona.contacto_emergencia.delete()
 
-                    msg_log = f"Personal '{persona.get_nombre_completo()}' ({user_obj.get_role_display()}) {'modificado' if edit_mode else 'registrado'} con éxito."
+                    if es_mi_perfil:
+                        msg_log = "Tu perfil fue actualizado correctamente."
+                    else:
+                        msg_log = f"Personal '{persona.get_nombre_completo()}' ({user_obj.get_role_display()}) {'modificado' if edit_mode else 'registrado'} con éxito."
                     if edit_mode and email_cambio and estaba_verificado:
                         msg_log += " Por seguridad, se retiró la verificación del correo modificado y deberá verificarse nuevamente."
                     messages.success(request, msg_log)
-                    return redirect('gestion_usuarios')
+                    return redirect('mi_perfil' if es_mi_perfil else 'gestion_usuarios')
             except Exception as e:
                 messages.error(request, f"Error al procesar el registro del personal: {str(e)}")
         else:
             errores_detalle = []
-            first_error_step = 1
             step1_fields = {'nombres', 'apellido_paterno', 'apellido_materno', 'tipo_documento', 'numero_documento', 'expedido_pais', 'complemento_doc', 'fecha_nacimiento', 'genero', 'foto_perfil'}
             step2_fields = {'telefono_principal', 'telefono_secundario', 'departamento_residencia', 'direccion_residencia', 'latitud_residencia', 'longitud_residencia'}
             step3_fields = {'centro_medico', 'role', 'email', 'password', 'confirm_password'}
@@ -582,7 +757,6 @@ def registrar_personal(request):
             messages.error(request, msg_error)
     else:
         initial_data = {}
-        first_error_step = 1
         if edit_mode and user_obj:
             initial_data = {
                 'email': user_obj.email,
@@ -604,13 +778,45 @@ def registrar_personal(request):
                 initial_data['centro_medico'] = clinica_actual.id
 
         form = PersonalClinicaForm(instance=persona_obj, initial=initial_data)
+        if es_mi_perfil:
+            form.fields['role'].choices = list(CustomUser.Roles.choices)
 
     return render(request, 'usuarios/registrar_personal.html', {
         'form': form,
         'edit_mode': edit_mode,
+        'es_mi_perfil': es_mi_perfil,
         'persona_obj': persona_obj,
         'first_error_step': first_error_step if request.method == 'POST' and not form.is_valid() else 1
     })
+
+
+@login_required
+@requiere_roles(CustomUser.Roles.ADMIN)
+def registrar_personal(request):
+    """
+    Registra una nueva cuenta de personal clínico o edita la información de un perfil existente.
+    """
+    edit_mode = False
+    persona_obj = None
+    user_obj = None
+
+    edit_id = request.POST.get('edit_id') or request.GET.get('edit')
+    if edit_id:
+        persona_obj = get_object_or_404(
+            Persona.objects.select_related('user'),
+            pk=edit_id,
+            user__eliminado=False,
+        )
+        user_obj = persona_obj.user
+        edit_mode = True
+
+    return _procesar_formulario_personal(
+        request,
+        persona_obj=persona_obj,
+        user_obj=user_obj,
+        edit_mode=edit_mode,
+        es_mi_perfil=False,
+    )
 
 
 @login_required
@@ -893,6 +1099,12 @@ def toggle_usuario_activo(request, pk):
 
 
 @login_required
+def ajustes_hub(request):
+    """Panel central de Ajustes Personales con tarjetas de acceso rápido."""
+    return render(request, 'configuracion/ajustes_hub.html')
+
+
+@login_required
 def configuracion_diseno(request):
     """
     Renderiza la vista de personalización de temas visuales (paleta de colores, modo claro/claro, escala).
@@ -914,15 +1126,6 @@ def configuracion_mantenimiento(request):
     return render(request, 'configuracion/mantenimiento.html', {
         'es_admin': es_admin,
     })
-
-
-@login_required
-def ajustes_almacenamiento(request):
-    """
-    Permite a cada usuario elegir en su dispositivo la carpeta predeterminada para descargas
-    y archivos generados por el sistema, usando Descargas del navegador como respaldo.
-    """
-    return render(request, 'configuracion/almacenamiento.html')
 
 
 @login_required
@@ -1108,6 +1311,7 @@ def pwa_manifest(request):
     return HttpResponse(json.dumps(manifest_data, ensure_ascii=False), content_type='application/json')
 
 
+@never_cache
 def pwa_sw(request):
     """
     Servicio de worker (sw.js) para habilitar soporte offline y caché progresivo en PWA.
@@ -1118,12 +1322,15 @@ def pwa_sw(request):
     Retorna:
         HttpResponse: Código JavaScript con el encabezado `application/javascript`.
     """
-    sw_content = """const CACHE_NAME = 'cm-cache-v5';
+    sw_content = """const CACHE_NAME = 'cm-cache-v7';
+const OFFLINE_URL = '/offline/';
 const urlsToCache = [
-  '/offline/',
-  '/static/css/base.css?v=1.1.1',
-  '/static/css/themes.css?v=1.1.1',
-  '/static/js/theme-engine.js?v=1.1.1',
+  OFFLINE_URL,
+  '/static/css/base.css?v=4.1.0',
+  '/static/css/themes.css?v=3.2.0',
+  '/static/css/material-m3.css?v=1.3.0',
+  '/static/js/theme-engine.js?v=1.6.0',
+  '/static/vendor/tailwind/tailwind.min.js',
   '/static/vendor/jquery/jquery.min.js',
   '/static/vendor/bootstrap/js/bootstrap.bundle.min.js',
   '/static/vendor/sweetalert2/sweetalert2.min.css',
@@ -1134,8 +1341,12 @@ const urlsToCache = [
 ];
 
 self.addEventListener('install', event => {
+  self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(urlsToCache))
+    caches.open(CACHE_NAME).then(async cache => {
+      await cache.add(new Request(OFFLINE_URL, { cache: 'reload' }));
+      await Promise.allSettled(urlsToCache.filter(u => u !== OFFLINE_URL).map(u => cache.add(u)));
+    })
   );
 });
 
@@ -1147,7 +1358,7 @@ self.addEventListener('activate', event => {
           if (cacheName !== CACHE_NAME) return caches.delete(cacheName);
         })
       );
-    })
+    }).then(() => self.clients.claim())
   );
 });
 
@@ -1155,17 +1366,33 @@ self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET' || event.request.url.includes('/admin/') || event.request.url.includes('/usuarios/login/')) {
     return;
   }
+  const acceptHeader = event.request.headers.get('accept') || '';
+  if (event.request.mode === 'navigate' || acceptHeader.includes('text/html')) {
+    event.respondWith(
+      fetch(event.request).catch(() => caches.match(OFFLINE_URL, { ignoreSearch: true }))
+    );
+    return;
+  }
   event.respondWith(
     caches.match(event.request).then(response => {
-      if (event.request.headers.get('accept').includes('text/html')) {
-        return fetch(event.request).catch(() => caches.match(event.request).then(c => c || caches.match('/offline/')));
-      }
-      return response || fetch(event.request);
+      return response || fetch(event.request).catch(() => caches.match(event.request));
     })
   );
 });
 """
     return HttpResponse(sw_content, content_type='application/javascript')
+
+
+@never_cache
+@require_http_methods(["GET", "HEAD"])
+def health_check(request):
+    """
+    Endpoint público y ligero de verificación de estado del servidor (healthcheck).
+
+    Responde HTTP 200 sin consultar la base de datos ni acceder a sesión para evitar
+    carga innecesaria ante sondeos periódicos de monitores, túneles o navegadores.
+    """
+    return JsonResponse({'ok': True, 'status': 'ok'})
 
 
 @login_required
@@ -1192,7 +1419,7 @@ def purga_cache(request):
             
         return JsonResponse({
             'status': 'ok',
-            'message': 'Caché del servidor purgada correctamente. Procediendo a forzar la actualización del navegador.',
+            'message': 'Archivos temporales limpiados correctamente. Actualizando la vista...',
             'timestamp': int(timezone.now().timestamp())
         })
     except Exception as e:

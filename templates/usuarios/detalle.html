@@ -7,19 +7,19 @@
 
 {% block hero_icon %}<i class="fa-solid {% if persona.user.role == 'PACIENTE' %}fa-hospital-user{% else %}fa-user-doctor{% endif %}"></i>{% endblock %}
 {% block hero_title %}{% if persona.user.role == 'PACIENTE' %}Ficha Oficial del Paciente{% else %}Ficha Oficial de Personal{% endif %}{% endblock %}
-{% block hero_subtitle %}{% if persona.user.role == 'PACIENTE' %}Información de filiación, contacto, residencia y trazabilidad de atención del paciente.{% else %}Información detallada de perfil, credenciales, asignación y residencia.{% endif %}{% endblock %}
+{% block hero_subtitle %}{% if persona.user.role == 'PACIENTE' %}Datos personales, contacto, domicilio y actividad reciente del paciente.{% else %}Información detallada de perfil, credenciales, asignación y residencia.{% endif %}{% endblock %}
 
 {% block hero_actions %}
-{% if es_mi_perfil and not user.is_superuser and user.role != 'ADMIN' %}
-<a href="{% url 'dashboard' %}" class="btn bg-white hover:bg-white/95 text-primary font-black px-4 sm:px-5 py-2.5 rounded-2xl text-xs uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 border-0 transition-all hover:scale-105 min-h-[42px]">
-    <i class="fa-solid fa-arrow-left"></i> Volver al Panel
+{% if es_mi_perfil %}
+<a href="{% url 'ajustes_hub' %}" class="btn bg-white hover:bg-white/95 text-primary font-black px-4 sm:px-5 py-2.5 rounded-2xl text-xs uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 border-0 transition-all hover:scale-105 min-h-[42px] no-underline">
+    <i class="fa-solid fa-arrow-left"></i> Volver a Ajustes
 </a>
 {% elif persona.user.role == 'PACIENTE' %}
-<a href="{% url 'gestion_pacientes' %}" class="btn bg-white hover:bg-white/95 text-primary font-black px-4 sm:px-5 py-2.5 rounded-2xl text-xs uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 border-0 transition-all hover:scale-105 min-h-[42px]">
+<a href="{% url 'gestion_pacientes' %}" class="btn bg-white hover:bg-white/95 text-primary font-black px-4 sm:px-5 py-2.5 rounded-2xl text-xs uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 border-0 transition-all hover:scale-105 min-h-[42px] no-underline">
     <i class="fa-solid fa-arrow-left"></i> Volver a Pacientes
 </a>
 {% else %}
-<a href="{% url 'gestion_usuarios' %}" class="btn bg-white hover:bg-white/95 text-primary font-black px-4 sm:px-5 py-2.5 rounded-2xl text-xs uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 border-0 transition-all hover:scale-105 min-h-[42px]">
+<a href="{% url 'gestion_usuarios' %}" class="btn bg-white hover:bg-white/95 text-primary font-black px-4 sm:px-5 py-2.5 rounded-2xl text-xs uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 border-0 transition-all hover:scale-105 min-h-[42px] no-underline">
     <i class="fa-solid fa-arrow-left"></i> Volver al Personal
 </a>
 {% endif %}
@@ -95,8 +95,14 @@
             </div>
         </div>
 
-        <!-- Botón de Acción Principal (sin duplicar el botón Volver del Hero) -->
-        {% if puede_editar_ficha %}
+        <!-- Botón de Acción Principal -->
+        {% if es_mi_perfil %}
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full md:w-auto shrink-0">
+            <a href="{% url 'mi_perfil_editar' %}" class="w-full sm:w-auto btn btn-primary px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 min-h-[42px] transition-transform active:scale-95 no-underline">
+                <i class="fa-solid fa-pen-to-square"></i> Editar mis datos
+            </a>
+        </div>
+        {% elif puede_editar_ficha %}
         <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full md:w-auto shrink-0">
             {% if persona.user.role == 'PACIENTE' %}
             <a href="{% url 'registrar_paciente' %}?edit={{ persona.id }}" class="w-full sm:w-auto btn btn-primary px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 min-h-[42px] transition-transform active:scale-95">
@@ -204,7 +210,7 @@
                 <div class="space-y-2 pt-2 border-t border-card">
                     <div class="flex items-center justify-between">
                         <span class="text-[10px] text-muted-custom font-bold uppercase tracking-wider flex items-center gap-1.5">
-                            <i class="fa-solid fa-map-location-dot text-primary"></i> Geolocalización de Residencia
+                            <i class="fa-solid fa-map-location-dot text-primary"></i> Ubicacion
                         </span>
                         <span class="text-[10px] font-semibold {% if persona.latitud_residencia and persona.longitud_residencia %}text-emerald-600{% else %}text-amber-500{% endif %}">
                             {% if persona.latitud_residencia and persona.longitud_residencia %}
@@ -377,7 +383,7 @@
             <!-- Card 5: Actividad Reciente del Usuario (Logs) -->
             <div class="p-6 rounded-2xl bg-card border border-card shadow-sm space-y-4">
                 <h3 class="text-sm font-black text-title-custom uppercase tracking-wider m-0 flex items-center gap-2 border-b border-card pb-3">
-                    <i class="fa-solid fa-clock-rotate-left text-primary"></i> Trazabilidad Reciente
+                    <i class="fa-solid fa-clock-rotate-left text-primary"></i> Actividad Reciente
                 </h3>
 
                 <div class="space-y-3 text-xs max-h-80 overflow-y-auto pr-1">
@@ -482,3 +488,5 @@
     });
 </script>
 {% endblock %}
+
+{% block modals %}{% endblock %}

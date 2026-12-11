@@ -7,7 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
 
-    <!-- SEO TÉCNICO AVANZADO Y COMPLIANCE -->
+    <!-- SEO y metadatos -->
     <title>Centro Médico Escobar | Cirugía Avanzada, Diagnóstico y Urgencias 24/7 en El Alto</title>
     <meta name="description" content="Centro médico quirúrgico en El Alto (Zona Santiago II). Cirugía laparoscópica y convencional, endoscopia, ecografía Doppler, rayos X, laboratorio y guardia médica 24 horas. Dirección Médica: Dr. Jair Escobar T.">
     <meta name="keywords" content="Centro Médico Escobar, clínica en El Alto, cirugía laparoscópica Bolivia, Dr. Jair Escobar, urgencias médicas 24 horas El Alto, ecografía Doppler, rayos X digitales, laboratorio clínico, Zona Santiago II">
@@ -30,7 +30,7 @@
     <meta name="twitter:description" content="21 especialidades clínicas y quirúrgicas con quirófano activo las 24 horas en Zona Santiago II, El Alto.">
     <meta name="twitter:image" content="{% static 'img/logo.png' %}">
 
-    <!-- PWA & FAVICON -->
+    <!-- Iconos y manifiesto -->
     <link rel="icon" type="image/png" href="{% static 'img/icono.png' %}">
     <link rel="apple-touch-icon" href="{% static 'img/icono.png' %}">
     <link rel="manifest" href="/manifest.json">
@@ -68,7 +68,7 @@
     }
     </script>
 
-    <!-- TAILWIND CSS -->
+    <!-- Configuración de estilos -->
     <script>
         window.tailwind = window.tailwind || {};
         tailwind.config = {
@@ -97,14 +97,14 @@
     <link href="{% static 'vendor/fontawesome/css/all.min.css' %}" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
 
-    <!-- ESTILOS VECTORIALES ADOBE ILLUSTRATOR -->
+    <!-- Hoja de estilos principal -->
     <link rel="stylesheet" href="{% static 'web/css/estilos.css' %}?v=13.2.0">
 </head>
 
 <body class="bg-white text-[#0a192f] antialiased">
 
     <!-- ========================================================================== -->
-    <!-- LIENZO DE FONDO INTERACTIVO GEMINI (BLANCO PURO + REPULSIÓN TEAL Y PINK)  -->
+    <!-- Fondo animado -->
     <!-- ========================================================================== -->
     <canvas id="medical-3d-canvas" aria-hidden="true"></canvas>
 
@@ -148,7 +148,7 @@
         </header>
 
         <!-- ========================================================================== -->
-        <!-- NAVBAR EDITORIAL BLANCO (ESTILO VECTORIAL DE PRECISIÓN)                    -->
+        <!-- Barra de navegación principal -->
         <!-- ========================================================================== -->
         <nav class="sticky top-0 bg-white/95 backdrop-blur-md border-b-2 border-[#0a192f] z-30 shadow-[0_3px_8px_rgba(10,25,47,0.06)]">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -235,7 +235,7 @@
                     <!-- COLUMNA IZQUIERDA: PROPUESTA DE VALOR Y ACCIONES -->
                     <div class="lg:col-span-7 space-y-6">
                         
-                        <!-- BADGE TÉCNICO VIBRANTE -->
+                        <!-- Etiqueta principal -->
                         <div class="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-gradient-to-r from-teal-50 via-emerald-50 to-pink-50 border-1.5 border-[#0f766e] shadow-sm">
                             <span class="w-2.5 h-2.5 rounded-full bg-[#ff1493] animate-ping"></span>
                             <span class="font-mono text-[11px] uppercase tracking-wider text-[#0a192f] font-extrabold">
@@ -249,7 +249,7 @@
                                 Cirugía Avanzada y Cuidado Clínico de 
                                 <span class="relative inline-block text-transparent bg-clip-text bg-gradient-to-r from-[#0f766e] via-[#0d9488] to-[#ff1493]">
                                     Precisión
-                                    <!-- Subrayado Vectorial SVG ajustado dinámicamente -->
+                                    <!-- Subrayado decorativo -->
                                     <svg class="absolute -bottom-2 left-0 w-full h-3" viewBox="0 0 160 12" fill="none" preserveAspectRatio="none">
                                         <path d="M2 9C40 2 120 2 158 9" stroke="#ff1493" stroke-width="4" stroke-linecap="round"/>
                                         <circle cx="158" cy="9" r="3" fill="#0f766e"/>
@@ -263,7 +263,7 @@
                             Institución médica de referencia en El Alto con quirófano activo las 24 horas, cirugía laparoscópica y convencional, diagnóstico por imagen, laboratorio clínico y atención de urgencias permanente bajo la dirección del <strong class="text-[#0a192f] font-bold">Dr. Jair Escobar T.</strong>
                         </p>
 
-                        <!-- BOTONES DE ACCIÓN (ESTILO VECTORIAL VIBRANTE) -->
+                        <!-- Botones de acción -->
                         <div class="flex flex-wrap items-center gap-3.5 pt-1">
                             <a href="{% url 'login_usuario' %}?next=/clinica/agenda/" class="ai-btn-primary">
                                 <i class="fa-solid fa-calendar-check text-base"></i>
@@ -313,24 +313,24 @@
                         </div>
                     </div>
 
-                    <!-- COLUMNA DERECHA: MESA DE TRABAJO VECTORIAL SVG ESTILO ILLUSTRATOR (CALIBRADA Y RICA EN COLOR) -->
+                    <!-- Columna derecha: tarjeta de guardia quirúrgica -->
                     <div class="lg:col-span-5">
                         <div class="ai-card p-5 sm:p-6 bg-white relative">
                             <!-- Tira superior de acento cromático -->
                             <div class="card-accent-bar-teal"></div>
 
-                            <!-- Nodos de anclaje estilo Illustrator centrados en las 4 esquinas del borde -->
+                            <!-- Esquinas decorativas -->
                             <span class="ai-node ai-node-tl"></span>
                             <span class="ai-node ai-node-tr"></span>
                             <span class="ai-node ai-node-bl"></span>
                             <span class="ai-node ai-node-br"></span>
 
-                            <!-- Cabecera Técnica del Artboard -->
+                            <!-- Encabezado de tarjeta -->
                             <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4 mt-1">
                                 <div class="flex items-center gap-2">
                                     <span class="w-2.5 h-2.5 rounded-full bg-[#ff1493] animate-pulse"></span>
                                     <span class="text-[11px] font-mono font-bold uppercase tracking-wider text-[#0a192f]">
-                                        CME-ARTBOARD // UNIDAD QUIRÚRGICA 24/7
+                                        CENTRO MÉDICO ESCOBAR · UNIDAD QUIRÚRGICA 24/7
                                     </span>
                                 </div>
                                 <span class="px-2.5 py-0.5 rounded-md bg-teal-100 border border-teal-500 text-[10px] font-extrabold text-[#0f766e] font-mono">
@@ -338,7 +338,7 @@
                                 </span>
                             </div>
 
-                            <!-- Ilustración Vectorial SVG Trazada a Medida con Gráfica de Precisión y Color Quirúrgico -->
+                            <!-- Ilustración médica -->
                             <div class="relative bg-gradient-to-b from-slate-50 to-teal-50/30 rounded-xl border border-dashed border-slate-300 p-3 sm:p-4 flex items-center justify-center overflow-hidden">
                                 <svg viewBox="0 0 420 290" class="w-full h-auto max-h-[270px]" fill="none" xmlns="http://www.w3.org/2000/svg">
                                     <defs>
@@ -355,7 +355,7 @@
                                         </radialGradient>
                                     </defs>
 
-                                    <!-- Grilla técnica de precisión milimétrica -->
+                                    <!-- Líneas de guía -->
                                     <line x1="0" y1="72" x2="420" y2="72" stroke="#e2e8f0" stroke-dasharray="4 4"/>
                                     <line x1="0" y1="145" x2="420" y2="145" stroke="#cbd5e1" stroke-dasharray="4 4"/>
                                     <line x1="0" y1="218" x2="420" y2="218" stroke="#e2e8f0" stroke-dasharray="4 4"/>
@@ -374,13 +374,13 @@
                                     <line x1="93" y1="140" x2="103" y2="140" stroke="#0f766e" stroke-width="2"/>
                                     <line x1="317" y1="140" x2="327" y2="140" stroke="#0f766e" stroke-width="2"/>
 
-                                    <!-- Manejadores de curva Bézier de Adobe Illustrator -->
+                                    <!-- Detalle decorativo superior -->
                                     <line x1="95" y1="60" x2="155" y2="60" stroke="#ff1493" stroke-width="1.5"/>
                                     <circle cx="95" cy="60" r="3.5" fill="#ff1493"/>
                                     <circle cx="155" cy="60" r="3.5" fill="#ff1493"/>
                                     <rect x="121" y="56" width="8" height="8" fill="#ffffff" stroke="#ff1493" stroke-width="2"/>
 
-                                    <!-- Escudo / Cruz Médica Vectorial Central en Teal y Cyan -->
+                                    <!-- Cruz médica central -->
                                     <path d="M192 90H228V122H260V158H228V190H192V158H160V122H192V90Z" fill="#0f766e" fill-opacity="0.18" stroke="#0f766e" stroke-width="2.5" stroke-linejoin="round"/>
                                     <path d="M196 94H224V126H256V154H224V186H196V154H164V126H196V94Z" stroke="#0d9488" stroke-width="1" stroke-dasharray="3 3"/>
 
@@ -391,22 +391,22 @@
                                     <path d="M35 145 H125 L142 115 L162 180 L185 80 L208 198 L228 126 L245 145 H385" stroke="#0a192f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
                                     <path d="M162 180 L185 80 L208 198" stroke="#ff1493" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
 
-                                    <!-- Nodos de anclaje vectoriales sobre la onda -->
+                                    <!-- Puntos sobre la onda -->
                                     <rect x="181" y="76" width="8" height="8" fill="#ffffff" stroke="#0a192f" stroke-width="2"/>
                                     <rect x="204" y="194" width="8" height="8" fill="#ffffff" stroke="#ff1493" stroke-width="2.5"/>
 
-                                    <!-- Etiquetas técnicas vectoriales con color -->
+                                    <!-- Etiquetas informativas -->
                                     <rect x="24" y="20" width="160" height="25" rx="6" fill="#0a192f"/>
                                     <circle cx="34" cy="32.5" r="3.5" fill="#06b6d4"/>
                                     <text x="44" y="36" fill="#ffffff" font-size="8.5" font-family="monospace" font-weight="bold">CIRUGÍA LAPAROSCÓPICA</text>
 
                                     <rect x="268" y="240" width="134" height="25" rx="6" fill="#ffffff" stroke="#0a192f" stroke-width="1.5"/>
                                     <circle cx="280" cy="252.5" r="3.5" fill="#ff1493"/>
-                                    <text x="290" y="256" fill="#0a192f" font-size="9" font-family="monospace" font-weight="bold">DOPPLER &amp; RX // OK</text>
+                                    <text x="290" y="256" fill="#0a192f" font-size="9" font-family="monospace" font-weight="bold">ECOGRAFÍA &amp; RX 24H</text>
                                 </svg>
                             </div>
 
-                            <!-- Pie del Artboard: Contacto Directo de Guardia Quirúrgica -->
+                            <!-- Contacto de guardia quirúrgica -->
                             <div class="mt-4 pt-3.5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-pink-50/50 via-white to-pink-50/50 p-2 rounded-xl">
                                 <div>
                                     <span class="block text-[10px] font-mono font-bold uppercase tracking-wider text-slate-500">Guardia Quirúrgica y Triaje</span>
@@ -974,7 +974,7 @@
         </section>
 
         <!-- ========================================================================== -->
-        <!-- 3. TECNOLOGÍA MÉDICA Y EQUIPAMIENTO (ILUSTRACIONES SVG TIPO ILLUSTRATOR)   -->
+        <!-- 3. Tecnología médica y equipamiento -->
         <!-- ========================================================================== -->
         <section id="instalaciones" class="py-16 md:py-24 border-b border-[#cbd5e1] relative">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
@@ -991,7 +991,7 @@
                     </p>
                 </div>
 
-                <!-- 3 TARJETAS VECTORIALES CON ILUSTRACIONES SVG PERSONALIZADAS Y RICAS EN COLOR -->
+                <!-- 3 tarjetas de equipamiento -->
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
                     
                     <!-- 1. QUIRÓFANO Y CIRUGÍA LAPAROSCÓPICA -->
@@ -1003,7 +1003,7 @@
                                 <span class="ai-badge ai-badge-teal">Quirófano Activo</span>
                             </div>
 
-                            <!-- Ilustración Vectorial SVG Torre Quirúrgica y Monitoreo en Color -->
+                            <!-- Ilustración de torre quirúrgica -->
                             <div class="bg-gradient-to-b from-slate-50 to-teal-50/40 border border-dashed border-teal-300 rounded-xl p-4 mb-5 flex items-center justify-center">
                                 <svg viewBox="0 0 300 200" class="w-full h-auto max-h-[170px]" fill="none" xmlns="http://www.w3.org/2000/svg">
                                     <line x1="0" y1="50" x2="300" y2="50" stroke="#e2e8f0" stroke-dasharray="3 3"/>
@@ -1062,7 +1062,7 @@
                                 <span class="ai-badge ai-badge-pink">Doppler Vascular</span>
                             </div>
 
-                            <!-- Ilustración Vectorial SVG Ecógrafo con Espectro Doppler Color -->
+                            <!-- Ilustración de ecógrafo -->
                             <div class="bg-gradient-to-b from-slate-50 to-pink-50/40 border border-dashed border-pink-300 rounded-xl p-4 mb-5 flex items-center justify-center">
                                 <svg viewBox="0 0 300 200" class="w-full h-auto max-h-[170px]" fill="none" xmlns="http://www.w3.org/2000/svg">
                                     <line x1="0" y1="50" x2="300" y2="50" stroke="#e2e8f0" stroke-dasharray="3 3"/>
@@ -1113,7 +1113,7 @@
                                 <span class="ai-badge ai-badge-navy">Digital Directo</span>
                             </div>
 
-                            <!-- Ilustración Vectorial SVG Rayos X & Tubos de Laboratorio con Color -->
+                            <!-- Ilustración de rayos X y laboratorio -->
                             <div class="bg-gradient-to-b from-slate-50 to-indigo-50/40 border border-dashed border-indigo-300 rounded-xl p-4 mb-5 flex items-center justify-center">
                                 <svg viewBox="0 0 300 200" class="w-full h-auto max-h-[170px]" fill="none" xmlns="http://www.w3.org/2000/svg">
                                     <line x1="0" y1="50" x2="300" y2="50" stroke="#e2e8f0" stroke-dasharray="3 3"/>
@@ -1185,7 +1185,7 @@
                     </p>
                 </div>
 
-                <!-- DIRECTIVA MÉDICA Y PERSONAL (GRILLA VECTORIAL CON COLOR) -->
+                <!-- Directiva médica y personal -->
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                     
                     <!-- DR. ESCOBAR -->
@@ -1411,7 +1411,7 @@
         </section>
 
         <!-- ========================================================================== -->
-        <!-- 6. PROMOCIONES Y COMUNICADOS OFICIALES (CMS DINÁMICO DJANGO)                -->
+        <!-- 6. Promociones y comunicados oficiales -->
         <!-- ========================================================================== -->
         <section id="noticias" class="py-16 md:py-24 border-b border-[#cbd5e1] relative">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
@@ -1484,7 +1484,7 @@
         </section>
 
         <!-- ========================================================================== -->
-        <!-- 7. PREGUNTAS FRECUENTES (FAQ ACCORDION VECTORIAL CON COLOR)                -->
+        <!-- 7. Preguntas frecuentes -->
         <!-- ========================================================================== -->
         <section id="faq" class="py-16 md:py-24 border-b border-[#cbd5e1] relative">
             <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
@@ -1579,7 +1579,7 @@
         </section>
 
         <!-- ========================================================================== -->
-        <!-- FOOTER INSTITUCIONAL VECTORIAL CON ACCESO A COMPLIANCE LEGAL               -->
+        <!-- Pie de página institucional -->
         <!-- ========================================================================== -->
         <footer class="bg-white border-t-2 border-[#0a192f] text-slate-700 py-12 md:py-16 text-xs relative">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
@@ -2108,7 +2108,7 @@
             cookies: {
                 title: 'Política de Cookies y Almacenamiento Local',
                 html: `
-                    <p><strong>1. Almacenamiento Técnico:</strong> Hacemos uso de <code>localStorage</code> para recordar sus preferencias de navegación y registrar la aceptación de este aviso institucional.</p>
+                    <p><strong>1. Preferencias del Navegador:</strong> Guardamos preferencias locales en su navegador para recordar su configuración y registrar la aceptación de este aviso institucional.</p>
                     <p><strong>2. Servicios de Geolocalización:</strong> Integramos el mapa de Google Maps para facilitar su orientación espacial hacia nuestras instalaciones en Zona Santiago II.</p>
                     <p><strong>3. Reconfiguración:</strong> Puede actualizar su consentimiento en cualquier instante mediante el botón "Reconfigurar Preferencias de Cookies" situado en el pie de página.</p>
                 `

@@ -1,0 +1,222 @@
+/* Tablero de Sala de Espera estilo pantalla de banco / hospital */
+.sala-num-tabular {
+    font-variant-numeric: tabular-nums;
+}
+
+.sala-ficha-hero {
+    background: linear-gradient(135deg, var(--primary), color-mix(in srgb, var(--primary) 72%, #000 28%));
+    box-shadow: 0 20px 40px -18px var(--primary-rgba);
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.sala-ficha-numero {
+    font-size: clamp(3.8rem, 7.5vw, 6.8rem);
+    line-height: 1;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+}
+
+@keyframes salaLlamadoPulse {
+    0% {
+        transform: scale(0.97);
+        box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.55);
+    }
+    45% {
+        transform: scale(1.015);
+        box-shadow: 0 0 0 18px rgba(255, 255, 255, 0);
+    }
+    100% {
+        transform: scale(1);
+        box-shadow: 0 20px 40px -18px var(--primary-rgba);
+    }
+}
+
+.sala-llamado-flash {
+    animation: salaLlamadoPulse 0.9s ease-out 2;
+}
+
+@keyframes salaTvFadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.sala-tv-item-anim {
+    animation: salaTvFadeIn 0.28s ease-out both;
+}
+
+.sala-fila-turno {
+    transition: transform 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.sala-fila-turno:hover {
+    border-color: var(--primary);
+}
+
+/* Vista Normal: mitad superior (Próximas) y mitad inferior (Ya Pasaron) con scroll independiente */
+@media (min-width: 1024px) {
+    .sala-tablero-grid {
+        height: clamp(500px, calc(100vh - 320px), 680px);
+    }
+
+    .sala-mitad-panel {
+        flex: 1 1 0%;
+        min-height: 0;
+    }
+}
+
+.sala-scroll-panel {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--primary-rgba) transparent;
+}
+
+@media (max-width: 1023px) {
+    .sala-scroll-panel {
+        max-height: 270px;
+    }
+}
+
+.sala-scroll-panel::-webkit-scrollbar {
+    width: 6px;
+}
+
+.sala-scroll-panel::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.sala-scroll-panel::-webkit-scrollbar-thumb {
+    background-color: var(--primary-rgba);
+    border-radius: 9999px;
+}
+
+.sala-scroll-panel::-webkit-scrollbar-thumb:hover {
+    background-color: var(--primary);
+}
+
+/* Modo Pantalla TV: 100vw x 100vh, independiente de la escala de fuente y sin scroll */
+html.sala-tv-mode-html {
+    font-size: 16px !important;
+    overflow: hidden !important;
+}
+
+#sala-espera-tablero.sala-tv-activo {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100dvh !important;
+    max-width: none !important;
+    margin: 0 !important;
+    z-index: 2000 !important;
+    background-color: var(--bg-main);
+    padding: clamp(12px, 1.8vh, 22px) clamp(16px, 2.2vw, 32px);
+    overflow: hidden !important;
+    display: flex;
+    flex-direction: column;
+    gap: clamp(10px, 1.4vh, 18px);
+}
+
+#sala-espera-tablero.sala-tv-activo > * {
+    margin-top: 0 !important;
+}
+
+#sala-espera-tablero.sala-tv-activo .sala-solo-gestion {
+    display: none !important;
+}
+
+/* Barra con logo, hora y Salir: va al pie de la pantalla */
+#sala-espera-tablero.sala-tv-activo .sala-solo-tv {
+    display: flex !important;
+    order: 2;
+    flex-shrink: 0;
+    padding: clamp(8px, 1.2vh, 14px) clamp(16px, 2vw, 24px);
+}
+
+#sala-espera-tablero.sala-tv-activo .sala-solo-tv img {
+    height: clamp(28px, 5vh, 48px);
+}
+
+#sala-espera-tablero.sala-tv-activo .sala-tablero-card {
+    order: 1;
+    flex: 1 1 0%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: clamp(14px, 2vh, 26px) !important;
+    overflow: hidden;
+}
+
+#sala-espera-tablero.sala-tv-activo .sala-tablero-grid {
+    flex: 1 1 0%;
+    min-height: 0;
+    height: 100% !important;
+    max-height: none !important;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    grid-template-rows: minmax(0, 1fr) !important;
+    gap: clamp(14px, 2vw, 28px);
+    align-items: stretch;
+}
+
+#sala-espera-tablero.sala-tv-activo #sala-col-atencion,
+#sala-espera-tablero.sala-tv-activo #sala-col-listas {
+    grid-column: auto !important;
+    display: flex;
+    flex-direction: column;
+}
+
+#sala-espera-tablero.sala-tv-activo #sala-col-atencion,
+#sala-espera-tablero.sala-tv-activo #sala-col-listas {
+    height: 100%;
+    min-height: 0;
+}
+
+#sala-espera-tablero.sala-tv-activo .sala-mitad-panel {
+    flex: 1 1 0%;
+    min-height: 0;
+    overflow: hidden;
+}
+
+#sala-espera-tablero.sala-tv-activo .sala-ficha-hero {
+    flex: 1 1 0%;
+    min-height: 0;
+    height: 100%;
+    padding: clamp(18px, 3vh, 40px) clamp(16px, 2.5vw, 36px);
+}
+
+#sala-espera-tablero.sala-tv-activo .sala-ficha-numero {
+    font-size: clamp(4.8rem, 13.5vmin, 11rem);
+}
+
+#sala-espera-tablero.sala-tv-activo .sala-tv-consultorio {
+    font-size: clamp(0.95rem, 2.1vmin, 1.55rem);
+}
+
+#sala-espera-tablero.sala-tv-activo .sala-tv-paciente {
+    font-size: clamp(0.95rem, 2vmin, 1.45rem);
+}
+
+#sala-espera-tablero.sala-tv-activo .sala-tv-servicio {
+    font-size: clamp(0.8rem, 1.5vmin, 1.1rem);
+}
+
+/* En Modo TV nunca hay barra de desplazamiento: se muestran los turnos más recientes y el resto desaparece */
+#sala-espera-tablero.sala-tv-activo .sala-scroll-panel {
+    max-height: none !important;
+    overflow: hidden !important;
+    padding-right: 0 !important;
+}
+
+/* Adaptación automática si el televisor o pantalla está en orientación vertical */
+@media (max-aspect-ratio: 4/5) {
+    #sala-espera-tablero.sala-tv-activo .sala-tablero-grid {
+        grid-template-columns: minmax(0, 1fr) !important;
+        grid-template-rows: minmax(0, 42%) minmax(0, 58%) !important;
+    }
+}

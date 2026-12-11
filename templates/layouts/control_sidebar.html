@@ -1,7 +1,7 @@
 {% load static %}
 <div id="control-sidebar" class="control-sidebar">
     <div class="p-4 h-full flex flex-col">
-        <!-- Cabecera en Español con estilo Hope UI Settings -->
+        <!-- Cabecera del panel de apariencia -->
         <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3 mb-4">
             <div>
                 <h5 class="font-black text-base text-title-custom tracking-tight m-0 flex items-center gap-2">
@@ -14,7 +14,7 @@
             </button>
         </div>
 
-        <!-- Cuerpo de Opciones Gráficas Ilustradas Hope UI en Español -->
+        <!-- Opciones de apariencia -->
         <div class="flex-1 overflow-y-auto space-y-6 pr-1 custom-scrollbar">
             
             <!-- 1. MODO DE APARIENCIA DE PANTALLA (Claro / Oscuro / Dispositivo) -->
@@ -181,8 +181,8 @@
                         <span class="text-[9px] font-bold text-title-custom truncate w-full text-center">Púrpura</span>
                     </button>
 
-                    <!-- 8. Rosa Fresa (Hope UI Signature) -->
-                    <button type="button" class="theme-select-btn theme-card-btn p-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-card hover:bg-slate-50 dark:hover:bg-slate-800/50 flex flex-col items-center gap-1.5 transition-all duration-200 hover:scale-105 relative cursor-pointer focus:outline-none" data-theme="rose" title="Rosa Fresa (Hope UI Signature)">
+                    <!-- 8. Rosa Fresa -->
+                    <button type="button" class="theme-select-btn theme-card-btn p-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-card hover:bg-slate-50 dark:hover:bg-slate-800/50 flex flex-col items-center gap-1.5 transition-all duration-200 hover:scale-105 relative cursor-pointer focus:outline-none" data-theme="rose" title="Rosa Fresa">
                         <span class="w-8 h-8 rounded-full flex flex-col overflow-hidden border border-slate-200/20 inner-circle relative shadow-2xs">
                             <span class="h-1/2 w-full bg-[#e11d48]"></span>
                             <span class="h-1/2 w-full flex">
@@ -315,15 +315,15 @@
                 </div>
             </div>
 
-            <!-- 3. ORIENTACIÓN DE LECTURA (LTR / RTL) -->
+            <!-- 3. UBICACIÓN DEL MENÚ LATERAL (Izquierda / Derecha) -->
             <div>
                 <div class="mb-2">
-                    <h6 class="font-bold text-xs text-title-custom m-0">Orientación de Lectura</h6>
-                    <span class="text-[10px] text-muted-custom">Dirección del menú y paneles de pantalla</span>
+                    <h6 class="font-bold text-xs text-title-custom m-0">Ubicación del Menú Lateral</h6>
+                    <span class="text-[10px] text-muted-custom">Mueve la barra de navegación sin invertir el texto</span>
                 </div>
                 <div class="grid grid-cols-2 gap-3">
-                    <!-- Option LTR -->
-                    <button type="button" class="direction-select-btn p-2 rounded-2xl border-2 border-slate-200 dark:border-slate-800 hover:border-primary transition-all text-center group focus:outline-none cursor-pointer" data-dir="ltr">
+                    <!-- Izquierda -->
+                    <button type="button" class="direction-select-btn p-2 rounded-2xl border-2 border-slate-200 dark:border-slate-800 hover:border-primary transition-all text-center group focus:outline-none cursor-pointer" data-sidebar-position="left" data-dir="left">
                         <div class="w-full h-14 rounded-xl bg-slate-100 dark:bg-slate-800 p-1.5 flex gap-1 mb-1.5 border border-slate-200 dark:border-slate-700">
                             <!-- Sidebar Left -->
                             <div class="w-1/3 h-full rounded-lg bg-primary/40 flex flex-col gap-1 p-1">
@@ -332,16 +332,16 @@
                                 <div class="w-1/2 h-1 bg-primary/60 rounded"></div>
                             </div>
                             <!-- Content Right -->
-                            <div class="flex-1 h-full rounded-lg bg-white dark:bg-slate-900 p-1 border border-slate-200 dark:border-slate-700"></div>
+                            <div class="flex-1 h-full rounded-lg bg-card p-1 border border-card"></div>
                         </div>
-                        <span class="text-xs font-bold text-slate-600 dark:text-slate-400 group-[.active]:text-primary">Estándar (LTR)</span>
+                        <span class="text-xs font-bold text-subtitle-custom group-[.active]:text-primary">Izquierda</span>
                     </button>
 
-                    <!-- Option RTL -->
-                    <button type="button" class="direction-select-btn p-2 rounded-2xl border-2 border-slate-200 dark:border-slate-800 hover:border-primary transition-all text-center group focus:outline-none cursor-pointer" data-dir="rtl">
+                    <!-- Derecha -->
+                    <button type="button" class="direction-select-btn p-2 rounded-2xl border-2 border-slate-200 dark:border-slate-800 hover:border-primary transition-all text-center group focus:outline-none cursor-pointer" data-sidebar-position="right" data-dir="right">
                         <div class="w-full h-14 rounded-xl bg-slate-100 dark:bg-slate-800 p-1.5 flex gap-1 mb-1.5 border border-slate-200 dark:border-slate-700">
                             <!-- Content Left -->
-                            <div class="flex-1 h-full rounded-lg bg-white dark:bg-slate-900 p-1 border border-slate-200 dark:border-slate-700"></div>
+                            <div class="flex-1 h-full rounded-lg bg-card p-1 border border-card"></div>
                             <!-- Sidebar Right -->
                             <div class="w-1/3 h-full rounded-lg bg-primary/40 flex flex-col gap-1 p-1">
                                 <div class="w-full h-1 bg-primary rounded"></div>
@@ -349,15 +349,15 @@
                                 <div class="w-1/2 h-1 bg-primary/60 rounded"></div>
                             </div>
                         </div>
-                        <span class="text-xs font-bold text-slate-600 dark:text-slate-400 group-[.active]:text-primary">Invertido (RTL)</span>
+                        <span class="text-xs font-bold text-subtitle-custom group-[.active]:text-primary">Derecha</span>
                     </button>
                 </div>
             </div>
 
-            <!-- 4. FONDO DEL MENÚ IZQUIERDO -->
+            <!-- 4. FONDO DEL MENÚ LATERAL -->
             <div>
                 <div class="mb-2">
-                    <h6 class="font-bold text-xs text-title-custom m-0">Fondo del Menú Izquierdo</h6>
+                    <h6 class="font-bold text-xs text-title-custom m-0">Fondo del Menú Lateral</h6>
                     <span class="text-[10px] text-muted-custom">Elige el tono de fondo de la barra lateral</span>
                 </div>
                 <div class="grid grid-cols-2 gap-2">
@@ -414,52 +414,52 @@
                     <span class="text-[10px] text-muted-custom">Estilo visual del ítem resaltado en el menú</span>
                 </div>
                 <div class="grid grid-cols-2 gap-3">
-                    <!-- Rounded One Side -->
+                    <!-- Pestaña Lateral -->
                     <button type="button" class="sidebar-active-btn p-2 rounded-2xl border-2 border-slate-200 dark:border-slate-800 hover:border-primary transition-all text-center group focus:outline-none cursor-pointer" data-sidebar-active-style="rounded-menu">
                         <div class="w-full h-12 rounded-xl bg-slate-100 dark:bg-slate-800 p-1 flex gap-1 mb-1 border border-slate-200 dark:border-slate-700">
-                            <div class="w-1/3 h-full rounded bg-white dark:bg-slate-900 flex flex-col gap-1 p-0.5">
-                                <div class="w-full h-2 rounded-l-md bg-primary"></div>
-                                <div class="w-full h-1 bg-slate-200 dark:bg-slate-700 rounded"></div>
+                            <div class="w-2/5 h-full rounded bg-card flex flex-col justify-center gap-1 pr-1">
+                                <div class="w-full h-2.5 rounded-r-full bg-primary"></div>
+                                <div class="w-4/5 h-1 ml-1 bg-slate-200 dark:bg-slate-700 rounded"></div>
                             </div>
-                            <div class="flex-1 h-full rounded bg-white dark:bg-slate-900"></div>
+                            <div class="flex-1 h-full rounded bg-card"></div>
                         </div>
-                        <span class="text-[11px] font-bold text-slate-600 dark:text-slate-400 group-[.active]:text-primary">Curva Lateral</span>
+                        <span class="text-[11px] font-bold text-subtitle-custom group-[.active]:text-primary">Pestaña Lateral</span>
                     </button>
 
-                    <!-- Rounded All -->
+                    <!-- Tarjeta Suave -->
                     <button type="button" class="sidebar-active-btn p-2 rounded-2xl border-2 border-slate-200 dark:border-slate-800 hover:border-primary transition-all text-center group focus:outline-none cursor-pointer" data-sidebar-active-style="rounded-all">
                         <div class="w-full h-12 rounded-xl bg-slate-100 dark:bg-slate-800 p-1 flex gap-1 mb-1 border border-slate-200 dark:border-slate-700">
-                            <div class="w-1/3 h-full rounded bg-white dark:bg-slate-900 flex flex-col gap-1 p-0.5">
-                                <div class="w-full h-2 rounded-md bg-primary"></div>
+                            <div class="w-2/5 h-full rounded bg-card flex flex-col justify-center gap-1 px-1">
+                                <div class="w-full h-2.5 rounded-md bg-primary/20 border border-primary/50"></div>
                                 <div class="w-full h-1 bg-slate-200 dark:bg-slate-700 rounded"></div>
                             </div>
-                            <div class="flex-1 h-full rounded bg-white dark:bg-slate-900"></div>
+                            <div class="flex-1 h-full rounded bg-card"></div>
                         </div>
-                        <span class="text-[11px] font-bold text-slate-600 dark:text-slate-400 group-[.active]:text-primary">Bloque Curvo</span>
+                        <span class="text-[11px] font-bold text-subtitle-custom group-[.active]:text-primary">Tarjeta Suave</span>
                     </button>
 
-                    <!-- Pill One Side -->
+                    <!-- Barra Lateral -->
                     <button type="button" class="sidebar-active-btn p-2 rounded-2xl border-2 border-slate-200 dark:border-slate-800 hover:border-primary transition-all text-center group focus:outline-none cursor-pointer" data-sidebar-active-style="bordered">
                         <div class="w-full h-12 rounded-xl bg-slate-100 dark:bg-slate-800 p-1 flex gap-1 mb-1 border border-slate-200 dark:border-slate-700">
-                            <div class="w-1/3 h-full rounded bg-white dark:bg-slate-900 flex flex-col gap-1 p-0.5">
-                                <div class="w-full h-2 rounded-l-full bg-primary"></div>
+                            <div class="w-2/5 h-full rounded bg-card flex flex-col justify-center gap-1 px-1">
+                                <div class="w-full h-2.5 rounded-r bg-primary/10 border-l-[3px] border-primary"></div>
                                 <div class="w-full h-1 bg-slate-200 dark:bg-slate-700 rounded"></div>
                             </div>
-                            <div class="flex-1 h-full rounded bg-white dark:bg-slate-900"></div>
+                            <div class="flex-1 h-full rounded bg-card"></div>
                         </div>
-                        <span class="text-[11px] font-bold text-slate-600 dark:text-slate-400 group-[.active]:text-primary">Cápsula Lateral</span>
+                        <span class="text-[11px] font-bold text-subtitle-custom group-[.active]:text-primary">Barra Lateral</span>
                     </button>
 
-                    <!-- Pill All (Capsule) -->
+                    <!-- Píldora Flotante -->
                     <button type="button" class="sidebar-active-btn p-2 rounded-2xl border-2 border-slate-200 dark:border-slate-800 hover:border-primary transition-all text-center group focus:outline-none cursor-pointer" data-sidebar-active-style="pill">
                         <div class="w-full h-12 rounded-xl bg-slate-100 dark:bg-slate-800 p-1 flex gap-1 mb-1 border border-slate-200 dark:border-slate-700">
-                            <div class="w-1/3 h-full rounded bg-white dark:bg-slate-900 flex flex-col gap-1 p-0.5">
-                                <div class="w-full h-2 rounded-full bg-primary"></div>
+                            <div class="w-2/5 h-full rounded bg-card flex flex-col justify-center gap-1 px-1">
+                                <div class="w-full h-2.5 rounded-full bg-primary"></div>
                                 <div class="w-full h-1 bg-slate-200 dark:bg-slate-700 rounded"></div>
                             </div>
-                            <div class="flex-1 h-full rounded bg-white dark:bg-slate-900"></div>
+                            <div class="flex-1 h-full rounded bg-card"></div>
                         </div>
-                        <span class="text-[11px] font-bold text-slate-600 dark:text-slate-400 group-[.active]:text-primary">Cápsula Completa</span>
+                        <span class="text-[11px] font-bold text-subtitle-custom group-[.active]:text-primary">Píldora Flotante</span>
                     </button>
                 </div>
             </div>
@@ -477,7 +477,7 @@
                             <div class="w-full h-3 rounded bg-primary/30 border border-primary/20 backdrop-blur"></div>
                             <div class="w-full flex-1 rounded bg-white dark:bg-slate-900"></div>
                         </div>
-                        <span class="text-[11px] font-bold text-slate-600 dark:text-slate-400 group-[.active]:text-primary">Efecto Cristal (Glass)</span>
+                        <span class="text-[11px] font-bold text-slate-600 dark:text-slate-400 group-[.active]:text-primary">Efecto Cristal</span>
                     </button>
 
                     <!-- Color -->
@@ -545,7 +545,7 @@
         
         <!-- Pie del Panel -->
         <div class="border-t border-slate-200 dark:border-slate-800 pt-3 text-center mt-auto">
-            <span class="text-[10px] font-bold text-muted-custom uppercase tracking-wider">Centro Médico Escóbar • Hope UI Engine</span>
+            <span class="text-[10px] font-bold text-muted-custom uppercase tracking-wider">Centro Médico Escóbar</span>
         </div>
     </div>
 </div>

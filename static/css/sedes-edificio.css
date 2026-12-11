@@ -1,0 +1,98 @@
+/* Editor visual 2D de pisos y salas (Edificio tipo Jenga) */
+.edificio-torre-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.edificio-piso-fila {
+    display: grid;
+    grid-template-columns: 92px minmax(0, 1fr) 44px;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    max-width: 460px;
+}
+
+.edificio-piso-etiqueta {
+    text-align: right;
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.edificio-bloque {
+    min-height: 54px;
+    border-radius: 14px;
+    border: 2px solid var(--card-border);
+    background-color: var(--card-bg);
+    padding: 0.5rem 0.85rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    transition: border-color 0.2s ease, background-color 0.2s ease, opacity 0.2s ease;
+}
+
+.edificio-bloque.activo {
+    border-color: var(--primary);
+    background-color: var(--primary-rgba);
+    box-shadow: 0 4px 12px -6px var(--primary-rgba);
+}
+
+.edificio-bloque.inactivo {
+    border-style: dashed;
+    opacity: 0.58;
+}
+
+.edificio-check-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 9999px;
+    border: 2.5px solid var(--card-border);
+    background-color: var(--card-bg);
+    color: transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.18s ease;
+}
+
+.edificio-check-btn:hover {
+    border-color: var(--primary);
+    transform: scale(1.06);
+}
+
+.edificio-check-btn.activo {
+    background-color: #16a34a;
+    border-color: #15803d;
+    color: #ffffff;
+    box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18);
+}
+
+.edificio-salas-input {
+    width: 72px;
+    text-align: center;
+    font-weight: 900;
+    font-size: 0.85rem;
+    padding: 0.3rem 0.4rem;
+    border-radius: 10px;
+    border: 1.5px solid var(--card-border);
+    background-color: var(--card-bg);
+    color: var(--text-title, inherit);
+}
+
+.edificio-salas-input:focus {
+    outline: none;
+    border-color: var(--primary);
+}
+
+@media (max-width: 480px) {
+    .edificio-piso-fila {
+        grid-template-columns: 74px minmax(0, 1fr) 38px;
+        gap: 0.5rem;
+    }
+}

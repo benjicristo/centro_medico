@@ -13,7 +13,8 @@ DEMO_ROLES_CONFIG = [
         'email': 'demo.admin@centroescobar.com',
         'role': CustomUser.Roles.ADMIN,
         'is_staff': True,
-        'nombres': 'Administrador',
+        'is_superuser': True,
+        'nombres': 'Superadmin',
         'apellido_paterno': 'Demo',
         'numero_documento': '9000001',
     },
@@ -62,18 +63,20 @@ def asegurar_usuarios_demo():
 
     password_demo = os.getenv('DEMO_USER_PASSWORD', DEMO_PASSWORD_DEFAULT)
     sede_principal = (
-        CentroMedico.objects.filter(activo=True, es_principal=True).first()
-        or CentroMedico.objects.filter(activo=True).first()
+        CentroMedico.objects.filter(activo=True, eliminado=False, es_principal=True).first()
+        or CentroMedico.objects.filter(activo=True, eliminado=False).first()
     )
 
     cuentas = []
     with transaction.atomic():
         for cfg in DEMO_ROLES_CONFIG:
+            es_super = bool(cfg.get('is_superuser', False))
             user, created = CustomUser.objects.get_or_create(
                 email=cfg['email'],
                 defaults={
                     'role': cfg['role'],
                     'is_staff': cfg['is_staff'],
+                    'is_superuser': es_super,
                     'is_active': True,
                     'eliminado': False,
                     'email_verificado': True,
@@ -86,6 +89,9 @@ def asegurar_usuarios_demo():
             if user.role != cfg['role']:
                 user.role = cfg['role']
                 changed = True
+            if user.is_superuser != es_super:
+                user.is_superuser = es_super
+                changed = True
             if not user.is_active or user.eliminado or not user.email_verificado:
                 user.is_active = True
                 user.eliminado = False
@@ -94,6 +100,7 @@ def asegurar_usuarios_demo():
             if changed:
                 user.save()
 
+            sede_objetivo = None if es_super else sede_principal
             if not hasattr(user, 'persona'):
                 num_doc = cfg['numero_documento']
                 if Persona.objects.filter(
@@ -109,8 +116,15 @@ def asegurar_usuarios_demo():
                     tipo_documento=Persona.TipoDocumento.CI,
                     numero_documento=num_doc,
                     expedido_pais='LP',
-                    centro_medico=sede_principal,
+                    centro_medico=sede_objetivo,
                 )
+            else:
+                if es_super and user.persona.centro_medico_id is not None:
+                    user.persona.centro_medico = None
+                    user.persona.save(update_fields=['centro_medico'])
+                elif not es_super and user.persona.centro_medico_id is None and sede_objetivo is not None:
+                    user.persona.centro_medico = sede_objetivo
+                    user.persona.save(update_fields=['centro_medico'])
 
             cuentas.append({
                 'email': user.email,

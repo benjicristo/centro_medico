@@ -1,9 +1,49 @@
 from .models import CentroMedico
 
+
+def obtener_sede_asignada_usuario(user):
+    """Retorna el CentroMedico activo asignado al perfil Persona del usuario, o None si no tiene sede fija."""
+    if not user or not getattr(user, 'is_authenticated', False):
+        return None
+    try:
+        persona = getattr(user, 'persona', None)
+    except Exception:
+        persona = None
+    if persona and getattr(persona, 'centro_medico_id', None):
+        sede = CentroMedico.objects.filter(
+            id=persona.centro_medico_id,
+            activo=True,
+            eliminado=False,
+        ).prefetch_related('telefonos').first()
+        return sede
+    return None
+
+
+def es_superadmin_global(user):
+    """
+    Retorna True si el usuario tiene alcance global multi-sede:
+    - Superadministrador (is_superuser=True), o
+    - Administrador global sin sede fija asignada en Persona.
+    Un Administrador con sede fija solo puede gestionar su propio establecimiento.
+    """
+    if not user or not getattr(user, 'is_authenticated', False):
+        return False
+    if getattr(user, 'is_superuser', False):
+        return True
+    if getattr(user, 'role', '') == 'ADMIN':
+        try:
+            persona = getattr(user, 'persona', None)
+        except Exception:
+            persona = None
+        return not (persona and getattr(persona, 'centro_medico_id', None))
+    return False
+
+
 def obtener_sede_activa(request):
     """
-    Obtiene la sede/centro médico activo según la sesión del usuario.
-    Si no hay sede en sesión o fue desactivada, utiliza la sede principal como fallback.
+    Obtiene la sede/centro médico activo según el alcance del usuario y su sesión.
+    - Usuarios con sede fija (incluyendo Admins de sede secundaria): quedan vinculados a su establecimiento.
+    - Superadministrador global: usa la sede seleccionada en sesión (o la sede principal como fallback).
     Optimizado: Cachea el resultado en el ciclo de vida del objeto request para evitar consultas repetitivas.
     """
     if request is not None and hasattr(request, '_sede_activa_cache'):
@@ -11,9 +51,18 @@ def obtener_sede_activa(request):
 
     sede = None
     try:
-        active_sede_id = (request.session.get('active_sede_id') or request.session.get('sede_activa_id')) if request and hasattr(request, 'session') else None
-        if active_sede_id:
-            sede = CentroMedico.objects.filter(id=int(active_sede_id), activo=True, eliminado=False).prefetch_related('telefonos').first()
+        user = getattr(request, 'user', None) if request is not None else None
+        if user and getattr(user, 'is_authenticated', False) and not es_superadmin_global(user):
+            sede_fija = obtener_sede_asignada_usuario(user)
+            if sede_fija:
+                sede = sede_fija
+                if hasattr(request, 'session') and request.session.get('active_sede_id') != sede.id:
+                    request.session['active_sede_id'] = sede.id
+
+        if not sede:
+            active_sede_id = (request.session.get('active_sede_id') or request.session.get('sede_activa_id')) if request and hasattr(request, 'session') else None
+            if active_sede_id:
+                sede = CentroMedico.objects.filter(id=int(active_sede_id), activo=True, eliminado=False).prefetch_related('telefonos').first()
 
         if not sede:
             # Fallback: Sede marcada como principal o la primera sede activa registrada (no eliminada)

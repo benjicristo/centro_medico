@@ -1,0 +1,195 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Sala de Espera de Hoy - Agenda Médica{% endblock %}
+{% block breadcrumb %}Agenda Médica / Sala de Espera de Hoy{% endblock %}
+
+{% block hero_icon %}<i class="fa-solid fa-tv"></i>{% endblock %}
+{% block hero_title %}Sala de Espera de Hoy{% endblock %}
+{% block hero_subtitle %}Tablero de turnos en tiempo real para visualizar las fichas en atención, las próximas por pasar y las ya atendidas.{% endblock %}
+
+{% block hero_actions %}
+<button type="button" id="btn-toggle-sonido"
+        class="btn bg-white/20 hover:bg-white/30 backdrop-blur-md border border-white/30 text-white font-black py-2 px-3.5 rounded-2xl text-xs uppercase tracking-wider flex items-center gap-2 shadow-xs transition-all min-h-[38px] cursor-pointer">
+    <i class="fa-solid fa-volume-high"></i>
+    <span>Sonido Activo</span>
+</button>
+<button type="button" id="btn-modo-tv"
+        class="btn bg-white hover:bg-white/95 text-primary font-black py-2 px-4 rounded-2xl text-xs uppercase tracking-wider flex items-center gap-2 shadow-md border border-white/60 transition-all duration-200 hover:-translate-y-0.5 min-h-[38px] cursor-pointer"
+        title="Abrir tablero en pantalla completa para televisor">
+    <i class="fa-solid fa-tv text-sm"></i>
+    <span>Pantalla TV</span>
+    <i class="fa-solid fa-up-right-and-down-left-from-center text-[10px] opacity-75"></i>
+</button>
+<span class="bg-white/20 backdrop-blur-md border border-white/30 text-white font-black text-xs px-3.5 py-2 rounded-2xl flex items-center gap-1.5 shadow-xs uppercase tracking-wider">
+    <i class="fa-solid fa-hospital text-xs"></i>
+    <span>{{ sede_actual.nombre|default:"Centro Médico Escóbar" }}</span>
+</span>
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/sala-espera.css' %}?v=2.1.0">
+{% endblock %}
+
+{% block content %}
+<div id="sala-espera-tablero"
+     class="max-w-7xl mx-auto space-y-5"
+     data-api-datos-url="{% url 'api_sala_espera_datos' %}"
+     data-api-estado-base="{% url 'api_sala_espera_cambiar_estado' '__CODIGO__' %}"
+     data-sede-id="{{ sede_actual.id|default:'all' }}"
+     data-puede-gestionar="{% if puede_gestionar %}true{% else %}false{% endif %}">
+
+    {% csrf_token %}
+
+    <!-- Cabecera exclusiva para Modo Pantalla TV -->
+    <div class="sala-solo-tv hidden items-center justify-between gap-4 p-4 rounded-2xl bg-card border border-card shadow-md">
+        <div class="flex items-center gap-3 min-w-0">
+            {% if sede_actual and sede_actual.logo %}
+                <img src="{{ sede_actual.logo.url }}" alt="{{ sede_actual.nombre }}" class="h-10 w-auto object-contain">
+            {% else %}
+                <img src="{% static 'img/logo.png' %}" alt="Centro Médico Escóbar" class="h-10 w-auto object-contain">
+            {% endif %}
+            <div class="min-w-0">
+                <h2 class="text-lg sm:text-xl font-black text-title-custom uppercase m-0 truncate">{{ sede_actual.nombre|default:"Centro Médico Escóbar" }}</h2>
+                <p class="text-xs font-bold text-muted-custom uppercase tracking-wider m-0">Sala de Espera · {{ hoy|date:"d/m/Y" }}</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-3 shrink-0">
+            <span id="sala-reloj-tv" class="px-4 py-2 rounded-2xl bg-primary-rgba text-primary border border-primary/20 font-black text-xl sala-num-tabular">--:--:--</span>
+            <button type="button" id="btn-salir-tv" class="btn btn-outline-secondary rounded-xl px-3.5 py-2 text-xs font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer">
+                <i class="fa-solid fa-compress"></i>
+                <span>Salir</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Tarjeta Contenedora Principal -->
+    <div class="sala-tablero-card p-4 sm:p-6 md:p-8 rounded-2xl sm:rounded-[28px] bg-card border border-card shadow-lg transition-all duration-300 space-y-5">
+
+        <!-- Barra de Resumen y Controles Rápidos -->
+        <div class="sala-solo-gestion flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-card pb-5">
+            <div class="grid grid-cols-3 gap-3 flex-1">
+                <div class="p-3.5 rounded-2xl bg-primary-rgba border border-primary/20 flex items-center justify-between gap-2">
+                    <div>
+                        <span class="text-[10px] font-black uppercase tracking-wider text-primary block">En Atención</span>
+                        <span id="kpi-en-atencion" class="text-xl sm:text-2xl font-black text-title-custom sala-num-tabular">{{ sala_data.conteos.en_atencion }}</span>
+                    </div>
+                    <i class="fa-solid fa-bullhorn text-primary text-lg hidden sm:block"></i>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-between gap-2">
+                    <div>
+                        <span class="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 block">Por Pasar</span>
+                        <span id="kpi-por-pasar" class="text-xl sm:text-2xl font-black text-title-custom sala-num-tabular">{{ sala_data.conteos.por_pasar }}</span>
+                    </div>
+                    <i class="fa-solid fa-user-clock text-emerald-600 dark:text-emerald-400 text-lg hidden sm:block"></i>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-slate-500/10 border border-card flex items-center justify-between gap-2">
+                    <div>
+                        <span class="text-[10px] font-black uppercase tracking-wider text-muted-custom block">Ya Pasaron</span>
+                        <span id="kpi-ya-pasaron" class="text-xl sm:text-2xl font-black text-title-custom sala-num-tabular">{{ sala_data.conteos.ya_pasaron }}</span>
+                    </div>
+                    <i class="fa-solid fa-check-double text-muted-custom text-lg hidden sm:block"></i>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <span class="px-3.5 py-2 rounded-xl bg-slate-500/10 border border-card text-xs font-black text-title-custom sala-num-tabular flex items-center gap-1.5">
+                    <i class="fa-regular fa-clock text-primary"></i>
+                    <span id="sala-reloj-vivo">--:--:--</span>
+                </span>
+                {% if puede_gestionar %}
+                <button type="button" id="btn-llamar-siguiente"
+                        class="btn btn-primary px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-sm cursor-pointer disabled:opacity-50"
+                        {% if not sala_data.por_pasar %}disabled{% endif %}>
+                    <i class="fa-solid fa-bullhorn"></i>
+                    <span>Llamar Siguiente</span>
+                </button>
+                {% endif %}
+                <button type="button" id="btn-refrescar-sala"
+                        class="btn btn-outline-secondary px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                        title="Actualizar tablero ahora">
+                    <i class="fa-solid fa-rotate"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Filtros Opcionales por Médico y Consultorio -->
+        <div class="sala-solo-gestion flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
+                <select id="filtro-sala-medico" class="form-select rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom py-2 max-w-xs" aria-label="Filtrar por médico">
+                    <option value="">-- Todos los Médicos --</option>
+                    {% for m in medicos %}
+                        <option value="{{ m.id }}" {% if medico_filtro == m.id|stringformat:"s" %}selected{% endif %}>
+                            Dr. {{ m.persona.get_nombre_completo|default:m.email }}
+                        </option>
+                    {% endfor %}
+                </select>
+                <select id="filtro-sala-consultorio" class="form-select rounded-xl text-xs bg-card border-card focus:border-primary text-title-custom py-2 max-w-xs" aria-label="Filtrar por consultorio">
+                    <option value="">-- Todos los Consultorios --</option>
+                    {% for c in consultorios %}
+                        <option value="{{ c.id }}" {% if consultorio_filtro == c.id|stringformat:"s" %}selected{% endif %}>
+                            {{ c.nombre }} (Piso {{ c.piso }})
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="text-[11px] font-semibold text-muted-custom flex items-center gap-1.5">
+                <span id="sala-ws-dot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                <span><strong id="sala-ws-label" class="text-title-custom">Conectando...</strong> · Hoy {{ hoy|date:"d/m/Y" }} · Actualizado <strong id="sala-ultima-actualizacion" class="text-title-custom sala-num-tabular">{{ sala_data.hora_servidor }}</strong></span>
+            </div>
+        </div>
+
+        <!-- TABLERO PRINCIPAL TIPO BANCO (IZQUIERDA: TURNO ACTUAL / DERECHA: POR PASAR Y YA PASARON) -->
+        <div id="sala-tablero-grid" class="sala-tablero-grid grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-stretch">
+
+            <!-- COLUMNA IZQUIERDA (5 cols): FICHA EN ATENCIÓN ACTUAL -->
+            <div id="sala-col-atencion" class="lg:col-span-5 flex flex-col min-h-0 gap-3">
+                <div class="flex items-center justify-between border-b border-card pb-2 shrink-0">
+                    <span class="text-xs font-black uppercase tracking-wider text-muted-custom flex items-center gap-2">
+                        <i class="fa-solid fa-display text-primary"></i> Turno Actual en Pantalla
+                    </span>
+                </div>
+                <div id="sala-panel-atencion" class="flex-1 min-h-0 flex flex-col"></div>
+            </div>
+
+            <!-- COLUMNA DERECHA (7 cols): PRÓXIMAS FICHAS (MITAD SUPERIOR) + FICHAS QUE YA PASARON (MITAD INFERIOR) -->
+            <div id="sala-col-listas" class="lg:col-span-7 flex flex-col min-h-0 gap-4">
+
+                <!-- BLOQUE 1: PRÓXIMAS FICHAS (POR PASAR) -->
+                <div id="sala-bloque-por-pasar" class="sala-mitad-panel flex flex-col min-h-0 gap-2.5">
+                    <div class="flex items-center justify-between border-b border-card pb-2 shrink-0">
+                        <span class="text-xs font-black uppercase tracking-wider text-muted-custom flex items-center gap-2">
+                            <i class="fa-solid fa-arrow-right-to-bracket text-emerald-500"></i> Próximas Fichas (Por Pasar)
+                        </span>
+                        <span id="badge-por-pasar" class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 sala-num-tabular">
+                            {{ sala_data.conteos.por_pasar }}
+                        </span>
+                    </div>
+                    <div id="sala-lista-por-pasar" class="space-y-2 sala-scroll-panel pr-1 flex-1 min-h-0"></div>
+                </div>
+
+                <!-- BLOQUE 2: FICHAS QUE YA PASARON -->
+                <div id="sala-bloque-ya-pasaron" class="sala-mitad-panel flex flex-col min-h-0 gap-2.5">
+                    <div class="flex items-center justify-between border-b border-card pb-2 shrink-0">
+                        <span class="text-xs font-black uppercase tracking-wider text-muted-custom flex items-center gap-2">
+                            <i class="fa-solid fa-clock-rotate-left text-primary"></i> Fichas que ya Pasaron
+                        </span>
+                        <span id="badge-ya-pasaron" class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-slate-500/10 text-subtitle-custom border border-card sala-num-tabular">
+                            {{ sala_data.conteos.ya_pasaron }}
+                        </span>
+                    </div>
+                    <div id="sala-lista-ya-pasaron" class="space-y-2 sala-scroll-panel pr-1 flex-1 min-h-0"></div>
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script id="sala-espera-initial-data" type="application/json">{{ sala_data_json|safe }}</script>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/sala-espera.js' %}?v=2.2.0"></script>
+{% endblock %}

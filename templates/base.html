@@ -40,7 +40,8 @@
                 ? (localStorage.getItem('cm-font-scale') || getCookie('cm-font-scale') || String(DEVICE_SCALES[savedDevicePreset] || 100))
                 : String(DEVICE_SCALES[savedDevicePreset] || 100);
             const savedCustomColor = localStorage.getItem('cm-custom-color') || getCookie('cm-custom-color') || '#0f766e';
-            const savedDirection = localStorage.getItem('cm-direction') || getCookie('cm-direction') || 'ltr';
+            const savedDirectionRaw = localStorage.getItem('cm-direction') || getCookie('cm-direction') || 'left';
+            const savedSidebarPosition = (savedDirectionRaw === 'rtl' || savedDirectionRaw === 'right') ? 'right' : 'left';
             let savedSidebarType = localStorage.getItem('cm-sidebar-type') || getCookie('cm-sidebar-type') || 'full';
             if (savedSidebarType !== 'boxed') savedSidebarType = 'full';
             const savedSidebarActiveStyle = localStorage.getItem('cm-sidebar-active-style') || getCookie('cm-sidebar-active-style') || 'pill';
@@ -55,7 +56,8 @@
             const docEl = document.documentElement;
             docEl.setAttribute('data-mode', effectiveMode);
             docEl.setAttribute('data-theme', savedColor);
-            docEl.setAttribute('dir', savedDirection);
+            docEl.setAttribute('dir', 'ltr');
+            docEl.setAttribute('data-sidebar-position', savedSidebarPosition);
             docEl.setAttribute('data-sidebar-color', savedSidebarColor);
             docEl.setAttribute('data-sidebar-type', savedSidebarType);
             docEl.setAttribute('data-sidebar-active-style', savedSidebarActiveStyle);
@@ -138,7 +140,7 @@
     <link href="{% static 'vendor/bootstrap/css/bootstrap.min.css' %}" rel="stylesheet">
     <link href="{% static 'vendor/fontawesome/css/all.min.css' %}" rel="stylesheet" onerror="this.href='https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css'">
     
-    <!-- Tailwind CSS dynamic configuration -->
+    <!-- Configuración de colores -->
     <script>
         window.tailwind = window.tailwind || {};
         tailwind.config = {
@@ -160,9 +162,9 @@
     <script src="{% static 'vendor/tailwind/tailwind.min.js' %}"></script>
     
     <!-- CSS del Sistema Modular y Material Design 3 -->
-    <link href="{% static 'css/base.css' %}?v=3.9.0" rel="stylesheet">
+    <link href="{% static 'css/base.css' %}?v=4.2.0" rel="stylesheet">
     <link href="{% static 'css/themes.css' %}?v=3.2.0" rel="stylesheet">
-    <link href="{% static 'css/material-m3.css' %}?v=1.2.0" rel="stylesheet">
+    <link href="{% static 'css/material-m3.css' %}?v=1.5.0" rel="stylesheet">
     <link href="{% static 'vendor/sweetalert2/sweetalert2.min.css' %}" rel="stylesheet">
     <link href="{% static 'css/libs/sweetalert.css' %}?v=1.2.0" rel="stylesheet">
     
@@ -248,7 +250,7 @@
     <div class="glow-blob glow-blob-2 no-print"></div>
 
     {% if user.is_authenticated %}
-        <!-- Datos de Configuración de Reportes (para Datatables) -->
+        <!-- Datos de configuración de reportes -->
         <div id="report-config-data" class="hidden"
              data-title="{{ report_config.titulo|default:'CENTRO MÉDICO' }}"
              data-subtitle="{{ report_config.subtitulo|default:'Gestión de Salud Integral de Excelencia' }}"
@@ -264,7 +266,7 @@
              data-usar-color-tema="{% if report_config.usar_color_tema %}true{% else %}false{% endif %}">
         </div>
         <!-- Contenedor principal de Flexbox sin scroll global en el body -->
-        <div class="flex layout-wrapper overflow-hidden">
+        <div class="flex layout-wrapper overflow-hidden app-shell-layout">
             
             <!-- Menú Lateral Izquierdo (sticky/h-screen independiente) -->
             {% include 'layouts/sidebar.html' %}
@@ -277,7 +279,7 @@
                 <!-- Área de Contenido Escroleable de forma independiente -->
                 <div class="flex-1 overflow-y-auto" id="main-content-scrollable">
                     
-                    <!-- Hope UI Banner Superior Contextual Estilo Hero -->
+                    <!-- Encabezado superior -->
                     {% block welcome_banner %}
                     <div class="hope-welcome-banner relative overflow-hidden rounded-b-[24px] sm:rounded-b-[32px] pt-6 sm:pt-8 pb-14 sm:pb-20 px-4 sm:px-6 md:px-10 text-white shadow-md transition-all duration-300">
                         <div class="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4">
@@ -327,25 +329,49 @@
     <!-- Scripts Base -->
     <script src="{% static 'vendor/jquery/jquery.min.js' %}"></script>
     <script src="{% static 'vendor/bootstrap/js/bootstrap.bundle.min.js' %}"></script>
-    <script src="{% static 'js/theme-engine.js' %}?v=1.4.0"></script>
+    <script src="{% static 'js/theme-engine.js' %}?v=1.6.0"></script>
     
-    <!-- SweetAlert2 JS Library -->
+    <!-- Alertas -->
     <script src="{% static 'vendor/sweetalert2/sweetalert2.all.min.js' %}"></script>
+    <script>
+        window.CMToast = Swal.mixin({
+            toast: true,
+            position: 'bottom-end',
+            showConfirmButton: false,
+            showCloseButton: true,
+            timer: 3200,
+            timerProgressBar: true,
+            didOpen: (toast) => {
+                toast.addEventListener('mouseenter', Swal.stopTimer);
+                toast.addEventListener('mouseleave', Swal.resumeTimer);
+            }
+        });
+        window.mostrarToast = function (icon, mensaje, timer) {
+            return window.CMToast.fire({
+                icon: icon || 'info',
+                html: `<span class="font-bold text-xs">${mensaje}</span>`,
+                timer: timer || (icon === 'error' || icon === 'warning' ? 5000 : 3200)
+            });
+        };
+    </script>
     
     {% if messages %}
     <script>
         document.addEventListener("DOMContentLoaded", function() {
-            {% for message in messages %}
-                Swal.fire({
-                    icon: '{% if message.tags == "error" %}error{% elif message.tags == "success" %}success{% else %}info{% endif %}',
-                    title: '{% if message.tags == "error" %}Error{% elif message.tags == "success" %}Operación Exitosa{% else %}Notificación{% endif %}',
-                    html: `{{ message|escapejs }}`.replace(/\n/g, '<br>'),
-                    confirmButtonText: 'Aceptar',
-                    customClass: {
-                        confirmButton: 'swal2-confirm'
-                    }
-                });
-            {% endfor %}
+            const mensajesCola = [
+                {% for message in messages %}
+                {
+                    icon: '{% if "error" in message.tags %}error{% elif "warning" in message.tags %}warning{% elif "success" in message.tags %}success{% else %}info{% endif %}',
+                    title: `{{ message|escapejs }}`.replace(/\n/g, '<br>'),
+                    timer: {% if "error" in message.tags or "warning" in message.tags %}5000{% else %}3200{% endif %}
+                }{% if not forloop.last %},{% endif %}
+                {% endfor %}
+            ];
+            (async function() {
+                for (const m of mensajesCola) {
+                    await window.mostrarToast(m.icon, m.title, m.timer);
+                }
+            })();
         });
     </script>
     {% endif %}
@@ -386,7 +412,7 @@
             // Salvaguarda: Forzar ocultamiento tras 3.5 segundos en caso de lentitud de red externa
             setTimeout(dismissPreloader, 3500);
 
-            // BFCache: Asegurar ocultamiento si el usuario usa los botones Atrás / Adelante del navegador
+            // Historial del navegador: asegurar ocultamiento al usar Atrás / Adelante
             window.addEventListener('pageshow', function(e) {
                 if (e.persisted) {
                     dismissPreloader();
@@ -402,6 +428,7 @@
 
             // Transición fluida al navegar en enlaces internos del sistema
             document.addEventListener('click', function(e) {
+                if (e.defaultPrevented) return;
                 const link = e.target.closest('a');
                 if (!link) return;
                 const href = link.getAttribute('href');
@@ -443,7 +470,6 @@
             });
         })();
     </script>
-    <script src="{% static 'js/almacenamiento.js' %}?v=1.0.0"></script>
     {% block extra_js %}{% endblock %}
 </body>
 </html>

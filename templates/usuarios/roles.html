@@ -14,7 +14,7 @@
 {% endblock %}
 
 {% block extra_css %}
-<!-- DataTables CSS CDN -->
+<!-- Estilos de tablas -->
 <link rel="stylesheet" href="{% static 'vendor/datatables/jquery.dataTables.min.css' %}">
 <link rel="stylesheet" href="{% static 'vendor/datatables/buttons.dataTables.min.css' %}">
 <link rel="stylesheet" href="{% static 'vendor/datatables/responsive.dataTables.min.css' %}">
@@ -23,7 +23,7 @@
 
 {% block content %}
 <div class="space-y-6">
-    <!-- DataTable M3 Estándar con Skeleton Loader -->
+    <!-- Tabla de roles y usuarios -->
     <div class="p-4 sm:p-6 rounded-2xl bg-card border border-card shadow-sm space-y-4">
         
         <!-- Pestañas de Filtro Rápido por Sede Asignada -->
@@ -179,7 +179,7 @@
                     <i class="fa-solid fa-user-gear"></i> Administrador
                 </h4>
                 <p class="text-xs text-muted-custom font-medium m-0 leading-relaxed">
-                    Control total del sistema: gestión de sedes, personal, matriz de roles, auditoría de huella digital y copias de respaldo JSON/JSONL.
+                    Control total del sistema: gestión de sedes, personal, roles, historial de actividad y copias de seguridad.
                 </p>
             </div>
 
@@ -288,7 +288,7 @@
 {% endblock %}
 
 {% block extra_js %}
-<!-- DataTables JS CDN -->
+<!-- Scripts de tablas -->
 <script src="{% static 'vendor/datatables/jquery.dataTables.min.js' %}"></script>
 <script src="{% static 'vendor/datatables/dataTables.buttons.min.js' %}"></script>
 <script src="{% static 'vendor/datatables/jszip.min.js' %}"></script>

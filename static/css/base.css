@@ -65,22 +65,40 @@ body.system-layout {
     transition: all 0.3s ease;
 }
 
-/* Transición fluida del Sidebar en Desktop (LTR y RTL) */
+/* Transición fluida del Sidebar en Desktop (Izquierda y Derecha sin invertir lectura) */
 @media (min-width: 1024px) {
     #sidebar {
         width: 18rem;
         min-width: 18rem;
         margin-inline-start: 0;
+        margin-inline-end: 0;
         opacity: 1;
         transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1),
                     min-width 0.3s cubic-bezier(0.4, 0, 0.2, 1),
                     margin-inline-start 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+                    margin-inline-end 0.3s cubic-bezier(0.4, 0, 0.2, 1),
                     opacity 0.25s ease,
                     box-shadow 0.3s ease;
     }
-    
+
     #sidebar.collapsed {
         margin-inline-start: -18rem !important;
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    :root[data-sidebar-position="right"] .app-shell-layout {
+        flex-direction: row-reverse;
+    }
+
+    :root[data-sidebar-position="right"] #sidebar {
+        border-right: none !important;
+        border-left: 1px solid var(--card-border, #e2e8f0) !important;
+    }
+
+    :root[data-sidebar-position="right"] #sidebar.collapsed {
+        margin-inline-start: 0 !important;
+        margin-inline-end: -18rem !important;
         opacity: 0;
         pointer-events: none;
     }
@@ -120,14 +138,17 @@ body.system-layout {
         transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     }
     
-    [dir="rtl"] #sidebar {
+    :root[data-sidebar-position="right"] #sidebar {
         left: auto;
         right: 0;
+        border-right: none !important;
+        border-left: 1px solid var(--card-border, #e2e8f0) !important;
+        box-shadow: -4px 0 25px rgba(0, 0, 0, 0.18);
         transform: translateX(105%);
     }
 
     #sidebar.mobile-open,
-    [dir="rtl"] #sidebar.mobile-open {
+    :root[data-sidebar-position="right"] #sidebar.mobile-open {
         transform: translateX(0) !important;
     }
 }
@@ -183,15 +204,16 @@ body.system-layout {
     transform: translateX(0) !important;
 }
 
-[dir="rtl"] .control-sidebar {
+:root[data-sidebar-position="right"] .control-sidebar {
     right: auto !important;
     left: 0 !important;
     border-left: none !important;
     border-right: 1px solid var(--card-border, #e2e8f0);
+    box-shadow: 8px 0 30px rgba(0, 0, 0, 0.12);
     transform: translateX(-105%) !important;
 }
 
-[dir="rtl"] .control-sidebar.open {
+:root[data-sidebar-position="right"] .control-sidebar.open {
     transform: translateX(0) !important;
 }
 
@@ -625,7 +647,7 @@ select, textarea {
     border: 1px solid var(--card-border) !important;
     background-color: var(--bg-main) !important;
     color: var(--text-title) !important;
-    padding: 10px 14px !important;
+    padding: 10px 14px;
     font-size: 0.8125rem !important; /* 13px escalable */
     font-weight: 500 !important;
     transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease, color 0.2s ease !important;
@@ -688,12 +710,15 @@ input:focus, select:focus, textarea:focus {
 }
 
 /* Asegura que cualquier input precedido por un icono o span en contenedor relativo tenga el padding-left necesario */
+.field-wrapper > .field-icon ~ input,
+.field-wrapper > i ~ input,
+.relative > i:first-child ~ input,
 .relative > i.fa-magnifying-glass ~ input,
 .relative > i.fa-search ~ input,
 .relative > span.pointer-events-none ~ input,
 .relative > div.pointer-events-none ~ input,
 .relative > [id*="icono-busqueda"] ~ input {
-    padding-left: 2.5rem !important; /* 40px */
+    padding-left: 2.75rem !important; /* 44px */
 }
 
 /* Soporte nativo de pickers y texto en modo claro y oscuro */
@@ -1519,54 +1544,98 @@ input::placeholder, textarea::placeholder {
     color: var(--primary) !important;
 }
 
-/* Sidebar Active Styles: Pill, Rounded Menu, Rounded All, Bordered */
+/* Sidebar Active Styles: 4 formas claramente diferenciadas */
+
+/* 1. Píldora Flotante (pill) - Cápsula completa con relleno sólido */
 :root[data-sidebar-active-style="pill"] .sidebar-link,
 :root[data-sidebar-active-style="pill"] .sidebar-dropdown-toggle {
     border-radius: 9999px !important;
+    border: 1px solid transparent !important;
 }
 :root[data-sidebar-active-style="pill"] .sidebar-link.active,
 :root[data-sidebar-active-style="pill"] .sidebar-dropdown-toggle.active {
     background-color: var(--primary) !important;
     color: #ffffff !important;
-    box-shadow: 0 4px 14px var(--primary-rgba, rgba(15, 118, 110, 0.3)) !important;
+    box-shadow: 0 4px 14px var(--primary-rgba, rgba(15, 118, 110, 0.32)) !important;
 }
 :root[data-sidebar-active-style="pill"] .sidebar-link.active i,
 :root[data-sidebar-active-style="pill"] .sidebar-dropdown-toggle.active i {
     color: #ffffff !important;
 }
 
+/* 2. Pestaña Lateral (rounded-menu) - Pegada al borde exterior del menú con relleno sólido */
 :root[data-sidebar-active-style="rounded-menu"] .sidebar-link,
 :root[data-sidebar-active-style="rounded-menu"] .sidebar-dropdown-toggle {
-    border-radius: 0 0.75rem 0.75rem 0 !important;
+    border-radius: 0 9999px 9999px 0 !important;
+    margin-left: -0.75rem !important;
+    padding-left: 1.5rem !important;
+    border: none !important;
+}
+:root[data-sidebar-position="right"][data-sidebar-active-style="rounded-menu"] .sidebar-link,
+:root[data-sidebar-position="right"][data-sidebar-active-style="rounded-menu"] .sidebar-dropdown-toggle {
+    border-radius: 9999px 0 0 9999px !important;
     margin-left: 0 !important;
+    margin-right: -0.75rem !important;
+    padding-left: 1.125rem !important;
+    padding-right: 1.5rem !important;
 }
 :root[data-sidebar-active-style="rounded-menu"] .sidebar-link.active,
 :root[data-sidebar-active-style="rounded-menu"] .sidebar-dropdown-toggle.active {
-    background-color: var(--primary-rgba, rgba(15, 118, 110, 0.15)) !important;
-    color: var(--primary) !important;
-    border-inline-start: 4px solid var(--primary) !important;
+    background-color: var(--primary) !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 12px var(--primary-rgba, rgba(15, 118, 110, 0.28)) !important;
+}
+:root[data-sidebar-active-style="rounded-menu"] .sidebar-link.active i,
+:root[data-sidebar-active-style="rounded-menu"] .sidebar-dropdown-toggle.active i {
+    color: #ffffff !important;
 }
 
+/* 3. Tarjeta Suave (rounded-all) - Rectángulo redondeado con fondo tonal suave */
 :root[data-sidebar-active-style="rounded-all"] .sidebar-link,
 :root[data-sidebar-active-style="rounded-all"] .sidebar-dropdown-toggle {
-    border-radius: 0.85rem !important;
+    border-radius: 0.75rem !important;
+    border: 1px solid transparent !important;
 }
 :root[data-sidebar-active-style="rounded-all"] .sidebar-link.active,
 :root[data-sidebar-active-style="rounded-all"] .sidebar-dropdown-toggle.active {
-    background-color: var(--primary-rgba, rgba(15, 118, 110, 0.15)) !important;
+    background-color: var(--primary-rgba, rgba(15, 118, 110, 0.14)) !important;
+    color: var(--primary) !important;
+    border-color: var(--primary-rgba, rgba(15, 118, 110, 0.3)) !important;
+    box-shadow: none !important;
+}
+:root[data-sidebar-active-style="rounded-all"] .sidebar-link.active i,
+:root[data-sidebar-active-style="rounded-all"] .sidebar-dropdown-toggle.active i {
     color: var(--primary) !important;
 }
 
+/* 4. Barra Lateral (bordered) - Indicador minimalista con franja vertical acentuada */
 :root[data-sidebar-active-style="bordered"] .sidebar-link,
 :root[data-sidebar-active-style="bordered"] .sidebar-dropdown-toggle {
-    border-radius: 0 9999px 9999px 0 !important;
-    margin-left: 0 !important;
+    border-radius: 0 0.65rem 0.65rem 0 !important;
+    border-left: 4px solid transparent !important;
+    border-right: none !important;
+}
+:root[data-sidebar-position="right"][data-sidebar-active-style="bordered"] .sidebar-link,
+:root[data-sidebar-position="right"][data-sidebar-active-style="bordered"] .sidebar-dropdown-toggle {
+    border-radius: 0.65rem 0 0 0.65rem !important;
+    border-left: none !important;
+    border-right: 4px solid transparent !important;
 }
 :root[data-sidebar-active-style="bordered"] .sidebar-link.active,
 :root[data-sidebar-active-style="bordered"] .sidebar-dropdown-toggle.active {
-    background-color: var(--primary-rgba, rgba(15, 118, 110, 0.12)) !important;
+    background-color: var(--primary-rgba, rgba(15, 118, 110, 0.08)) !important;
     color: var(--primary) !important;
-    border-inline-start: 4px solid var(--primary) !important;
+    border-left: 4px solid var(--primary) !important;
+    box-shadow: none !important;
+}
+:root[data-sidebar-position="right"][data-sidebar-active-style="bordered"] .sidebar-link.active,
+:root[data-sidebar-position="right"][data-sidebar-active-style="bordered"] .sidebar-dropdown-toggle.active {
+    border-left: none !important;
+    border-right: 4px solid var(--primary) !important;
+}
+:root[data-sidebar-active-style="bordered"] .sidebar-link.active i,
+:root[data-sidebar-active-style="bordered"] .sidebar-dropdown-toggle.active i {
+    color: var(--primary) !important;
 }
 
 /* Sidebar Color Modifiers: Dark, Color, Transparent, Default */
@@ -1574,6 +1643,7 @@ input::placeholder, textarea::placeholder {
     background-color: #0f172a !important;
     color: #f8fafc !important;
     border-right-color: #1e293b !important;
+    border-left-color: #1e293b !important;
 }
 :root[data-sidebar-color="dark"] #sidebar .sidebar-link,
 :root[data-sidebar-color="dark"] #sidebar .sidebar-dropdown-toggle,
@@ -1584,37 +1654,102 @@ input::placeholder, textarea::placeholder {
 :root[data-sidebar-color="dark"] #sidebar .sidebar-dropdown-toggle:hover,
 :root[data-sidebar-color="dark"] #sidebar .sidebar-sublink:hover {
     color: #ffffff !important;
+    background-color: rgba(255, 255, 255, 0.06) !important;
+}
+:root[data-sidebar-color="dark"][data-sidebar-active-style="rounded-all"] #sidebar .sidebar-link.active,
+:root[data-sidebar-color="dark"][data-sidebar-active-style="rounded-all"] #sidebar .sidebar-dropdown-toggle.active,
+:root[data-sidebar-color="dark"][data-sidebar-active-style="bordered"] #sidebar .sidebar-link.active,
+:root[data-sidebar-color="dark"][data-sidebar-active-style="bordered"] #sidebar .sidebar-dropdown-toggle.active {
+    color: #ffffff !important;
+}
+:root[data-sidebar-color="dark"][data-sidebar-active-style="rounded-all"] #sidebar .sidebar-link.active i,
+:root[data-sidebar-color="dark"][data-sidebar-active-style="rounded-all"] #sidebar .sidebar-dropdown-toggle.active i,
+:root[data-sidebar-color="dark"][data-sidebar-active-style="bordered"] #sidebar .sidebar-link.active i,
+:root[data-sidebar-color="dark"][data-sidebar-active-style="bordered"] #sidebar .sidebar-dropdown-toggle.active i {
+    color: var(--primary-light, #5eead4) !important;
 }
 
+/* Color Institucional: Alto contraste para enlaces, íconos y las 4 formas activas */
 :root[data-sidebar-color="color"] #sidebar {
     background-color: var(--primary) !important;
     color: #ffffff !important;
-    border-right-color: rgba(255, 255, 255, 0.1) !important;
+    border-right-color: rgba(255, 255, 255, 0.14) !important;
+    border-left-color: rgba(255, 255, 255, 0.14) !important;
+}
+:root[data-sidebar-color="color"] #sidebar .sidebar-header {
+    border-bottom-color: rgba(255, 255, 255, 0.16) !important;
 }
 :root[data-sidebar-color="color"] #sidebar .sidebar-link,
 :root[data-sidebar-color="color"] #sidebar .sidebar-dropdown-toggle,
 :root[data-sidebar-color="color"] #sidebar .sidebar-sublink {
-    color: rgba(255, 255, 255, 0.8) !important;
+    color: rgba(255, 255, 255, 0.86) !important;
+}
+:root[data-sidebar-color="color"] #sidebar .sidebar-link i,
+:root[data-sidebar-color="color"] #sidebar .sidebar-dropdown-toggle i,
+:root[data-sidebar-color="color"] #sidebar .sidebar-sublink i {
+    color: inherit !important;
+}
+:root[data-sidebar-color="color"] #sidebar .collapse {
+    border-left-color: rgba(255, 255, 255, 0.28) !important;
 }
 :root[data-sidebar-color="color"] #sidebar .sidebar-link:hover,
-:root[data-sidebar-color="color"] #sidebar .sidebar-dropdown-toggle:hover {
+:root[data-sidebar-color="color"] #sidebar .sidebar-dropdown-toggle:hover,
+:root[data-sidebar-color="color"] #sidebar .sidebar-sublink:hover {
     color: #ffffff !important;
-    background-color: rgba(255, 255, 255, 0.15) !important;
+    background-color: rgba(255, 255, 255, 0.14) !important;
+}
+:root[data-sidebar-color="color"] #sidebar .sidebar-sublink.active {
+    background-color: rgba(255, 255, 255, 0.22) !important;
+    color: #ffffff !important;
+}
+
+/* Formas Activas sobre Sidebar en Color Institucional */
+:root[data-sidebar-color="color"][data-sidebar-active-style="pill"] #sidebar .sidebar-link.active,
+:root[data-sidebar-color="color"][data-sidebar-active-style="pill"] #sidebar .sidebar-dropdown-toggle.active,
+:root[data-sidebar-color="color"][data-sidebar-active-style="rounded-menu"] #sidebar .sidebar-link.active,
+:root[data-sidebar-color="color"][data-sidebar-active-style="rounded-menu"] #sidebar .sidebar-dropdown-toggle.active {
+    background-color: #ffffff !important;
+    color: var(--primary) !important;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16) !important;
+}
+:root[data-sidebar-color="color"][data-sidebar-active-style="pill"] #sidebar .sidebar-link.active i,
+:root[data-sidebar-color="color"][data-sidebar-active-style="pill"] #sidebar .sidebar-dropdown-toggle.active i,
+:root[data-sidebar-color="color"][data-sidebar-active-style="rounded-menu"] #sidebar .sidebar-link.active i,
+:root[data-sidebar-color="color"][data-sidebar-active-style="rounded-menu"] #sidebar .sidebar-dropdown-toggle.active i {
+    color: var(--primary) !important;
+}
+
+:root[data-sidebar-color="color"][data-sidebar-active-style="rounded-all"] #sidebar .sidebar-link.active,
+:root[data-sidebar-color="color"][data-sidebar-active-style="rounded-all"] #sidebar .sidebar-dropdown-toggle.active {
+    background-color: rgba(255, 255, 255, 0.22) !important;
+    color: #ffffff !important;
+    border-color: rgba(255, 255, 255, 0.42) !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1) !important;
+}
+:root[data-sidebar-color="color"][data-sidebar-active-style="rounded-all"] #sidebar .sidebar-link.active i,
+:root[data-sidebar-color="color"][data-sidebar-active-style="rounded-all"] #sidebar .sidebar-dropdown-toggle.active i {
+    color: #ffffff !important;
+}
+
+:root[data-sidebar-color="color"][data-sidebar-active-style="bordered"] #sidebar .sidebar-link.active,
+:root[data-sidebar-color="color"][data-sidebar-active-style="bordered"] #sidebar .sidebar-dropdown-toggle.active {
+    background-color: rgba(255, 255, 255, 0.16) !important;
+    color: #ffffff !important;
+    border-left-color: #ffffff !important;
+}
+:root[data-sidebar-position="right"][data-sidebar-color="color"][data-sidebar-active-style="bordered"] #sidebar .sidebar-link.active,
+:root[data-sidebar-position="right"][data-sidebar-color="color"][data-sidebar-active-style="bordered"] #sidebar .sidebar-dropdown-toggle.active {
+    border-left-color: transparent !important;
+    border-right-color: #ffffff !important;
+}
+:root[data-sidebar-color="color"][data-sidebar-active-style="bordered"] #sidebar .sidebar-link.active i,
+:root[data-sidebar-color="color"][data-sidebar-active-style="bordered"] #sidebar .sidebar-dropdown-toggle.active i {
+    color: #ffffff !important;
 }
 
 :root[data-sidebar-color="transparent"] #sidebar {
     background-color: transparent !important;
     backdrop-filter: blur(12px) !important;
-}
-
-/* RTL Layout Direction Support */
-[dir="rtl"] {
-    direction: rtl;
-    text-align: right;
-}
-[dir="rtl"] #sidebar {
-    border-right: none !important;
-    border-left: 1px solid var(--card-border) !important;
 }
 
 /* Formato de Menú: Boxed (Enmarcado) */
@@ -1640,14 +1775,42 @@ input::placeholder, textarea::placeholder {
 }
 
 :root[data-navbar-style="color"] .topbar {
-    background-color: var(--primary) !important;
+    background: linear-gradient(90deg, var(--primary) 0%, var(--primary-dark, var(--primary)) 100%) !important;
     color: #ffffff !important;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14) !important;
+    box-shadow: 0 6px 20px -8px var(--primary-rgba) !important;
 }
-:root[data-navbar-style="color"] .topbar button,
-:root[data-navbar-style="color"] .topbar h1,
-:root[data-navbar-style="color"] .topbar p {
+:root[data-navbar-style="color"] .topbar .topbar-icon-btn,
+:root[data-navbar-style="color"] .topbar .topbar-brand-text,
+:root[data-navbar-style="color"] .topbar .topbar-user-btn,
+:root[data-navbar-style="color"] .topbar .topbar-user-name,
+:root[data-navbar-style="color"] .topbar .topbar-user-role,
+:root[data-navbar-style="color"] .topbar .topbar-chevron {
     color: #ffffff !important;
+}
+:root[data-navbar-style="color"] .topbar .topbar-icon-btn:hover,
+:root[data-navbar-style="color"] .topbar .topbar-user-btn:hover {
+    background-color: rgba(255, 255, 255, 0.16) !important;
+}
+:root[data-navbar-style="color"] .topbar .topbar-sede-chip {
+    background-color: rgba(255, 255, 255, 0.16) !important;
+    border-color: rgba(255, 255, 255, 0.25) !important;
+    color: #ffffff !important;
+}
+:root[data-navbar-style="color"] .topbar .topbar-divider {
+    background-color: rgba(255, 255, 255, 0.25) !important;
+}
+:root[data-navbar-style="color"] .topbar .dropdown-menu {
+    color: var(--text-main) !important;
+}
+:root[data-navbar-style="color"] .topbar .dropdown-menu .text-title-custom {
+    color: var(--text-title) !important;
+}
+:root[data-navbar-style="color"] .topbar .dropdown-menu .text-subtitle-custom {
+    color: var(--text-subtitle) !important;
+}
+:root[data-navbar-style="color"] .topbar .dropdown-menu .text-muted-custom {
+    color: var(--text-muted) !important;
 }
 
 :root[data-navbar-style="transparent"] .topbar {

@@ -1,0 +1,128 @@
+/* ==========================================================================
+   Módulo Consultorios y Salas — Plano Jenga 2D y Modal OOP
+   ========================================================================== */
+
+.floor-pill.active,
+.kpi-filter-card.ring-active {
+    background-color: var(--primary, #0f766e) !important;
+    color: #ffffff !important;
+    border-color: transparent !important;
+    box-shadow: 0 4px 12px -4px var(--primary-rgba);
+}
+
+/* Plano Arquitectónico 2D por Pisos (Estilo Jenga) */
+.consultorios-edificio {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.edificio-nivel-bloque {
+    border: 1px solid var(--card-border);
+    background-color: color-mix(in srgb, var(--primary, #0f766e) 2%, var(--card-bg));
+    border-radius: 20px;
+    overflow: hidden;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.edificio-nivel-bloque:hover {
+    border-color: color-mix(in srgb, var(--primary, #0f766e) 35%, var(--card-border));
+}
+
+.edificio-nivel-header {
+    border-bottom: 1px solid var(--card-border);
+}
+
+/* Slot vacío compacto para dar identidad sin ruido visual */
+.consultorio-slot-vacio {
+    border: 1.5px dashed color-mix(in srgb, var(--primary, #0f766e) 38%, var(--card-border));
+    background-color: var(--card-bg);
+    border-radius: 16px;
+    transition: all 0.18s ease;
+}
+
+.consultorio-slot-vacio:hover {
+    border-color: var(--primary, #0f766e);
+    background-color: var(--primary-rgba);
+    transform: translateY(-1px);
+}
+
+.consultorio-slot-vacio:hover .slot-plus-badge {
+    background-color: var(--primary, #0f766e);
+    color: #ffffff;
+}
+
+/* Selector visual de Uso del Ambiente en Modal */
+.uso-sala-card {
+    border: 1.5px solid var(--card-border);
+    background-color: var(--card-bg);
+    border-radius: 14px;
+    transition: all 0.16s ease;
+}
+
+.uso-sala-card:hover {
+    border-color: color-mix(in srgb, var(--primary, #0f766e) 50%, var(--card-border));
+}
+
+.uso-sala-card.selected {
+    border-color: var(--primary, #0f766e) !important;
+    background-color: var(--primary-rgba) !important;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary, #0f766e) 18%, transparent);
+}
+
+.uso-sala-card.selected .uso-sala-icon {
+    background-color: var(--primary, #0f766e) !important;
+    color: #ffffff !important;
+}
+
+/* Chips rápidos de equipamiento */
+.equip-chip {
+    border: 1px solid var(--card-border);
+    background-color: var(--card-bg);
+    color: var(--text-subtitle);
+    transition: all 0.15s ease;
+}
+
+.equip-chip:hover,
+.equip-chip.active {
+    border-color: var(--primary, #0f766e);
+    background-color: var(--primary-rgba);
+    color: var(--primary, #0f766e);
+}
+
+/* Estados visuales de Drag & Drop */
+.consultorio-item[draggable="true"] {
+    cursor: grab;
+}
+
+.consultorio-item[draggable="true"]:active {
+    cursor: grabbing;
+}
+
+.consultorio-item.is-dragging {
+    opacity: 0.42;
+    transform: scale(0.97);
+}
+
+.consultorio-slot-vacio.drop-over {
+    border-style: solid !important;
+    border-color: var(--primary, #0f766e) !important;
+    background-color: var(--primary-rgba) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary, #0f766e) 22%, transparent);
+    transform: scale(1.015);
+}
+
+.consultorio-item.drop-over {
+    border-color: var(--primary, #0f766e) !important;
+    box-shadow: 0 0 0 3px var(--primary-rgba);
+}
+
+.edificio-nivel-bloque.drop-over-floor {
+    border-color: var(--primary, #0f766e) !important;
+    box-shadow: 0 0 0 3px var(--primary-rgba);
+}
+
+.edificio-nivel-bloque.drop-over-full {
+    border-color: #f59e0b !important;
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.22);
+}
