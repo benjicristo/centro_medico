@@ -22,6 +22,7 @@ from django.utils import timezone
 from django.db import transaction
 from django.db.models import Q, Count, Max, Prefetch
 from django.db.models.functions import Coalesce
+from django.core.exceptions import ObjectDoesNotExist
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from django.conf import settings
 
@@ -31,6 +32,7 @@ from apps.usuarios.notifications import (
     notificar_cita_cancelada,
     notificar_cita_emitida,
     notificar_paciente_en_sala,
+    notificar_paciente_en_triaje,
     notificar_paciente_llamado,
     procesar_inasistencias_vencidas,
 )
@@ -209,18 +211,18 @@ def agenda_hub(request):
     if is_paciente:
         total_pendientes = CitaMedica.objects.filter(
             paciente=user,
-            estado__in=[CitaMedica.Estados.PROGRAMADA, CitaMedica.Estados.EN_ESPERA]
+            estado__in=[CitaMedica.Estados.PROGRAMADA, CitaMedica.Estados.EN_ESPERA_TRIAJE, CitaMedica.Estados.EN_ESPERA]
         ).filter(filtro_sede_citas).count()
     elif paciente_user:
         total_pendientes = CitaMedica.objects.filter(
             paciente=paciente_user,
-            estado__in=[CitaMedica.Estados.PROGRAMADA, CitaMedica.Estados.EN_ESPERA]
+            estado__in=[CitaMedica.Estados.PROGRAMADA, CitaMedica.Estados.EN_ESPERA_TRIAJE, CitaMedica.Estados.EN_ESPERA]
         ).filter(filtro_sede_citas).count()
 
     # Total de citas hoy en la sede activa (para acceso directo a sala de espera)
     total_hoy_sala = CitaMedica.objects.filter(
         fecha=hoy,
-        estado__in=[CitaMedica.Estados.PROGRAMADA, CitaMedica.Estados.EN_ESPERA]
+        estado__in=[CitaMedica.Estados.PROGRAMADA, CitaMedica.Estados.EN_ESPERA_TRIAJE, CitaMedica.Estados.EN_ESPERA]
     ).filter(filtro_sede_citas).count()
 
     # Lista de pacientes activos disponibles para atención (excluye papelera e inactivos)
@@ -1322,7 +1324,7 @@ def api_citas_emitir(request):
                     return JsonResponse({'ok': False, 'mensaje': 'La cita que intenta reprogramar no existe.'}, status=404)
                 if cita_antigua.paciente_id != paciente.id:
                     return JsonResponse({'ok': False, 'mensaje': 'No tiene autorización para reprogramar esta cita médica.'}, status=403)
-                if cita_antigua.estado not in [CitaMedica.Estados.PROGRAMADA, CitaMedica.Estados.EN_ESPERA, CitaMedica.Estados.NO_ASISTIO]:
+                if cita_antigua.estado not in [CitaMedica.Estados.PROGRAMADA, CitaMedica.Estados.EN_ESPERA_TRIAJE, CitaMedica.Estados.EN_ESPERA, CitaMedica.Estados.NO_ASISTIO]:
                     return JsonResponse({'ok': False, 'mensaje': 'La cita seleccionada ya no puede ser reprogramada en su estado actual.'}, status=400)
 
             consultorio_asignado = horario_base.consultorio
@@ -1601,23 +1603,35 @@ def cita_verificar_qr_view(request, codigo_cita):
         if accion == 'confirmar_llegada':
             url_qr_segura = f"{reverse('cita_verificar_qr_view', kwargs={'codigo_cita': cita.codigo_cita})}?t={token_esperado}"
             if cita.estado != CitaMedica.Estados.PROGRAMADA:
-                messages.warning(request, f'La cita no puede pasar a sala de espera porque se encuentra en estado {cita.get_estado_display()}.')
+                messages.warning(request, f'La cita no puede pasar a atención porque se encuentra en estado {cita.get_estado_display()}.')
                 return redirect(url_qr_segura)
 
-            cita.estado = CitaMedica.Estados.EN_ESPERA
+            pase_directo = request.POST.get('pase_directo') == '1'
+            cita.estado = CitaMedica.Estados.EN_ESPERA if pase_directo else CitaMedica.Estados.EN_ESPERA_TRIAJE
             cita.fecha_confirmacion_llegada = timezone.now()
             cita.save(update_fields=['estado', 'fecha_confirmacion_llegada'])
 
-            registrar_log_auditoria(
-                request,
-                accion=LogAuditoria.Acciones.MODIFICACION,
-                modulo='Recepción - Check-in QR',
-                descripcion=f"Confirmó la llegada a sala de espera de Ficha #{cita.numero_ficha:02d} ({cita.codigo_cita})",
-                metadatos={'codigo_cita': cita.codigo_cita, 'hora_llegada': cita.fecha_confirmacion_llegada.isoformat()}
-            )
-            notificar_paciente_en_sala(cita)
+            if pase_directo:
+                registrar_log_auditoria(
+                    request,
+                    accion=LogAuditoria.Acciones.MODIFICACION,
+                    modulo='Recepción - Check-in QR',
+                    descripcion=f"Pase directo excepcional a sala de espera (sin triaje) para Ficha #{cita.numero_ficha:02d} ({cita.codigo_cita})",
+                    metadatos={'codigo_cita': cita.codigo_cita, 'pase_directo': True, 'hora_llegada': cita.fecha_confirmacion_llegada.isoformat()}
+                )
+                notificar_paciente_en_sala(cita)
+                messages.success(request, f'¡Pase directo confirmado! La Ficha #{cita.numero_ficha:02d} ingresó a Sala de Espera de Consulta.')
+            else:
+                registrar_log_auditoria(
+                    request,
+                    accion=LogAuditoria.Acciones.MODIFICACION,
+                    modulo='Recepción - Check-in QR',
+                    descripcion=f"Confirmó la llegada y derivó a Triaje la Ficha #{cita.numero_ficha:02d} ({cita.codigo_cita})",
+                    metadatos={'codigo_cita': cita.codigo_cita, 'pase_directo': False, 'hora_llegada': cita.fecha_confirmacion_llegada.isoformat()}
+                )
+                notificar_paciente_en_triaje(cita)
+                messages.success(request, f'¡Llegada confirmada! La Ficha #{cita.numero_ficha:02d} pasó a Espera de Triaje (Enfermería).')
             notificar_cita_en_sala_espera(cita, evento='llegada_confirmada')
-            messages.success(request, f'¡Llegada confirmada! El paciente de la Ficha #{cita.numero_ficha:02d} está ahora en Sala de Espera.')
             return redirect(url_qr_segura)
 
     sede = cita.consultorio.centro_medico if (cita.consultorio and cita.consultorio.centro_medico) else (cita.centro_medico or obtener_sede_activa(request))
@@ -1715,7 +1729,7 @@ def citas_programadas(request):
     )
 
     base_qs = CitaMedica.objects.select_related('paciente__persona', 'medico__persona', 'consultorio__centro_medico', 'centro_medico').filter(
-        estado__in=[CitaMedica.Estados.PROGRAMADA, CitaMedica.Estados.EN_ESPERA]
+        estado__in=[CitaMedica.Estados.PROGRAMADA, CitaMedica.Estados.EN_ESPERA_TRIAJE, CitaMedica.Estados.EN_ESPERA]
     )
     if sede_actual and not is_paciente:
         base_qs = base_qs.filter(filtro_sede_citas)
@@ -1731,6 +1745,7 @@ def citas_programadas(request):
 
     # Métricas de hoy en la sede física activa
     total_hoy_sala = base_qs.filter(fecha=hoy).count()
+    total_hoy_triaje = base_qs.filter(fecha=hoy, estado=CitaMedica.Estados.EN_ESPERA_TRIAJE).count()
     total_hoy_espera = base_qs.filter(fecha=hoy, estado=CitaMedica.Estados.EN_ESPERA).count()
     total_hoy_programada = base_qs.filter(fecha=hoy, estado=CitaMedica.Estados.PROGRAMADA).count()
 
@@ -1792,6 +1807,7 @@ def citas_programadas(request):
         'medicos': medicos,
         'hoy': hoy,
         'total_hoy_sala': total_hoy_sala,
+        'total_hoy_triaje': total_hoy_triaje,
         'total_hoy_espera': total_hoy_espera,
         'total_hoy_programada': total_hoy_programada,
         'per_page': per_page,
@@ -1976,33 +1992,55 @@ def api_cita_cancelar(request, codigo_cita):
 @require_POST
 def api_cita_confirmar_llegada(request, codigo_cita):
     """
-    API JSON para confirmar la llegada del paciente a la Sala de Espera (Check-in rápido en recepción).
-    Transiciona el estado de PROGRAMADA a EN_ESPERA.
+    API JSON para confirmar la llegada del paciente en recepción.
+    Por defecto transiciona PROGRAMADA -> EN_ESPERA_TRIAJE (derivación a Enfermería).
+    Si se envía `pase_directo=True`, realiza pase directo excepcional a EN_ESPERA (auditado).
     """
+    try:
+        body = json.loads(request.body.decode('utf-8')) if request.body else {}
+    except Exception:
+        body = request.POST
+    raw_directo = body.get('pase_directo', request.POST.get('pase_directo', False))
+    pase_directo = str(raw_directo).strip().lower() in ('1', 'true', 'yes', 'si', 'sí')
+
     cita = get_object_or_404(CitaMedica, codigo_cita=codigo_cita)
     if cita.estado != CitaMedica.Estados.PROGRAMADA:
         return JsonResponse({'ok': False, 'mensaje': f'La ficha médica ya está en estado {cita.get_estado_display()}.'}, status=400)
 
-    cita.estado = CitaMedica.Estados.EN_ESPERA
+    cita.estado = CitaMedica.Estados.EN_ESPERA if pase_directo else CitaMedica.Estados.EN_ESPERA_TRIAJE
     cita.fecha_confirmacion_llegada = timezone.now()
     cita.save(update_fields=['estado', 'fecha_confirmacion_llegada'])
 
-    registrar_log_auditoria(
-        request,
-        accion=LogAuditoria.Acciones.MODIFICACION,
-        modulo='Recepción - Control en Sala',
-        descripcion=f"Confirmó la llegada a Sala de Espera de Ficha #{cita.numero_ficha:02d} ({cita.codigo_cita})",
-        metadatos={'codigo_cita': cita.codigo_cita, 'hora_llegada': cita.fecha_confirmacion_llegada.isoformat()}
-    )
-    notificar_paciente_en_sala(cita)
+    if pase_directo:
+        registrar_log_auditoria(
+            request,
+            accion=LogAuditoria.Acciones.MODIFICACION,
+            modulo='Recepción - Control en Sala',
+            descripcion=f"Pase directo excepcional (sin triaje) de Ficha #{cita.numero_ficha:02d} ({cita.codigo_cita}) a Sala de Espera",
+            metadatos={'codigo_cita': cita.codigo_cita, 'pase_directo': True, 'hora_llegada': cita.fecha_confirmacion_llegada.isoformat()}
+        )
+        notificar_paciente_en_sala(cita)
+        mensaje_ok = f'¡Pase directo confirmado! Ficha #{cita.numero_ficha:02d} pasó a Sala de Espera de Consulta.'
+    else:
+        registrar_log_auditoria(
+            request,
+            accion=LogAuditoria.Acciones.MODIFICACION,
+            modulo='Recepción - Control en Sala',
+            descripcion=f"Confirmó la llegada y derivó a Triaje la Ficha #{cita.numero_ficha:02d} ({cita.codigo_cita})",
+            metadatos={'codigo_cita': cita.codigo_cita, 'pase_directo': False, 'hora_llegada': cita.fecha_confirmacion_llegada.isoformat()}
+        )
+        notificar_paciente_en_triaje(cita)
+        mensaje_ok = f'¡Llegada confirmada! Ficha #{cita.numero_ficha:02d} pasó a Espera de Triaje (Enfermería).'
+
     notificar_cita_en_sala_espera(cita, evento='llegada_confirmada')
 
     return JsonResponse({
         'ok': True,
-        'mensaje': f'¡Llegada confirmada! Ficha #{cita.numero_ficha:02d} pasó a Sala de Espera.',
+        'mensaje': mensaje_ok,
         'codigo_cita': cita.codigo_cita,
-        'nuevo_estado': 'EN_ESPERA',
-        'nuevo_estado_display': 'En Sala de Espera'
+        'nuevo_estado': cita.estado,
+        'nuevo_estado_display': cita.get_estado_display(),
+        'pase_directo': pase_directo,
     })
 
 
@@ -2022,6 +2060,20 @@ def _nombre_paciente_sala(cita, puede_gestionar):
     return f"{primer_nombre}{inicial_ap}".strip() or 'Paciente'
 
 
+_PRIORIDAD_RANK = {
+    'URGENTE': 0,
+    'PREFERENTE': 1,
+    'NORMAL': 2,
+}
+
+
+def _obtener_triaje_seguro(cita):
+    try:
+        return cita.registro_triaje
+    except (ObjectDoesNotExist, AttributeError):
+        return None
+
+
 def _serializar_ficha_sala(cita, puede_gestionar):
     """Serializa una cita del día para el tablero de Sala de Espera."""
     med_persona = getattr(cita.medico, 'persona', None)
@@ -2029,6 +2081,7 @@ def _serializar_ficha_sala(cita, puede_gestionar):
     servicio = cita.especialidad.nombre if cita.especialidad else (cita.tipo_atencion or 'Consulta General')
     consultorio = cita.consultorio.nombre if cita.consultorio else 'Consultorio General'
     piso = f"Piso {cita.consultorio.piso}" if cita.consultorio else ''
+    triaje = _obtener_triaje_seguro(cita)
     return {
         'codigo_cita': cita.codigo_cita,
         'numero_ficha': cita.numero_ficha,
@@ -2043,7 +2096,22 @@ def _serializar_ficha_sala(cita, puede_gestionar):
         'medico': formatear_nombre_doctor(medico_nombre),
         'paciente': _nombre_paciente_sala(cita, puede_gestionar),
         'hora_actualizacion': timezone.localtime(cita.fecha_actualizacion).strftime('%H:%M'),
+        'tiene_triaje': bool(triaje),
+        'prioridad': triaje.nivel_prioridad if triaje else None,
+        'prioridad_display': triaje.get_nivel_prioridad_display() if triaje else None,
+        'puntaje_difuso': float(triaje.puntaje_difuso) if (triaje and triaje.puntaje_difuso is not None and puede_gestionar) else None,
+        'alerta_diastolica': bool(triaje.alerta_diastolica) if (triaje and puede_gestionar) else False,
+        'prioridad_manual': bool(triaje.prioridad_manual) if (triaje and puede_gestionar) else False,
+        'es_menor_edad': bool(triaje.es_menor_edad) if (triaje and puede_gestionar) else False,
     }
+
+
+def _orden_prioridad_en_espera(cita):
+    triaje = _obtener_triaje_seguro(cita)
+    rank = _PRIORIDAD_RANK.get(triaje.nivel_prioridad, 3) if triaje else 3
+    puntaje = float(triaje.puntaje_difuso) if (triaje and triaje.puntaje_difuso is not None) else -1.0
+    llegada = cita.fecha_confirmacion_llegada or cita.fecha_creacion
+    return (rank, -puntaje, llegada, cita.hora_inicio, cita.numero_ficha)
 
 
 def _construir_payload_sala_espera(request):
@@ -2069,6 +2137,7 @@ def _construir_payload_sala_espera(request):
         'medico__persona',
         'consultorio',
         'especialidad',
+        'registro_triaje',
     ).filter(
         fecha=hoy,
     ).exclude(
@@ -2094,13 +2163,17 @@ def _construir_payload_sala_espera(request):
     )
     en_espera = sorted(
         [c for c in citas_hoy if c.estado == CitaMedica.Estados.EN_ESPERA],
+        key=_orden_prioridad_en_espera,
+    )
+    en_triaje = sorted(
+        [c for c in citas_hoy if c.estado == CitaMedica.Estados.EN_ESPERA_TRIAJE],
         key=lambda c: (c.fecha_confirmacion_llegada or c.fecha_creacion, c.hora_inicio, c.numero_ficha),
     )
     programadas = sorted(
         [c for c in citas_hoy if c.estado == CitaMedica.Estados.PROGRAMADA],
         key=lambda c: (c.hora_inicio, c.numero_ficha),
     )
-    por_pasar = en_espera + programadas
+    por_pasar = en_espera + en_triaje + programadas
 
     ya_pasaron = sorted(
         [c for c in citas_hoy if c.estado in [CitaMedica.Estados.ATENDIDA, CitaMedica.Estados.NO_ASISTIO]],
@@ -2114,11 +2187,13 @@ def _construir_payload_sala_espera(request):
         'hora_servidor': timezone.localtime(timezone.now()).strftime('%H:%M:%S'),
         'puede_gestionar': puede_gestionar,
         'en_atencion': [_serializar_ficha_sala(c, puede_gestionar) for c in en_atencion],
+        'en_triaje': [_serializar_ficha_sala(c, puede_gestionar) for c in en_triaje],
         'por_pasar': [_serializar_ficha_sala(c, puede_gestionar) for c in por_pasar],
         'ya_pasaron': [_serializar_ficha_sala(c, puede_gestionar) for c in ya_pasaron],
         'conteos': {
             'en_atencion': len(en_atencion),
             'en_espera': len(en_espera),
+            'en_triaje': len(en_triaje),
             'programadas': len(programadas),
             'por_pasar': len(por_pasar),
             'atendidas': sum(1 for c in ya_pasaron if c.estado == CitaMedica.Estados.ATENDIDA),
@@ -2205,12 +2280,20 @@ def api_sala_espera_cambiar_estado(request, codigo_cita):
 
     transiciones = {
         CitaMedica.Estados.PROGRAMADA: {
+            CitaMedica.Estados.EN_ESPERA_TRIAJE,
+            CitaMedica.Estados.EN_ESPERA,
+            CitaMedica.Estados.EN_ATENCION,
+            CitaMedica.Estados.NO_ASISTIO,
+        },
+        CitaMedica.Estados.EN_ESPERA_TRIAJE: {
+            CitaMedica.Estados.PROGRAMADA,
             CitaMedica.Estados.EN_ESPERA,
             CitaMedica.Estados.EN_ATENCION,
             CitaMedica.Estados.NO_ASISTIO,
         },
         CitaMedica.Estados.EN_ESPERA: {
             CitaMedica.Estados.PROGRAMADA,
+            CitaMedica.Estados.EN_ESPERA_TRIAJE,
             CitaMedica.Estados.EN_ATENCION,
             CitaMedica.Estados.NO_ASISTIO,
         },
@@ -2222,7 +2305,7 @@ def api_sala_espera_cambiar_estado(request, codigo_cita):
     }
 
     cita = get_object_or_404(
-        CitaMedica.objects.select_for_update().select_related('consultorio', 'paciente__persona', 'medico__persona'),
+        CitaMedica.objects.select_for_update().select_related('consultorio', 'paciente__persona', 'medico__persona', 'registro_triaje'),
         codigo_cita=codigo_cita,
     )
 
@@ -2231,37 +2314,59 @@ def api_sala_espera_cambiar_estado(request, codigo_cita):
     if sede_actual and sede_cita_id and sede_cita_id != sede_actual.id:
         return JsonResponse({'ok': False, 'mensaje': 'La ficha seleccionada pertenece a otra sede.'}, status=403)
 
-    permitidos = transiciones.get(cita.estado, set())
+    estado_anterior = cita.estado
+    permitidos = transiciones.get(estado_anterior, set())
     if nuevo_estado not in permitidos:
         return JsonResponse(
             {'ok': False, 'mensaje': f'No se puede pasar la ficha #{cita.numero_ficha:02d} de {cita.get_estado_display()} a {nuevo_estado}.'},
             status=400,
         )
 
+    tiene_triaje = _obtener_triaje_seguro(cita) is not None
+    es_pase_directo = (
+        estado_anterior in (CitaMedica.Estados.PROGRAMADA, CitaMedica.Estados.EN_ESPERA_TRIAJE)
+        and nuevo_estado == CitaMedica.Estados.EN_ESPERA
+        and not tiene_triaje
+    )
+
     ahora = timezone.now()
     cita.estado = nuevo_estado
     campos = ['estado', 'fecha_actualizacion']
-    if nuevo_estado in (CitaMedica.Estados.EN_ESPERA, CitaMedica.Estados.EN_ATENCION) and not cita.fecha_confirmacion_llegada:
+    if nuevo_estado in (CitaMedica.Estados.EN_ESPERA_TRIAJE, CitaMedica.Estados.EN_ESPERA, CitaMedica.Estados.EN_ATENCION) and not cita.fecha_confirmacion_llegada:
         cita.fecha_confirmacion_llegada = ahora
         campos.append('fecha_confirmacion_llegada')
     cita.save(update_fields=campos)
 
     mensajes_estado = {
         CitaMedica.Estados.PROGRAMADA: f'Ficha #{cita.numero_ficha:02d} devuelta a estado Programada.',
-        CitaMedica.Estados.EN_ESPERA: f'Ficha #{cita.numero_ficha:02d} confirmada en Sala de Espera.',
+        CitaMedica.Estados.EN_ESPERA_TRIAJE: f'Ficha #{cita.numero_ficha:02d} derivada a Espera de Triaje (Enfermería).',
+        CitaMedica.Estados.EN_ESPERA: (
+            f'Pase directo excepcional: Ficha #{cita.numero_ficha:02d} pasó a Sala de Espera sin triaje.'
+            if es_pase_directo else f'Ficha #{cita.numero_ficha:02d} confirmada en Sala de Espera.'
+        ),
         CitaMedica.Estados.EN_ATENCION: f'Llamando a Ficha #{cita.numero_ficha:02d} a consultorio.',
         CitaMedica.Estados.ATENDIDA: f'Atención de Ficha #{cita.numero_ficha:02d} finalizada.',
         CitaMedica.Estados.NO_ASISTIO: f'Ficha #{cita.numero_ficha:02d} marcada como No Asistió.',
     }
 
+    metadatos_log = {'codigo_cita': cita.codigo_cita, 'estado_anterior': estado_anterior, 'nuevo_estado': nuevo_estado}
+    if es_pase_directo:
+        metadatos_log['pase_directo'] = True
+
     registrar_log_auditoria(
         request,
         accion=LogAuditoria.Acciones.MODIFICACION,
         modulo='Sala de Espera',
-        descripcion=f"Actualizó Ficha #{cita.numero_ficha:02d} ({cita.codigo_cita}) a estado {cita.get_estado_display()}",
-        metadatos={'codigo_cita': cita.codigo_cita, 'nuevo_estado': nuevo_estado},
+        descripcion=(
+            f"Pase directo excepcional (sin triaje) de Ficha #{cita.numero_ficha:02d} ({cita.codigo_cita}) a Sala de Espera"
+            if es_pase_directo
+            else f"Actualizó Ficha #{cita.numero_ficha:02d} ({cita.codigo_cita}) a estado {cita.get_estado_display()}"
+        ),
+        metadatos=metadatos_log,
     )
-    if nuevo_estado == CitaMedica.Estados.EN_ESPERA:
+    if nuevo_estado == CitaMedica.Estados.EN_ESPERA_TRIAJE:
+        notificar_paciente_en_triaje(cita)
+    elif nuevo_estado == CitaMedica.Estados.EN_ESPERA:
         notificar_paciente_en_sala(cita)
     elif nuevo_estado == CitaMedica.Estados.EN_ATENCION:
         notificar_paciente_llamado(cita)

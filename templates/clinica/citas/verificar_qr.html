@@ -73,6 +73,10 @@
                     <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-black bg-sky-50 text-sky-700 border border-sky-200 shadow-sm">
                         <i class="fa-solid fa-clock text-sky-600"></i> CITA PROGRAMADA
                     </span>
+                {% elif cita.estado == 'EN_ESPERA_TRIAJE' %}
+                    <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-black bg-amber-50 text-amber-800 border border-amber-300 shadow-sm animate-pulse">
+                        <i class="fa-solid fa-heart-pulse text-amber-600"></i> EN ESPERA DE TRIAJE
+                    </span>
                 {% elif cita.estado == 'EN_ESPERA' %}
                     <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-black bg-emerald-50 text-emerald-700 border border-emerald-300 shadow-sm animate-pulse">
                         <i class="fa-solid fa-circle-dot text-emerald-600"></i> EN SALA DE ESPERA
@@ -225,12 +229,20 @@
 
         <!-- 5. Acción de Recepción (para Personal de Salud) -->
         {% if es_personal and cita.estado == 'PROGRAMADA' %}
-        <div class="p-4 bg-card-secondary border-t border-card text-center">
+        <div class="p-4 bg-card-secondary border-t border-card text-center space-y-2">
             <form method="POST" onsubmit="const btn = this.querySelector('button[type=submit]'); if (btn) { btn.disabled = true; btn.classList.add('opacity-75', 'cursor-not-allowed'); btn.innerHTML = '<i class=\'fa-solid fa-spinner fa-spin\'></i> Confirmando...'; }">
                 {% csrf_token %}
                 <input type="hidden" name="accion" value="confirmar_llegada">
                 <button type="submit" class="btn btn-primary w-full py-2.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-md flex items-center justify-center gap-2">
-                    <i class="fa-solid fa-user-check"></i> Confirmar Llegada a Sala
+                    <i class="fa-solid fa-heart-pulse"></i> Confirmar Llegada (Enviar a Triaje)
+                </button>
+            </form>
+            <form method="POST" onsubmit="const btn = this.querySelector('button[type=submit]'); if (btn) { btn.disabled = true; btn.classList.add('opacity-75', 'cursor-not-allowed'); }">
+                {% csrf_token %}
+                <input type="hidden" name="accion" value="confirmar_llegada">
+                <input type="hidden" name="pase_directo" value="1">
+                <button type="submit" class="btn btn-outline-secondary w-full py-2 rounded-xl text-[11px] font-bold uppercase tracking-wider flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-forward-step"></i> Pase Directo sin Triaje (Excepcional)
                 </button>
             </form>
         </div>

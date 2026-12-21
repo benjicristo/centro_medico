@@ -587,6 +587,7 @@ class TicketConfig(models.Model):
 class CitaMedica(models.Model):
     class Estados(models.TextChoices):
         PROGRAMADA = 'PROGRAMADA', 'Programada / Pendiente'
+        EN_ESPERA_TRIAJE = 'EN_ESPERA_TRIAJE', 'En Espera de Triaje'
         EN_ESPERA = 'EN_ESPERA', 'En Sala de Espera'
         EN_ATENCION = 'EN_ATENCION', 'En Consulta / Atención'
         ATENDIDA = 'ATENDIDA', 'Atendida / Completada'

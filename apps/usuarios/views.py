@@ -1018,7 +1018,7 @@ def toggle_usuario_activo(request, pk):
         hoy = timezone.localdate()
         citas_pendientes = CitaMedica.objects.filter(
             Q(paciente=usr) | Q(medico=usr),
-            estado__in=[CitaMedica.Estados.PROGRAMADA, CitaMedica.Estados.EN_ESPERA],
+            estado__in=[CitaMedica.Estados.PROGRAMADA, CitaMedica.Estados.EN_ESPERA_TRIAJE, CitaMedica.Estados.EN_ESPERA],
             fecha__gte=hoy
         ).exists()
         if citas_pendientes:

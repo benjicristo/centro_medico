@@ -1,0 +1,102 @@
+/* Estilos semánticos de prioridad clínica (independientes de prefers-color-scheme) */
+
+.triaje-prio-urgente {
+    background-color: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #f87171;
+}
+:root[data-mode="dark"] .triaje-prio-urgente,
+html.dark .triaje-prio-urgente {
+    background-color: rgba(239, 68, 68, 0.2);
+    color: #fca5a5;
+    border: 1px solid rgba(248, 113, 113, 0.5);
+}
+
+.triaje-prio-preferente {
+    background-color: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fbbf24;
+}
+:root[data-mode="dark"] .triaje-prio-preferente,
+html.dark .triaje-prio-preferente {
+    background-color: rgba(245, 158, 11, 0.2);
+    color: #fde68a;
+    border: 1px solid rgba(251, 191, 36, 0.55);
+}
+
+.triaje-prio-normal {
+    background-color: #d1fae5;
+    color: #065f46;
+    border: 1px solid #34d399;
+}
+:root[data-mode="dark"] .triaje-prio-normal,
+html.dark .triaje-prio-normal {
+    background-color: rgba(16, 185, 129, 0.2);
+    color: #6ee7b7;
+    border: 1px solid rgba(52, 211, 153, 0.5);
+}
+
+.triaje-prio-manual {
+    background-color: #e0f2fe;
+    color: #075985;
+    border: 1px solid #38bdf8;
+}
+:root[data-mode="dark"] .triaje-prio-manual,
+html.dark .triaje-prio-manual {
+    background-color: rgba(14, 165, 233, 0.2);
+    color: #7dd3fc;
+    border: 1px solid rgba(56, 189, 248, 0.5);
+}
+
+.triaje-alerta-pad {
+    background-color: #ffedd5;
+    color: #9a3412;
+    border: 1px solid #fb923c;
+}
+:root[data-mode="dark"] .triaje-alerta-pad,
+html.dark .triaje-alerta-pad {
+    background-color: rgba(249, 115, 22, 0.2);
+    color: #fdba74;
+    border: 1px solid rgba(251, 146, 60, 0.5);
+}
+
+.triaje-num-tabular {
+    font-variant-numeric: tabular-nums;
+}
+
+.triaje-cola-item {
+    cursor: pointer;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+
+.triaje-cola-item:hover {
+    border-color: var(--primary) !important;
+    transform: translateY(-1px);
+}
+
+.triaje-cola-item.seleccionado {
+    border-color: var(--primary) !important;
+    box-shadow: 0 0 0 3px var(--primary-rgba);
+    background-color: var(--primary-rgba);
+}
+
+.triaje-scroll {
+    max-height: 560px;
+    overflow-y: auto;
+}
+
+.triaje-bar-track {
+    height: 6px;
+    border-radius: 999px;
+    background-color: rgba(148, 163, 184, 0.22);
+    overflow: hidden;
+}
+
+.triaje-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.2s ease;
+}
+.triaje-bar-urgente { background-color: #dc2626; }
+.triaje-bar-preferente { background-color: #d97706; }
+.triaje-bar-normal { background-color: #059669; }

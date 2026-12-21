@@ -155,6 +155,31 @@ def notificar_cita_cancelada(cita, motivo=''):
         )
 
 
+def notificar_paciente_en_triaje(cita):
+    """Notifica al paciente cuando su llegada fue confirmada y pasó a Enfermería/Triaje."""
+    if not cita:
+        return
+
+    NotificacionUsuario.objects.filter(
+        codigo_referencia__in=[
+            f"REM-HOY-{cita.codigo_cita}",
+            f"REM-MANANA-{cita.codigo_cita}",
+            f"ATRASO-{cita.codigo_cita}",
+        ],
+        leida=False,
+    ).update(leida=True, fecha_lectura=timezone.now())
+
+    ticket_url = reverse('cita_ticket_view', kwargs={'codigo_cita': cita.codigo_cita})
+    crear_notificacion(
+        user=cita.paciente,
+        tipo=NotificacionUsuario.Tipos.CITA,
+        titulo=f"Llegada confirmada · Pase a Triaje · Ficha #{cita.numero_ficha:02d}",
+        mensaje="Su asistencia fue confirmada en recepción. Aguarde el llamado de Enfermería para el registro de signos vitales (Triaje).",
+        url_accion=ticket_url,
+        codigo_referencia=f"TRIAJE-PAC-{cita.codigo_cita}",
+    )
+
+
 def notificar_paciente_en_sala(cita):
     """Notifica al paciente y al médico cuando se confirma la llegada a sala de espera."""
     if not cita:
@@ -321,7 +346,7 @@ def procesar_inasistencias_vencidas(user=None, sede=None):
         'paciente__persona', 'medico__persona', 'consultorio'
     ).filter(
         filtro_scope,
-        estado__in=[CitaMedica.Estados.EN_ESPERA, CitaMedica.Estados.EN_ATENCION],
+        estado__in=[CitaMedica.Estados.EN_ESPERA_TRIAJE, CitaMedica.Estados.EN_ESPERA, CitaMedica.Estados.EN_ATENCION],
         fecha__gte=hace_30_dias,
         fecha__lt=hoy,
     )
@@ -330,7 +355,7 @@ def procesar_inasistencias_vencidas(user=None, sede=None):
         with transaction.atomic():
             actualizadas = CitaMedica.objects.filter(
                 pk=cita.pk,
-                estado__in=[CitaMedica.Estados.EN_ESPERA, CitaMedica.Estados.EN_ATENCION],
+                estado__in=[CitaMedica.Estados.EN_ESPERA_TRIAJE, CitaMedica.Estados.EN_ESPERA, CitaMedica.Estados.EN_ATENCION],
             ).update(
                 estado=CitaMedica.Estados.NO_ASISTIO,
                 motivo_cancelacion='Jornada finalizada sin completar atención (cierre automático).',
@@ -368,6 +393,7 @@ def sincronizar_recordatorios_citas(user):
         fecha__lte=manana,
         estado__in=[
             CitaMedica.Estados.PROGRAMADA,
+            CitaMedica.Estados.EN_ESPERA_TRIAJE,
             CitaMedica.Estados.EN_ESPERA,
             CitaMedica.Estados.NO_ASISTIO,
         ],

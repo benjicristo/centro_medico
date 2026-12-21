@@ -393,7 +393,7 @@ def clinica_sede_eliminar(request, pk):
         hoy = timezone.localdate()
         citas_activas = CitaMedica.objects.filter(
             consultorio__centro_medico=centro,
-            estado__in=[CitaMedica.Estados.PROGRAMADA, CitaMedica.Estados.EN_ESPERA],
+            estado__in=[CitaMedica.Estados.PROGRAMADA, CitaMedica.Estados.EN_ESPERA_TRIAJE, CitaMedica.Estados.EN_ESPERA],
             fecha__gte=hoy
         ).exists()
         if citas_activas:
@@ -1253,7 +1253,7 @@ def horarios_semanales_guardar_lote(request):
                 citas_en_descartados = CitaMedica.objects.filter(
                     horario_medico_id__in=descartados_ids,
                     fecha__gte=timezone.localdate(),
-                    estado__in=[CitaMedica.Estados.PROGRAMADA, CitaMedica.Estados.EN_ESPERA]
+                    estado__in=[CitaMedica.Estados.PROGRAMADA, CitaMedica.Estados.EN_ESPERA_TRIAJE, CitaMedica.Estados.EN_ESPERA]
                 ).count()
                 if citas_en_descartados > 0:
                     return JsonResponse({
@@ -1349,7 +1349,7 @@ def horario_agenda_eliminar(request):
     citas_futuras = CitaMedica.objects.filter(
         horario_medico_id__in=turnos_ids,
         fecha__gte=timezone.localdate(),
-        estado__in=[CitaMedica.Estados.PROGRAMADA, CitaMedica.Estados.EN_ESPERA]
+        estado__in=[CitaMedica.Estados.PROGRAMADA, CitaMedica.Estados.EN_ESPERA_TRIAJE, CitaMedica.Estados.EN_ESPERA]
     ).count()
     if citas_futuras > 0:
         return JsonResponse({
@@ -2141,7 +2141,7 @@ def clinica_consultorio_eliminar(request, pk):
         hoy = timezone.localdate()
         citas_activas = CitaMedica.objects.filter(
             consultorio=consultorio,
-            estado__in=[CitaMedica.Estados.PROGRAMADA, CitaMedica.Estados.EN_ESPERA],
+            estado__in=[CitaMedica.Estados.PROGRAMADA, CitaMedica.Estados.EN_ESPERA_TRIAJE, CitaMedica.Estados.EN_ESPERA],
             fecha__gte=hoy
         ).exists()
         if citas_activas:
@@ -2568,7 +2568,7 @@ def especialidad_eliminar(request, pk):
     hoy = timezone.localdate()
     citas_pendientes = CitaMedica.objects.filter(
         especialidad=especialidad,
-        estado__in=[CitaMedica.Estados.PROGRAMADA, CitaMedica.Estados.EN_ESPERA],
+        estado__in=[CitaMedica.Estados.PROGRAMADA, CitaMedica.Estados.EN_ESPERA_TRIAJE, CitaMedica.Estados.EN_ESPERA],
         fecha__gte=hoy
     ).count()
     if citas_pendientes > 0:

@@ -174,6 +174,10 @@
                                     <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 inline-flex items-center gap-1">
                                         <i class="fa-regular fa-clock text-[9px]"></i> Programada
                                     </span>
+                                {% elif c.estado == 'EN_ESPERA_TRIAJE' %}
+                                    <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/25 inline-flex items-center gap-1 animate-pulse">
+                                        <i class="fa-solid fa-heart-pulse text-[9px]"></i> En Triaje
+                                    </span>
                                 {% elif c.estado == 'EN_ESPERA' %}
                                     <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 inline-flex items-center gap-1 animate-pulse">
                                         <i class="fa-solid fa-circle-check text-[9px]"></i> En Sala de Espera
@@ -298,6 +302,10 @@
                                     {% if c.estado == 'PROGRAMADA' %}
                                         <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 inline-flex items-center gap-1">
                                             Programada
+                                        </span>
+                                    {% elif c.estado == 'EN_ESPERA_TRIAJE' %}
+                                        <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/25 inline-flex items-center gap-1">
+                                            En Triaje
                                         </span>
                                     {% elif c.estado == 'EN_ESPERA' %}
                                         <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 inline-flex items-center gap-1">
@@ -494,10 +502,10 @@
     function confirmarLlegadaSala(codigoCita, numFicha) {
         Swal.fire({
             title: `¿Confirmar Llegada de Ficha #${numFicha}?`,
-            text: 'El paciente pasará a estado "En Sala de Espera" para ser llamado por el médico.',
+            text: 'El paciente pasará a "En Espera de Triaje" para el registro de signos vitales en Enfermería.',
             icon: 'question',
             showCancelButton: true,
-            confirmButtonText: 'Sí, Confirmar Llegada',
+            confirmButtonText: 'Enviar a Triaje',
             cancelButtonText: 'Cancelar',
             confirmButtonColor: 'var(--primary)',
             showLoaderOnConfirm: true,

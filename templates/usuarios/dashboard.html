@@ -152,6 +152,18 @@
         </h3>
 
         <div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            {% if user.role == 'ENFERMERIA' or user.role == 'ADMIN' or user.is_superuser %}
+            <a href="{% url 'estacion_triaje' %}" class="p-4 rounded-2xl bg-card border border-card shadow-xs hover:shadow-md hover:border-primary/40 transition-all flex flex-col justify-between group">
+                <div class="w-10 h-10 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center text-lg mb-3 border border-rose-500/20 group-hover:scale-105 transition-transform">
+                    <i class="fa-solid fa-heart-pulse"></i>
+                </div>
+                <div>
+                    <h4 class="text-xs sm:text-sm font-bold text-title-custom m-0 group-hover:text-primary transition-colors">Estación de Triaje</h4>
+                    <p class="text-[11px] text-muted-custom m-0 mt-0.5 line-clamp-1">Signos vitales y prioridad</p>
+                </div>
+            </a>
+            {% endif %}
+
             {% if user.role == 'ENFERMERIA' or user.role == 'MEDICO' %}
             <a href="{% url 'sala_espera' %}" class="p-4 rounded-2xl bg-card border border-card shadow-xs hover:shadow-md hover:border-primary/40 transition-all flex flex-col justify-between group">
                 <div class="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center text-lg mb-3 border border-primary/20 group-hover:scale-105 transition-transform">

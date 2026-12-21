@@ -1,0 +1,309 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Estación de Triaje - Enfermería{% endblock %}
+{% block breadcrumb %}Agenda Médica / Estación de Triaje{% endblock %}
+
+{% block hero_icon %}<i class="fa-solid fa-heart-pulse"></i>{% endblock %}
+{% block hero_title %}Estación de Triaje en Enfermería{% endblock %}
+{% block hero_subtitle %}Registro digital de constantes vitales medidas manualmente y priorización clínica con lógica difusa Mamdani calibrada a El Alto (SpO2 ≥ 90%).{% endblock %}
+
+{% block hero_actions %}
+<a href="{% url 'sala_espera' %}" class="btn bg-white/20 hover:bg-white/30 backdrop-blur-md border border-white/30 text-white font-black py-2 px-3.5 rounded-2xl text-xs uppercase tracking-wider flex items-center gap-2 shadow-xs transition-all min-h-[38px] no-underline">
+    <i class="fa-solid fa-tv"></i>
+    <span>Sala de Espera</span>
+</a>
+<span class="bg-white/20 backdrop-blur-md border border-white/30 text-white font-black text-xs px-3.5 py-2 rounded-2xl flex items-center gap-1.5 shadow-xs uppercase tracking-wider">
+    <i class="fa-solid fa-hospital text-xs"></i>
+    <span>{{ sede_actual.nombre|default:"Centro Médico Escóbar" }}</span>
+</span>
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/triaje.css' %}?v=1.0.0">
+{% endblock %}
+
+{% block content %}
+<div id="triaje-app"
+     class="max-w-7xl mx-auto space-y-5"
+     data-api-cola="{% url 'api_cola_triaje' %}"
+     data-api-evaluar="{% url 'api_evaluar_triaje' %}"
+     data-api-registrar-base="{% url 'api_registrar_triaje' '__CODIGO__' %}"
+     data-sede-id="{{ sede_actual.id|default:'all' }}">
+
+    {% csrf_token %}
+
+    <!-- KPIs de la jornada -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="p-4 sm:p-5 rounded-2xl bg-card border border-card shadow-sm flex items-center justify-between gap-2">
+            <div class="space-y-0.5">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-muted-custom block">Por Evaluar</span>
+                <h3 id="kpi-triaje-pendientes" class="text-2xl font-black text-title-custom triaje-num-tabular m-0">{{ triaje_data.conteos.en_triaje }}</h3>
+            </div>
+            <div class="w-11 h-11 rounded-2xl bg-primary-rgba text-primary flex items-center justify-center text-lg shrink-0">
+                <i class="fa-solid fa-user-clock"></i>
+            </div>
+        </div>
+        <div class="p-4 sm:p-5 rounded-2xl bg-card border border-card shadow-sm flex items-center justify-between gap-2">
+            <div class="space-y-0.5">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-muted-custom block">Urgentes Hoy</span>
+                <h3 id="kpi-triaje-urgentes" class="text-2xl font-black text-title-custom triaje-num-tabular m-0">{{ triaje_data.conteos.urgentes }}</h3>
+            </div>
+            <div class="w-11 h-11 rounded-2xl triaje-prio-urgente flex items-center justify-center text-lg shrink-0">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+        </div>
+        <div class="p-4 sm:p-5 rounded-2xl bg-card border border-card shadow-sm flex items-center justify-between gap-2">
+            <div class="space-y-0.5">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-muted-custom block">Preferentes Hoy</span>
+                <h3 id="kpi-triaje-preferentes" class="text-2xl font-black text-title-custom triaje-num-tabular m-0">{{ triaje_data.conteos.preferentes }}</h3>
+            </div>
+            <div class="w-11 h-11 rounded-2xl triaje-prio-preferente flex items-center justify-center text-lg shrink-0">
+                <i class="fa-solid fa-bell"></i>
+            </div>
+        </div>
+        <div class="p-4 sm:p-5 rounded-2xl bg-card border border-card shadow-sm flex items-center justify-between gap-2">
+            <div class="space-y-0.5">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-muted-custom block">Normales Hoy</span>
+                <h3 id="kpi-triaje-normales" class="text-2xl font-black text-title-custom triaje-num-tabular m-0">{{ triaje_data.conteos.normales }}</h3>
+            </div>
+            <div class="w-11 h-11 rounded-2xl triaje-prio-normal flex items-center justify-center text-lg shrink-0">
+                <i class="fa-solid fa-circle-check"></i>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tarjeta principal Hope UI -->
+    <div class="p-5 sm:p-6 md:p-8 rounded-[28px] bg-card border border-card shadow-lg space-y-5">
+        <!-- Estado en vivo -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-card pb-4">
+            <div class="space-y-0.5">
+                <h2 class="text-lg sm:text-xl font-black text-title-custom m-0 flex items-center gap-2">
+                    <i class="fa-solid fa-notes-medical text-primary"></i>
+                    <span>Evaluación de Constantes Vitales</span>
+                </h2>
+                <p class="text-xs text-muted-custom font-medium m-0">
+                    Selecciona un paciente en espera de triaje para registrar sus signos vitales y derivarlo priorizado a Consulta Externa.
+                </p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <span class="text-[11px] font-semibold text-muted-custom flex items-center gap-1.5">
+                    <span id="triaje-ws-dot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                    <strong id="triaje-ws-label" class="text-title-custom">Conectando...</strong>
+                    <span>· {{ hoy|date:"d/m/Y" }} ·</span>
+                    <strong id="triaje-ultima-act" class="text-title-custom triaje-num-tabular">{{ triaje_data.hora_servidor }}</strong>
+                </span>
+                <button type="button" id="btn-refrescar-triaje" class="btn btn-sm btn-outline-secondary rounded-xl px-3 py-1.5 text-xs font-bold cursor-pointer" title="Actualizar cola">
+                    <i class="fa-solid fa-rotate"></i>
+                </button>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
+            <!-- Columna izquierda: Cola de pacientes -->
+            <div class="lg:col-span-5 space-y-3">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" id="tab-pendientes" class="px-3.5 py-2 rounded-xl text-xs font-bold border bg-primary text-white border-primary flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-hourglass-half"></i>
+                        <span>Por Evaluar</span>
+                        <span id="badge-tab-pendientes" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-white/20 text-white triaje-num-tabular">{{ triaje_data.conteos.en_triaje }}</span>
+                    </button>
+                    <button type="button" id="tab-realizados" class="px-3.5 py-2 rounded-xl text-xs font-bold border border-card bg-slate-500/5 text-subtitle-custom flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-check-double"></i>
+                        <span>Registrados Hoy</span>
+                        <span id="badge-tab-realizados" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-primary-rgba text-primary triaje-num-tabular">{{ triaje_data.conteos.realizados_hoy }}</span>
+                    </button>
+                </div>
+
+                <div class="relative">
+                    <i class="fa-solid fa-magnifying-glass text-muted-custom text-xs absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    <input type="text" id="triaje-buscar" class="w-full pl-9 pr-3.5 py-2 rounded-xl border border-card bg-slate-500/5 text-title-custom text-xs font-medium outline-none focus:border-primary" placeholder="Buscar por paciente, CI o número de ficha...">
+                </div>
+
+                <div id="triaje-lista-cola" class="space-y-2.5 triaje-scroll pr-1"></div>
+            </div>
+
+            <!-- Columna derecha: Formulario de Triaje y Resultado Difuso -->
+            <div class="lg:col-span-7">
+                <!-- Estado vacío -->
+                <div id="triaje-sin-seleccion" class="p-8 sm:p-10 rounded-2xl border border-dashed border-card bg-slate-500/5 text-center space-y-3">
+                    <div class="w-16 h-16 mx-auto rounded-2xl bg-primary-rgba text-primary flex items-center justify-center text-2xl border border-primary/20">
+                        <i class="fa-solid fa-stethoscope"></i>
+                    </div>
+                    <h3 class="text-base font-black text-title-custom m-0">Selecciona un paciente de la cola</h3>
+                    <p class="text-xs text-muted-custom font-medium m-0 max-w-md mx-auto">
+                        Haz clic en una ficha de la columna izquierda para registrar sus signos vitales, obtener la sugerencia de prioridad difusa y derivarla a Consulta Externa.
+                    </p>
+                </div>
+
+                <!-- Formulario activo -->
+                <form id="triaje-form" class="hidden space-y-5 p-4 sm:p-5 rounded-2xl border border-card bg-slate-500/5" novalidate>
+                    <input type="hidden" id="triaje-codigo-cita" value="">
+
+                    <!-- Cabecera del paciente -->
+                    <div class="p-3.5 rounded-2xl bg-card border border-card flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div id="sel-ficha" class="w-14 h-12 rounded-xl bg-primary text-white font-black text-lg flex items-center justify-center triaje-num-tabular shrink-0">#00</div>
+                            <div class="min-w-0 space-y-0.5">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <h4 id="sel-paciente" class="text-sm font-black text-title-custom m-0 truncate">-</h4>
+                                    <span id="sel-badge-edad" class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase triaje-prio-manual hidden">Pediátrico &lt;18</span>
+                                </div>
+                                <p id="sel-meta" class="text-[11px] font-semibold text-subtitle-custom m-0 truncate">-</p>
+                                <p id="sel-cita-info" class="text-[10px] font-semibold text-muted-custom m-0 truncate">-</p>
+                            </div>
+                        </div>
+                        <button type="button" id="btn-limpiar-seleccion" class="btn btn-sm btn-outline-secondary rounded-xl px-3 py-1.5 text-[11px] font-bold shrink-0 cursor-pointer">
+                            <i class="fa-solid fa-xmark mr-1"></i> Cerrar
+                        </button>
+                    </div>
+
+                    <!-- Signos vitales -->
+                    <div class="space-y-2.5">
+                        <h5 class="text-xs font-black uppercase tracking-wider text-title-custom m-0 flex items-center gap-2">
+                            <i class="fa-solid fa-wave-square text-primary"></i>
+                            <span>Constantes Vitales (medidas manualmente)</span>
+                        </h5>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
+                            <div class="space-y-1">
+                                <label for="input-pas" class="block text-[11px] font-bold uppercase tracking-wider text-subtitle-custom">PAS Sistólica (mmHg) <span class="text-rose-500">*</span></label>
+                                <input type="number" id="input-pas" name="presion_sistolica" min="50" max="260" step="1" required placeholder="Ej. 120" class="w-full px-3 py-2 rounded-xl border border-card bg-card text-title-custom text-xs font-bold triaje-num-tabular outline-none focus:border-primary">
+                                <span class="text-[10px] text-muted-custom block">Normal: 90–139</span>
+                            </div>
+                            <div class="space-y-1">
+                                <label for="input-pad" class="block text-[11px] font-bold uppercase tracking-wider text-subtitle-custom">PAD Diastólica (mmHg) <span class="text-rose-500">*</span></label>
+                                <input type="number" id="input-pad" name="presion_diastolica" min="30" max="180" step="1" required placeholder="Ej. 78" class="w-full px-3 py-2 rounded-xl border border-card bg-card text-title-custom text-xs font-bold triaje-num-tabular outline-none focus:border-primary">
+                                <span class="text-[10px] text-muted-custom block">Alerta: &lt;60 o ≥90</span>
+                            </div>
+                            <div class="space-y-1">
+                                <label for="input-fc" class="block text-[11px] font-bold uppercase tracking-wider text-subtitle-custom">Pulso / FC (lpm) <span class="text-rose-500">*</span></label>
+                                <input type="number" id="input-fc" name="frecuencia_cardiaca" min="30" max="220" step="1" required placeholder="Ej. 76" class="w-full px-3 py-2 rounded-xl border border-card bg-card text-title-custom text-xs font-bold triaje-num-tabular outline-none focus:border-primary">
+                                <span class="text-[10px] text-muted-custom block">Normal: 60–100</span>
+                            </div>
+                            <div class="space-y-1">
+                                <label for="input-fr" class="block text-[11px] font-bold uppercase tracking-wider text-subtitle-custom">Respiración / FR (rpm) <span class="text-rose-500">*</span></label>
+                                <input type="number" id="input-fr" name="frecuencia_respiratoria" min="6" max="60" step="1" required placeholder="Ej. 16" class="w-full px-3 py-2 rounded-xl border border-card bg-card text-title-custom text-xs font-bold triaje-num-tabular outline-none focus:border-primary">
+                                <span class="text-[10px] text-muted-custom block">Normal: 12–20</span>
+                            </div>
+                            <div class="space-y-1">
+                                <label for="input-temp" class="block text-[11px] font-bold uppercase tracking-wider text-subtitle-custom">Temperatura (°C) <span class="text-rose-500">*</span></label>
+                                <input type="number" id="input-temp" name="temperatura" min="32" max="43" step="0.1" required placeholder="Ej. 36.6" class="w-full px-3 py-2 rounded-xl border border-card bg-card text-title-custom text-xs font-bold triaje-num-tabular outline-none focus:border-primary">
+                                <span class="text-[10px] text-muted-custom block">Normal: 36.0–37.4</span>
+                            </div>
+                            <div class="space-y-1">
+                                <label for="input-spo2" class="block text-[11px] font-bold uppercase tracking-wider text-subtitle-custom">SpO2 Altura (%) <span class="text-rose-500">*</span></label>
+                                <input type="number" id="input-spo2" name="saturacion_oxigeno" min="50" max="100" step="1" required placeholder="Ej. 92" class="w-full px-3 py-2 rounded-xl border border-card bg-card text-title-custom text-xs font-bold triaje-num-tabular outline-none focus:border-primary">
+                                <span class="text-[10px] text-primary font-bold block">El Alto normal: ≥90%</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Antropometría opcional -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 items-end">
+                        <div class="space-y-1">
+                            <label for="input-peso" class="block text-[11px] font-bold uppercase tracking-wider text-subtitle-custom">Peso (kg) <span class="font-normal text-muted-custom">(opc.)</span></label>
+                            <input type="number" id="input-peso" name="peso_kg" min="1" max="350" step="0.1" placeholder="Ej. 68.5" class="w-full px-3 py-2 rounded-xl border border-card bg-card text-title-custom text-xs font-bold triaje-num-tabular outline-none focus:border-primary">
+                        </div>
+                        <div class="space-y-1">
+                            <label for="input-talla" class="block text-[11px] font-bold uppercase tracking-wider text-subtitle-custom">Talla (cm) <span class="font-normal text-muted-custom">(opc.)</span></label>
+                            <input type="number" id="input-talla" name="talla_cm" min="30" max="250" step="0.5" placeholder="Ej. 165" class="w-full px-3 py-2 rounded-xl border border-card bg-card text-title-custom text-xs font-bold triaje-num-tabular outline-none focus:border-primary">
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-card border border-card flex items-center justify-between">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-muted-custom">IMC Estimado</span>
+                            <strong id="triaje-imc-valor" class="text-sm font-black text-title-custom triaje-num-tabular">—</strong>
+                        </div>
+                    </div>
+
+                    <!-- Resultado en vivo del Motor Difuso Mamdani -->
+                    <div id="triaje-resultado-box" class="p-4 rounded-2xl bg-card border border-card space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-black uppercase tracking-wider text-title-custom flex items-center gap-2">
+                                <i class="fa-solid fa-brain text-primary"></i>
+                                <span>Prioridad Clínica Sugerida</span>
+                            </span>
+                            <span id="res-badge-prioridad" class="px-3 py-1 rounded-full text-[11px] font-black uppercase bg-slate-500/10 text-muted-custom border border-card">
+                                Esperando datos
+                            </span>
+                        </div>
+
+                        <div id="res-detalle-motor" class="hidden space-y-2.5">
+                            <div class="flex flex-wrap items-center gap-3 text-xs">
+                                <span>Puntaje difuso <strong class="text-title-custom">z*</strong>: <strong id="res-puntaje-z" class="text-primary triaje-num-tabular">—</strong> / 100</span>
+                                <span id="res-badge-pad" class="hidden px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase triaje-alerta-pad">
+                                    <i class="fa-solid fa-heart-circle-exclamation mr-1"></i> Alerta Diastólica
+                                </span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2.5 text-[10px] font-bold">
+                                <div class="space-y-1">
+                                    <div class="flex justify-between text-muted-custom"><span>Urgente</span><span id="bar-txt-urg" class="triaje-num-tabular">0%</span></div>
+                                    <div class="triaje-bar-track"><div id="bar-urg" class="triaje-bar-fill triaje-bar-urgente" style="width: 0%;"></div></div>
+                                </div>
+                                <div class="space-y-1">
+                                    <div class="flex justify-between text-muted-custom"><span>Preferente</span><span id="bar-txt-pref" class="triaje-num-tabular">0%</span></div>
+                                    <div class="triaje-bar-track"><div id="bar-pref" class="triaje-bar-fill triaje-bar-preferente" style="width: 0%;"></div></div>
+                                </div>
+                                <div class="space-y-1">
+                                    <div class="flex justify-between text-muted-custom"><span>Normal</span><span id="bar-txt-norm" class="triaje-num-tabular">0%</span></div>
+                                    <div class="triaje-bar-track"><div id="bar-norm" class="triaje-bar-fill triaje-bar-normal" style="width: 0%;"></div></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <ul id="res-alertas-lista" class="hidden m-0 pl-4 space-y-1 text-[11px] font-semibold text-subtitle-custom"></ul>
+                        <p id="res-placeholder-msg" class="text-[11px] text-muted-custom font-medium m-0">
+                            Completa las 6 constantes vitales para calcular automáticamente el nivel de prioridad clínica.
+                        </p>
+                    </div>
+
+                    <!-- Control manual (obligatorio en < 18 años, opcional con justificación en adultos) -->
+                    <div id="bloque-manual-wrapper" class="p-4 rounded-2xl bg-card border border-card space-y-3">
+                        <label id="toggle-manual-label" class="flex items-center gap-2.5 text-xs font-bold text-title-custom cursor-pointer m-0">
+                            <input type="checkbox" id="chk-usar-manual" class="form-check-input m-0">
+                            <span>Ajustar prioridad manualmente (criterio clínico de Enfermería)</span>
+                        </label>
+                        <p id="aviso-menor-edad" class="hidden text-[11px] font-bold text-subtitle-custom m-0 flex items-center gap-1.5">
+                            <i class="fa-solid fa-child text-primary"></i>
+                            <span>Paciente menor de 18 años: selecciona manualmente la prioridad pediátrica.</span>
+                        </p>
+                        <div id="campos-manual" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                            <div class="space-y-1">
+                                <label for="select-prioridad-manual" class="block text-[11px] font-bold uppercase tracking-wider text-subtitle-custom">Prioridad Manual <span class="text-rose-500">*</span></label>
+                                <select id="select-prioridad-manual" class="w-full px-3 py-2 rounded-xl border border-card bg-slate-500/5 text-title-custom text-xs font-bold outline-none focus:border-primary">
+                                    <option value="">Selecciona nivel...</option>
+                                    <option value="NORMAL">Normal (Verde)</option>
+                                    <option value="PREFERENTE">Preferente (Amarillo)</option>
+                                    <option value="URGENTE">Urgente (Rojo)</option>
+                                </select>
+                            </div>
+                            <div class="space-y-1">
+                                <label for="input-motivo-manual" class="block text-[11px] font-bold uppercase tracking-wider text-subtitle-custom">Justificación Clínica <span id="req-motivo-manual" class="text-rose-500">*</span></label>
+                                <input type="text" id="input-motivo-manual" maxlength="255" placeholder="Ej. Dolor agudo, herida, antecedente..." class="w-full px-3 py-2 rounded-xl border border-card bg-slate-500/5 text-title-custom text-xs font-medium outline-none focus:border-primary">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Observaciones -->
+                    <div class="space-y-1">
+                        <label for="input-observaciones" class="block text-[11px] font-bold uppercase tracking-wider text-subtitle-custom">Observaciones de Enfermería <span class="font-normal text-muted-custom">(opcional)</span></label>
+                        <textarea id="input-observaciones" rows="2" class="w-full px-3 py-2 rounded-xl border border-card bg-card text-title-custom text-xs font-medium outline-none focus:border-primary" placeholder="Síntomas observados, alergias referidas o notas para el médico..."></textarea>
+                    </div>
+
+                    <!-- Botón guardar -->
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-2 border-t border-card">
+                        <button type="submit" id="btn-guardar-triaje" class="btn btn-primary px-6 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 cursor-pointer">
+                            <i class="fa-solid fa-paper-plane"></i>
+                            <span>Guardar Triaje y Enviar a Consulta</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script id="triaje-initial-data" type="application/json">{{ triaje_data_json|safe }}</script>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/triaje.js' %}?v=1.0.0"></script>
+{% endblock %}

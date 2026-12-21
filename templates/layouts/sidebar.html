@@ -62,6 +62,11 @@
                     <i class="fa-solid fa-ticket mr-1.5"></i> {% if user.role == 'PACIENTE' %}Mis Citas Médicas{% else %}Agenda y Emisión{% endif %}
                 </a>
                 {% endif %}
+                {% if user.role == 'ADMIN' or user.role == 'ENFERMERIA' or user.is_superuser %}
+                <a href="{% url 'estacion_triaje' %}" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Estación de Triaje">
+                    <i class="fa-solid fa-heart-pulse mr-1.5"></i> Estación de Triaje
+                </a>
+                {% endif %}
                 {% if user.role != 'PACIENTE' %}
                 <a href="{% url 'sala_espera' %}" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Sala de Espera de Hoy">
                     <i class="fa-solid fa-tv mr-1.5"></i> Sala de Espera de Hoy
