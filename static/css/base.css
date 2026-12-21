@@ -24,9 +24,16 @@ html, body, button, input, select, textarea, table, th, td {
     font-weight: 400 !important;
 }
 
+/* Desactiva transiciones temporalmente al cambiar Claro/Oscuro o paleta */
+.theme-switching,
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+    transition: none !important;
+}
+
 body {
     min-height: 100vh;
-    transition: background-color 0.25s ease, color 0.25s ease;
 }
 
 /* Solo el layout del sistema médico interno fija el alto y bloquea el scroll del body */
@@ -43,15 +50,15 @@ body.system-layout {
 
 /* Sidebar colapsable y autoejecutable en altura completa */
 #sidebar {
-    width: 18rem;
-    min-width: 18rem;
+    width: 19.25rem;
+    min-width: 19.25rem;
     height: 100vh;
     height: 100dvh;
     display: flex;
     flex-direction: column;
     background-color: var(--sidebar-bg, #ffffff);
     border-right: 1px solid var(--card-border, #e2e8f0);
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: width 0.28s cubic-bezier(0.4, 0, 0.2, 1), min-width 0.28s cubic-bezier(0.4, 0, 0.2, 1), margin 0.28s cubic-bezier(0.4, 0, 0.2, 1), transform 0.28s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease;
     flex-shrink: 0;
     overflow: hidden;
 }
@@ -68,8 +75,8 @@ body.system-layout {
 /* Transición fluida del Sidebar en Desktop (Izquierda y Derecha sin invertir lectura) */
 @media (min-width: 1024px) {
     #sidebar {
-        width: 18rem;
-        min-width: 18rem;
+        width: 19.25rem;
+        min-width: 19.25rem;
         margin-inline-start: 0;
         margin-inline-end: 0;
         opacity: 1;
@@ -82,7 +89,7 @@ body.system-layout {
     }
 
     #sidebar.collapsed {
-        margin-inline-start: -18rem !important;
+        margin-inline-start: -19.25rem !important;
         opacity: 0;
         pointer-events: none;
     }
@@ -98,7 +105,7 @@ body.system-layout {
 
     :root[data-sidebar-position="right"] #sidebar.collapsed {
         margin-inline-start: 0 !important;
-        margin-inline-end: -18rem !important;
+        margin-inline-end: -19.25rem !important;
         opacity: 0;
         pointer-events: none;
     }
@@ -550,7 +557,6 @@ body.system-layout {
     opacity: 0.14; /* Nivel óptimo de visibilidad sin saturar */
     pointer-events: none;
     z-index: 0;
-    transition: all 0.6s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 :root[data-mode="dark"] .glow-blob {

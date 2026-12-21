@@ -5,8 +5,7 @@
 {% block breadcrumb %}Médicos / Configurar Horarios{% endblock %}
 
 {% block extra_css %}
-<!-- Estilos del calendario -->
-<link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.css" rel="stylesheet" />
+<!-- Estilos del calendario (FullCalendar 6 inyecta sus estilos desde el bundle JS) -->
 <link href="{% static 'css/libs/fullcalendar.css' %}?v=2.4.0" rel="stylesheet" />
 
 <style>
@@ -164,7 +163,7 @@
             </p>
         </div>
         <div class="flex flex-wrap items-center gap-2.5">
-            <span class="badge bg-white/20 backdrop-blur-md border border-white/30 text-white text-xs font-black px-3.5 py-1.5 rounded-full uppercase tracking-wider">
+            <span class="bg-white/20 backdrop-blur-md border border-white/30 text-white text-xs font-black px-3.5 py-1.5 rounded-full uppercase tracking-wider">
                 Registrar Nuevo Turno
             </span>
             <a href="{% url 'medico_asignar_turnos' %}{% if selected_medico %}?medico_id={{ selected_medico.id }}{% endif %}" 
@@ -177,7 +176,7 @@
 </div>
 {% endblock welcome_banner %}
 
-{% block content_container_class %}-mt-8 sm:-mt-14 px-3 sm:px-4 md:px-8 pb-8{% endblock %}
+{% block content_container_class %}-mt-8 sm:-mt-14 px-3 sm:px-4 md:px-8 pb-24{% endblock %}
 
 {% block content %}
 <div class="space-y-6">
@@ -356,7 +355,7 @@
                 </div>
 
                 <!-- Lista de Días (Dom a Sáb) con inputs y botones alineados perfectamente -->
-                <div id="dias-semana-list" class="space-y-2 pt-1">
+                <div id="dias-semana-list" class="space-y-2 pt-1 pb-6">
                     <!-- Generado e interactivo con configurar_horarios.js -->
                 </div>
 

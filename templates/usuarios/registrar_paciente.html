@@ -61,9 +61,9 @@
 {% endblock %}
 
 {% block content %}
-<div class="max-w-5xl mx-auto space-y-6">
+<div class="max-w-5xl mx-auto space-y-3.5">
     <!-- Stepper Navigation Bar -->
-    <div class="p-3 sm:p-4 rounded-2xl bg-card border border-card shadow-sm space-y-2.5">
+    <div class="p-2.5 sm:p-3 rounded-2xl bg-card border border-card shadow-sm space-y-1.5">
         <div class="flex items-center justify-between px-1">
             <span class="text-[11px] font-bold text-muted-custom flex items-center gap-1.5">
                 <i class="fa-solid fa-hand-pointer text-primary"></i> Selecciona cualquier sección para ir directo
@@ -159,7 +159,7 @@
     {% endif %}
 
     <!-- Multi-step Form -->
-    <form method="POST" enctype="multipart/form-data" id="form-paciente" novalidate class="space-y-6">
+    <form method="POST" enctype="multipart/form-data" id="form-paciente" novalidate class="space-y-6 {% if edit_mode %}pb-24{% endif %}">
         {% csrf_token %}
         <input type="hidden" name="next" value="{{ next_param }}">
         {% if edit_mode and persona_obj %}
@@ -167,8 +167,8 @@
         {% endif %}
 
         <!-- ==================== PASO 1: IDENTIFICACIÓN ==================== -->
-        <div class="step-pane p-4 sm:p-6 rounded-2xl bg-card border border-card shadow-sm space-y-4 sm:space-y-6" id="step-pane-1">
-            <div class="flex items-center gap-3 pb-4 border-b border-card">
+        <div class="step-pane p-3.5 sm:p-4 rounded-2xl bg-card border border-card shadow-sm space-y-2.5" id="step-pane-1">
+            <div class="flex items-center gap-3 pb-2 border-b border-card">
                 <div class="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-bold">
                     <i class="fa-solid fa-id-card"></i>
                 </div>
@@ -178,7 +178,7 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Nombres del Paciente *</label>
                     {{ form.nombres }}
@@ -194,28 +194,33 @@
                     {{ form.apellido_materno }}
                     {% if form.apellido_materno.errors %}<span class="text-xs text-rose-500 font-semibold">{{ form.apellido_materno.errors.0 }}</span>{% endif %}
                 </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Sexo / Género *</label>
+                    {{ form.genero }}
+                    {% if form.genero.errors %}<span class="text-xs text-rose-500 font-semibold">{{ form.genero.errors.0 }}</span>{% endif %}
+                </div>
             </div>
 
             <!-- Configuración Dinámica de Documento de Identidad -->
-            <div class="p-4 rounded-xl bg-slate-500/5 border border-slate-200/50 dark:border-slate-700/50 space-y-4">
+            <div class="p-2.5 rounded-xl bg-slate-500/5 border border-slate-200/50 dark:border-slate-700/50 space-y-2">
                 <h4 class="text-xs font-black text-title-custom uppercase tracking-wide m-0 flex items-center gap-2">
                     <i class="fa-solid fa-passport text-primary"></i> Documento de Identidad
                 </h4>
                 
-                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
                     <div>
-                        <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Tipo de Documento *</label>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1 whitespace-nowrap truncate">Tipo de Documento *</label>
                         {{ form.tipo_documento }}
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Número de Documento *</label>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1 whitespace-nowrap truncate">Número de Documento *</label>
                         {{ form.numero_documento }}
                         {% if form.numero_documento.errors %}<span class="text-xs text-rose-500 font-semibold">{{ form.numero_documento.errors.0 }}</span>{% endif %}
                     </div>
 
                     <div id="campo-expedido-ci">
-                        <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Expedido (Departamento)</label>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1 whitespace-nowrap truncate">Expedido (Departamento)</label>
                         <select id="select_expedido_ci" class="form-select m3-input w-full" onchange="syncExpedidoField()">
                             <option value="">Seleccione...</option>
                             <option value="LP" {% if form.expedido_pais.value == 'LP' %}selected{% endif %}>La Paz (LP)</option>
@@ -245,9 +250,9 @@
                 {% if form.expedido_pais.errors %}<span class="text-xs text-rose-500 font-semibold block">{{ form.expedido_pais.errors.0 }}</span>{% endif %}
             </div>
 
-            <!-- Fecha de Nacimiento (3 Selects integrados en un solo cuadro compacto, idéntico a Personal) y Género -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
+            <!-- Fecha de Nacimiento (3 Selects integrados en un solo cuadro compacto) y Fotografía -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                <div class="lg:col-span-6">
                     <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Fecha de Nacimiento (Día / Mes / Año) *</label>
                     <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-500/5 border border-slate-200/60 dark:border-slate-700/60">
                         <select id="dob_day" onchange="syncBirthDate()" class="form-select m3-input text-xs font-bold py-2 border-0 bg-transparent">
@@ -278,34 +283,26 @@
                     {{ form.fecha_nacimiento }}
                     {% if form.fecha_nacimiento.errors %}<span class="text-xs text-rose-500 font-semibold">{{ form.fecha_nacimiento.errors.0 }}</span>{% endif %}
                 </div>
-                <div>
-                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Sexo / Género *</label>
-                    {{ form.genero }}
-                    {% if form.genero.errors %}<span class="text-xs text-rose-500 font-semibold">{{ form.genero.errors.0 }}</span>{% endif %}
-                </div>
-            </div>
 
-            <!-- Foto de Perfil del Paciente (Con Thumbnail de Previsualización Actual en Edición) -->
-            <div class="space-y-2">
-                <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Fotografía del Paciente (Opcional)</label>
-                <div class="flex items-center gap-4">
-                    <div class="flex-1">
-                        {{ form.foto_perfil }}
-                        {% if form.foto_perfil.errors %}<span class="text-xs text-rose-500 font-semibold block mt-1">{{ form.foto_perfil.errors.0 }}</span>{% endif %}
-                    </div>
-                    {% if form.instance.foto_perfil %}
-                        <div class="text-center shrink-0">
-                            <span class="text-[9px] font-bold text-muted-custom uppercase block mb-1">Actual:</span>
-                            <img src="{{ form.instance.foto_perfil.url }}" class="w-12 h-12 rounded-full object-cover border border-primary/20 shadow-sm" alt="Foto Paciente">
+                <!-- Foto de Perfil del Paciente (Con Thumbnail de Previsualización Actual en Edición) -->
+                <div class="lg:col-span-6 space-y-1">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-muted-custom mb-1">Fotografía del Paciente <span class="font-semibold normal-case text-[10px]">(Opcional · JPG, PNG, WebP)</span></label>
+                    <div class="flex items-center gap-3">
+                        <div class="flex-1 min-w-0">
+                            {{ form.foto_perfil }}
+                            {% if form.foto_perfil.errors %}<span class="text-xs text-rose-500 font-semibold block mt-1">{{ form.foto_perfil.errors.0 }}</span>{% endif %}
                         </div>
-                    {% endif %}
+                        {% if form.instance.foto_perfil %}
+                            <div class="text-center shrink-0">
+                                <span class="text-[9px] font-bold text-muted-custom uppercase block mb-0.5">Actual:</span>
+                                <img src="{{ form.instance.foto_perfil.url }}" class="w-10 h-10 rounded-full object-cover border border-primary/20 shadow-sm" alt="Foto Paciente">
+                            </div>
+                        {% endif %}
+                    </div>
                 </div>
-                <p class="text-[10px] text-muted-custom font-semibold">
-                    * Formatos permitidos: JPG, PNG, WEBP.
-                </p>
             </div>
 
-            <div class="flex flex-col-reverse sm:flex-row items-center justify-between gap-3 pt-4 border-t border-card">
+            <div class="flex flex-col-reverse sm:flex-row items-center justify-between gap-3 pt-4 border-t border-card {% if edit_mode %}sm:pr-48{% endif %}">
                 <div></div>
                 <button type="button" onclick="switchStep(2)" class="w-full sm:w-auto btn btn-primary px-6 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 min-h-[42px]">
                     Siguiente <i class="fa-solid fa-arrow-right"></i>
@@ -374,7 +371,7 @@
                 {{ form.longitud_residencia }}
             </div>
 
-            <div class="flex flex-col-reverse sm:flex-row items-center justify-between gap-3 pt-4 border-t border-card">
+            <div class="flex flex-col-reverse sm:flex-row items-center justify-between gap-3 pt-4 border-t border-card {% if edit_mode %}sm:pr-48{% endif %}">
                 <button type="button" onclick="switchStep(1)" class="w-full sm:w-auto btn btn-outline-secondary px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 min-h-[42px]">
                     <i class="fa-solid fa-arrow-left"></i> Anterior
                 </button>
@@ -439,11 +436,11 @@
                     </div>
                     <!-- Línea Tricolor Verificadora de Fortaleza (Idéntico a Registro de Personal) -->
                     <div class="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden mt-1.5">
-                        <div id="password-strength-bar" class="password-strength-bar bg-rose-500"></div>
+                        <div id="password-strength-bar" class="password-strength-bar {% if edit_mode %}bg-slate-400{% else %}bg-rose-500{% endif %}" style="width: 0%;"></div>
                     </div>
                     <p class="text-[10px] font-bold text-muted-custom flex items-center justify-between m-0 mt-1" id="password-strength-text">
-                        <span>Fortaleza:</span>
-                        <span id="strength-label" class="text-rose-500 font-extrabold">Insegura (Rojo)</span>
+                        <span id="strength-prefix">{% if edit_mode %}Contraseña:{% else %}Fortaleza:{% endif %}</span>
+                        <span id="strength-label" class="{% if edit_mode %}text-muted-custom{% else %}text-rose-500{% endif %} font-extrabold">{% if edit_mode %}Sin cambios (actual conservada){% else %}Insegura (Rojo){% endif %}</span>
                     </p>
                     <span class="text-[10px] text-muted-custom font-medium mt-1 block">
                         {% if edit_mode %}Dejar en blanco para mantener la contraseña actual.{% else %}Por defecto cargada con su número de C.I.{% endif %}
@@ -462,7 +459,7 @@
                 </div>
             </div>
 
-            <div class="flex flex-col-reverse sm:flex-row items-center justify-between gap-3 pt-4 border-t border-card">
+            <div class="flex flex-col-reverse sm:flex-row items-center justify-between gap-3 pt-4 border-t border-card {% if edit_mode %}sm:pr-48{% endif %}">
                 <button type="button" onclick="switchStep(2)" class="w-full sm:w-auto btn btn-outline-secondary px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 min-h-[42px]">
                     <i class="fa-solid fa-arrow-left"></i> Anterior
                 </button>
@@ -527,7 +524,7 @@
 
         {% if edit_mode %}
         <!-- Botón Guardar flotante fijo en esquina inferior derecha (color adaptativo al tema) -->
-        <button type="submit" id="btn-save-paciente" class="fixed bottom-5 right-6 z-40 btn btn-primary px-6 py-3 rounded-full text-xs font-black uppercase tracking-wider shadow-2xl border-0 flex items-center gap-2 cursor-pointer hover:scale-105 active:scale-95 transition-all">
+        <button type="submit" id="btn-save-paciente" class="fixed bottom-4 right-5 z-40 btn btn-primary px-6 py-3 rounded-full text-xs font-black uppercase tracking-wider shadow-2xl border-0 flex items-center gap-2 cursor-pointer hover:scale-105 active:scale-95 transition-all">
             <i class="fa-solid fa-floppy-disk text-sm"></i> Guardar Cambios
         </button>
         {% endif %}
@@ -784,18 +781,29 @@
     }
 
     // Medidor de Fortaleza de Contraseña (Línea Tricolor)
+    const isEditModePac = {% if edit_mode %}true{% else %}false{% endif %};
     function evaluarFortaleza(val) {
         const bar = document.getElementById('password-strength-bar');
         const label = document.getElementById('strength-label');
+        const prefix = document.getElementById('strength-prefix');
         if (!bar || !label) return;
 
         if (!val) {
             bar.style.width = '0%';
-            label.innerText = 'Insegura (Rojo)';
-            label.className = 'text-rose-500 font-extrabold';
-            bar.className = 'password-strength-bar bg-rose-500';
+            if (isEditModePac) {
+                if (prefix) prefix.innerText = 'Contraseña:';
+                label.innerText = 'Sin cambios (actual conservada)';
+                label.className = 'text-muted-custom font-extrabold';
+                bar.className = 'password-strength-bar bg-slate-400';
+            } else {
+                if (prefix) prefix.innerText = 'Fortaleza:';
+                label.innerText = 'Insegura (Rojo)';
+                label.className = 'text-rose-500 font-extrabold';
+                bar.className = 'password-strength-bar bg-rose-500';
+            }
             return;
         }
+        if (prefix) prefix.innerText = 'Fortaleza:';
 
         let score = 0;
         if (val.length >= 6) score += 25;

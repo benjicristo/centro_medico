@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="{% static 'vendor/datatables/jquery.dataTables.min.css' %}">
 <link rel="stylesheet" href="{% static 'vendor/datatables/buttons.dataTables.min.css' %}">
 <link rel="stylesheet" href="{% static 'vendor/datatables/responsive.dataTables.min.css' %}">
-<link rel="stylesheet" href="{% static 'css/libs/datatables.css' %}?v=1.1.0">
+<link rel="stylesheet" href="{% static 'css/libs/datatables.css' %}?v=1.2.0">
 {% endblock %}
 
 {% block content %}
@@ -53,51 +53,51 @@
         </div>
 
         <div class="overflow-x-auto">
-            <table id="tabla-pacientes" class="table table-hover align-middle w-full min-w-[900px]" style="width: 100% !important;">
+            <table id="tabla-pacientes" class="table table-hover align-middle w-full" style="width: 100% !important;">
                 <thead>
                     <tr class="border-b border-card">
-                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 whitespace-nowrap text-start">Paciente</th>
-                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 whitespace-nowrap text-start">Documento (CI)</th>
-                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 whitespace-nowrap text-start">Teléfono / Celular</th>
-                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 whitespace-nowrap text-start">Correo Electrónico</th>
-                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 whitespace-nowrap text-start">Sede Asignada</th>
-                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 whitespace-nowrap text-start">Estado</th>
-                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 text-end whitespace-nowrap">Acciones</th>
+                        <th class="text-[11px] font-bold uppercase tracking-wider text-muted-custom py-3 px-2.5 text-start">Paciente</th>
+                        <th class="text-[11px] font-bold uppercase tracking-wider text-muted-custom py-3 px-2 text-start">Documento</th>
+                        <th class="text-[11px] font-bold uppercase tracking-wider text-muted-custom py-3 px-2 text-start">Teléfono</th>
+                        <th class="text-[11px] font-bold uppercase tracking-wider text-muted-custom py-3 px-2 text-start">Correo Electrónico</th>
+                        <th class="text-[11px] font-bold uppercase tracking-wider text-muted-custom py-3 px-2 text-start">Sede Asignada</th>
+                        <th class="text-[11px] font-bold uppercase tracking-wider text-muted-custom py-3 px-2 text-start">Estado</th>
+                        <th class="text-[11px] font-bold uppercase tracking-wider text-muted-custom py-3 px-2 text-end">Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for p in pacientes %}
                     <tr class="border-b border-card hover:bg-slate-500/5 transition-colors {% if not p.user.is_active %}opacity-70 bg-slate-500/5{% endif %}">
                         <!-- 1. Paciente (Nombre + Foto o Inicial) -->
-                        <td class="py-3 px-4 whitespace-nowrap">
-                            <div class="flex items-center gap-3.5">
+                        <td class="py-2.5 px-2.5 min-w-0">
+                            <div class="flex items-center gap-2.5 min-w-0">
                                 {% if p.foto_perfil %}
-                                    <img src="{{ p.foto_perfil.url }}" alt="Foto" class="w-10 h-10 rounded-full object-cover border-2 border-primary/20 shadow-xs flex-shrink-0">
+                                    <img src="{{ p.foto_perfil.url }}" alt="Foto" class="w-9 h-9 rounded-full object-cover border-2 border-primary/20 shadow-xs flex-shrink-0">
                                 {% else %}
-                                    <div class="w-10 h-10 rounded-full bg-primary-rgba text-primary flex items-center justify-center font-black text-xs border border-primary/10 flex-shrink-0">
+                                    <div class="w-9 h-9 rounded-full bg-primary-rgba text-primary flex items-center justify-center font-black text-xs border border-primary/10 flex-shrink-0">
                                         {{ p.nombres|slice:":1"|upper }}
                                     </div>
                                 {% endif %}
-                                <div class="flex flex-col text-start">
-                                    <span class="text-xs font-extrabold text-title-custom leading-snug">{{ p.get_nombre_completo|title }}</span>
-                                    <span class="text-[11px] font-medium text-subtitle-custom flex items-center gap-1 mt-0.5">
-                                        Sexo: {{ p.get_genero_display }} · Nac: {{ p.fecha_nacimiento|date:"d/m/Y"|default:"-" }}
+                                <div class="flex flex-col text-start min-w-0">
+                                    <span class="text-xs font-extrabold text-title-custom leading-snug break-words">{{ p.get_nombre_completo|title }}</span>
+                                    <span class="text-[11px] font-medium text-subtitle-custom mt-0.5 leading-tight">
+                                        {{ p.get_genero_display }} · {{ p.fecha_nacimiento|date:"d/m/Y"|default:"-" }}
                                     </span>
                                 </div>
                             </div>
                         </td>
 
                         <!-- 2. Documento (CI) -->
-                        <td class="py-3 px-4 whitespace-nowrap">
-                            <span class="text-xs font-bold text-title-custom block whitespace-nowrap">
+                        <td class="py-2.5 px-2 whitespace-nowrap">
+                            <span class="text-xs font-bold text-title-custom block">
                                 <i class="fa-solid fa-id-card text-muted-custom mr-1"></i> {{ p.get_documento_formateado }}
                             </span>
                         </td>
 
                         <!-- 3. Teléfono -->
-                        <td class="py-3 px-4 whitespace-nowrap">
+                        <td class="py-2.5 px-2 whitespace-nowrap">
                             {% if p.telefono_principal %}
-                                <span class="text-xs font-semibold text-subtitle-custom block whitespace-nowrap">
+                                <span class="text-xs font-semibold text-subtitle-custom block">
                                     <i class="fa-solid fa-phone text-primary text-[10px] mr-1"></i> {{ p.telefono_principal }}
                                 </span>
                             {% else %}
@@ -106,49 +106,49 @@
                         </td>
 
                         <!-- 4. Correo Electrónico -->
-                        <td class="py-3 px-4 whitespace-nowrap">
-                            <div class="flex items-center gap-1.5">
-                                <span class="text-xs text-subtitle-custom">{{ p.user.email }}</span>
+                        <td class="py-2.5 px-2 min-w-0">
+                            <div class="flex items-center gap-1 min-w-0">
+                                <span class="text-xs text-subtitle-custom truncate max-w-[140px] xl:max-w-[200px]" title="{{ p.user.email }}">{{ p.user.email }}</span>
                                 {% if p.user.email_verificado %}
-                                    <i class="fa-solid fa-circle-check text-emerald-500 text-xs" title="Correo verificado"></i>
+                                    <i class="fa-solid fa-circle-check text-emerald-500 text-xs shrink-0" title="Correo verificado"></i>
                                 {% else %}
-                                    <span class="text-[9px] bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 px-2 py-0.5 rounded-full font-bold">No verificado</span>
+                                    <span class="text-[9px] bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 px-1.5 py-0.5 rounded-full font-bold whitespace-nowrap shrink-0">No verif.</span>
                                 {% endif %}
                             </div>
                         </td>
 
                         <!-- 5. Sede Asignada -->
-                        <td class="py-3 px-4 whitespace-nowrap">
+                        <td class="py-2.5 px-2">
                             {% if p.centro_medico %}
-                            <span class="badge bg-teal-500/10 text-teal-600 dark:text-teal-400 text-[10px] font-black py-1.5 px-3 rounded-full border border-teal-500/20 uppercase whitespace-nowrap">
-                                <i class="fa-solid fa-hospital mr-1"></i> {{ p.centro_medico.nombre }}
+                            <span class="badge bg-teal-500/10 text-teal-600 dark:text-teal-400 text-[10px] font-black py-1 px-2.5 rounded-full border border-teal-500/20 uppercase whitespace-normal leading-tight text-left inline-flex items-center gap-1">
+                                <i class="fa-solid fa-hospital shrink-0"></i> <span>{{ p.centro_medico.nombre }}</span>
                             </span>
                             {% else %}
-                            <span class="badge bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-black py-1.5 px-3 rounded-full border border-amber-500/20 uppercase whitespace-nowrap">
+                            <span class="badge bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-black py-1 px-2.5 rounded-full border border-amber-500/20 uppercase whitespace-nowrap">
                                 <i class="fa-solid fa-triangle-exclamation mr-1"></i> Sin Asignar
                             </span>
                             {% endif %}
                         </td>
 
                         <!-- 6. Estado -->
-                        <td class="py-3 px-4 whitespace-nowrap">
+                        <td class="py-2.5 px-2 whitespace-nowrap">
                             {% if p.user.eliminado %}
-                            <span class="badge bg-rose-500/10 text-rose-600 text-[10px] font-black py-1.5 px-3 rounded-full border border-rose-500/20 uppercase whitespace-nowrap">
+                            <span class="badge bg-rose-500/10 text-rose-600 text-[10px] font-black py-1 px-2.5 rounded-full border border-rose-500/20 uppercase whitespace-nowrap">
                                 <i class="fa-solid fa-trash-can mr-1"></i> Papelera
                             </span>
                             {% elif p.user.is_active %}
-                            <span class="badge bg-emerald-500/10 text-emerald-600 text-[10px] font-black py-1.5 px-3 rounded-full border border-emerald-500/20 uppercase whitespace-nowrap">
+                            <span class="badge bg-emerald-500/10 text-emerald-600 text-[10px] font-black py-1 px-2.5 rounded-full border border-emerald-500/20 uppercase whitespace-nowrap">
                                 <i class="fa-solid fa-circle-check mr-1"></i> Activo
                             </span>
                             {% else %}
-                            <span class="badge bg-amber-500/10 text-amber-600 text-[10px] font-black py-1.5 px-3 rounded-full border border-amber-500/20 uppercase whitespace-nowrap">
+                            <span class="badge bg-amber-500/10 text-amber-600 text-[10px] font-black py-1 px-2.5 rounded-full border border-amber-500/20 uppercase whitespace-nowrap">
                                 <i class="fa-solid fa-circle-pause mr-1"></i> Pausado
                             </span>
                             {% endif %}
                         </td>
 
                         <!-- 7. Acciones -->
-                        <td class="py-3 px-4 text-end whitespace-nowrap">
+                        <td class="py-2.5 px-2 text-end whitespace-nowrap">
                             <div class="flex items-center justify-end gap-1.5">
                                 {% if estado_actual == 'papelera' %}
                                     {% if request.user.role == 'ADMIN' or request.user.is_superuser %}

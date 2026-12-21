@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="{% static 'vendor/datatables/jquery.dataTables.min.css' %}">
 <link rel="stylesheet" href="{% static 'vendor/datatables/buttons.dataTables.min.css' %}">
 <link rel="stylesheet" href="{% static 'vendor/datatables/responsive.dataTables.min.css' %}">
-<link rel="stylesheet" href="{% static 'css/libs/datatables.css' %}?v=1.1.0">
+<link rel="stylesheet" href="{% static 'css/libs/datatables.css' %}?v=1.2.0">
 {% endblock %}
 
 {% block content %}
@@ -48,17 +48,17 @@
             </div>
         </div>
 
-        <div class="overflow-x-auto w-full -mx-1 sm:mx-0">
-            <table id="tabla-auditoria" class="table table-hover align-middle w-full min-w-[850px]" style="width: 100% !important;">
+        <div class="overflow-x-auto w-full">
+            <table id="tabla-auditoria" class="table table-hover align-middle w-full" style="width: 100% !important;">
                 <thead>
                     <tr class="border-b border-card">
-                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Fecha y Hora</th>
-                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Usuario y Sede</th>
-                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Acción Registrada</th>
-                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Módulo</th>
-                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Dirección IP</th>
-                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3">Descripción</th>
-                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3 text-end no-print no-export">Detalles</th>
+                        <th class="text-[11px] font-bold uppercase tracking-wider text-muted-custom py-3 px-2">Fecha y Hora</th>
+                        <th class="text-[11px] font-bold uppercase tracking-wider text-muted-custom py-3 px-2">Usuario y Sede</th>
+                        <th class="text-[11px] font-bold uppercase tracking-wider text-muted-custom py-3 px-2">Acción</th>
+                        <th class="text-[11px] font-bold uppercase tracking-wider text-muted-custom py-3 px-2">Módulo</th>
+                        <th class="text-[11px] font-bold uppercase tracking-wider text-muted-custom py-3 px-2">IP</th>
+                        <th class="text-[11px] font-bold uppercase tracking-wider text-muted-custom py-3 px-2">Descripción</th>
+                        <th class="text-[11px] font-bold uppercase tracking-wider text-muted-custom py-3 px-2 text-end no-print no-export">Detalles</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -104,10 +104,10 @@
                         <td class="py-3 text-xs font-mono font-semibold text-muted-custom">
                             {{ log.ip_address|default:"127.0.0.1" }}
                         </td>
-                        <td class="py-3 text-xs font-medium text-title-custom whitespace-normal min-w-[220px] align-middle">
+                        <td class="py-2.5 text-xs font-medium text-title-custom whitespace-normal min-w-[140px] align-middle">
                             {{ log.descripcion }}
                         </td>
-                        <td class="py-3 px-4 text-end whitespace-nowrap no-print no-export">
+                        <td class="py-2.5 px-2 text-end whitespace-nowrap no-print no-export">
                             <button type="button" 
                                     onclick="verDetalleEvento({{ log.id }})" 
                                     class="btn-action-icon btn-action-icon-indigo ml-auto" 

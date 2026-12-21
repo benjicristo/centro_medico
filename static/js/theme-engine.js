@@ -135,8 +135,24 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
+    let themeSwapRaf = null;
+    const withInstantThemeSwap = (fn) => {
+        const root = document.documentElement;
+        if (themeSwapRaf) cancelAnimationFrame(themeSwapRaf);
+        root.classList.add('theme-switching');
+        try {
+            fn();
+        } finally {
+            void root.offsetHeight;
+            themeSwapRaf = requestAnimationFrame(() => {
+                root.classList.remove('theme-switching');
+                themeSwapRaf = null;
+            });
+        }
+    };
+
     // 3. Aplicar Modo de Apariencia (Claro / Oscuro / Dispositivo)
-    const applyMode = (mode) => {
+    const applyMode = (mode) => withInstantThemeSwap(() => {
         document.cookie = `cm-mode=${mode}; path=/; max-age=31536000; SameSite=Lax`;
         document.cookie = `cm_mode=${mode}; path=/; max-age=31536000; SameSite=Lax`;
         let isDark = false;
@@ -176,19 +192,21 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             }
         });
-    };
+    });
 
     // Escuchador de cambios en la preferencia del sistema operativo
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
     mediaQuery.addEventListener('change', (e) => {
         const savedMode = localStorage.getItem('cm-mode') || 'light';
         if (savedMode === 'device') {
-            document.documentElement.setAttribute('data-mode', e.matches ? 'dark' : 'light');
-            if (e.matches) {
-                document.documentElement.classList.add('dark');
-            } else {
-                document.documentElement.classList.remove('dark');
-            }
+            withInstantThemeSwap(() => {
+                document.documentElement.setAttribute('data-mode', e.matches ? 'dark' : 'light');
+                if (e.matches) {
+                    document.documentElement.classList.add('dark');
+                } else {
+                    document.documentElement.classList.remove('dark');
+                }
+            });
         }
     });
 
@@ -313,7 +331,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // 6. Aplicar Paleta de Colores de Tema
-    const applyTheme = (theme) => {
+    const applyTheme = (theme) => withInstantThemeSwap(() => {
         document.documentElement.setAttribute('data-theme', theme);
         document.cookie = `cm-theme=${theme}; path=/; max-age=31536000; SameSite=Lax`;
         document.cookie = `cm_theme=${theme}; path=/; max-age=31536000; SameSite=Lax`;
@@ -341,7 +359,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
         syncLiveSimulator();
-    };
+    });
 
     document.querySelectorAll('.theme-select-btn, .theme-card-btn').forEach(button => {
         button.addEventListener('click', () => {

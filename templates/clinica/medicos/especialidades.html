@@ -166,8 +166,8 @@ Especialidades Médicas
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 
                 <!-- Buscador Unificado en Vivo -->
-                <div class="flex items-center gap-2 flex-1 max-w-xl">
-                    <div class="relative flex-1">
+                <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1">
+                    <div class="relative flex-1 min-w-0">
                         <span class="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-muted-custom text-xs flex items-center justify-center">
                             <i class="fa-solid fa-magnifying-glass"></i>
                         </span>
@@ -183,7 +183,7 @@ Especialidades Médicas
                         <select id="filtro-estado" class="form-select w-full px-3 py-2 text-xs rounded-xl bg-card border-card">
                             <option value="">Todos los estados ({{ especialidades|length }})</option>
                             <option value="activo">Solo Activas ({{ activas_count }})</option>
-                            <option value="inactivo">Solo Pausadas ({{ total_especialidades|add:"-"|add:activas_count }})</option>
+                            <option value="inactivo">Solo Pausadas ({{ inactivas_count }})</option>
                         </select>
                     </div>
 
@@ -215,7 +215,7 @@ Especialidades Médicas
         <!-- ========================================================= -->
         <div id="grid-view-container">
             {% if especialidades %}
-            <div id="grid-cards-wrapper" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            <div id="grid-cards-wrapper" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4">
                 {% for esp in especialidades %}
                 {% with medicos=esp.medicos_lista %}
                 <div class="especialidad-item bg-card border border-card rounded-2xl p-4 shadow-xs hover:shadow-md hover:border-primary/40 transition-all duration-200 flex flex-col justify-between group relative {% if not esp.activo %}opacity-75 bg-slate-500/5{% endif %}"
@@ -262,9 +262,9 @@ Especialidades Médicas
                         </div>
 
                         <!-- Médicos Asignados en Tarjeta (Solo Cantidad + Ver médicos) -->
-                        <div class="pt-3 mt-3 border-t border-card flex items-center justify-between gap-2">
-                            <div>
-                                <span class="text-[10px] font-bold uppercase tracking-wider text-muted-custom block">Médicos Asignados</span>
+                        <div class="pt-3 mt-3 border-t border-card flex flex-wrap items-center justify-between gap-2">
+                            <div class="min-w-0 flex-1">
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-muted-custom block truncate">Médicos Asignados</span>
                                 {% if medicos %}
                                     <span class="inline-flex items-center gap-1.5 text-xs font-black text-title-custom mt-0.5">
                                         <i class="fa-solid fa-user-doctor text-primary text-[11px]"></i>

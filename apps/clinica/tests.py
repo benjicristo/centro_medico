@@ -1848,6 +1848,102 @@ class SalaEsperaWebSocketTests(TestCase):
         async_to_sync(_run)()
 
 
+class AuditoriaUiYFlujosRegressionTests(TestCase):
+    """Pruebas de regresión para coherencia de flujos entre roles, servicios y formato médico."""
+
+    def setUp(self):
+        from apps.usuarios.models import CustomUser, Persona
+        self.sede = CentroMedico.objects.create(
+            nombre='Sede Auditoría',
+            direccion='Av. 6 de Marzo',
+            es_principal=True,
+            activo=True,
+        )
+        self.consultorio = Consultorio.objects.create(
+            nombre='Consultorio 101',
+            piso=1,
+            centro_medico=self.sede,
+            uso_sala=Consultorio.Usos.CONSULTA,
+            activo=True,
+        )
+        self.medico = CustomUser.objects.create_user(
+            email='reg_medico@centroescobar.com',
+            password='password123',
+            role=CustomUser.Roles.MEDICO,
+            is_active=True,
+        )
+        Persona.objects.create(
+            user=self.medico,
+            nombres='Dr. Carlos',
+            apellido_paterno='Quispe',
+            numero_documento='88001122',
+            centro_medico=self.sede,
+        )
+        self.enfermeria = CustomUser.objects.create_user(
+            email='reg_enf@centroescobar.com',
+            password='password123',
+            role=CustomUser.Roles.ENFERMERIA,
+            is_active=True,
+        )
+        self.paciente = CustomUser.objects.create_user(
+            email='reg_pac@centroescobar.com',
+            password='password123',
+            role=CustomUser.Roles.PACIENTE,
+            is_active=True,
+        )
+        Persona.objects.create(
+            user=self.paciente,
+            nombres='Ana',
+            apellido_paterno='Flores',
+            numero_documento='88001123',
+            centro_medico=self.sede,
+        )
+
+    def test_formatear_nombre_doctor_sin_duplicar_prefijo(self):
+        from apps.clinica.helpers import formatear_nombre_doctor
+        self.assertEqual(formatear_nombre_doctor('Médico Demo'), 'Dr. Médico Demo')
+        self.assertEqual(formatear_nombre_doctor('Dr. Carlos Quispe'), 'Dr. Carlos Quispe')
+        self.assertEqual(formatear_nombre_doctor('Dra. Elena Ríos'), 'Dra. Elena Ríos')
+
+    def test_agenda_hub_redirige_medico_y_enfermeria_a_sala_espera(self):
+        from django.urls import reverse
+        for usr in (self.medico, self.enfermeria):
+            self.client.force_login(usr)
+            resp = self.client.get(reverse('agenda_hub'))
+            self.assertRedirects(resp, reverse('sala_espera'), fetch_redirect_response=False)
+
+    def test_consulta_general_muestra_dias_reales_si_medico_tiene_agenda_personalizada(self):
+        from datetime import time
+        from django.urls import reverse
+        from apps.clinica.models import MedicoEspecialidad
+        esp_gen = Especialidad.objects.create(
+            nombre='Consulta General',
+            slug='consulta-general',
+            codigo='GEN',
+            activo=True,
+            centro_medico=self.sede,
+        )
+        MedicoEspecialidad.objects.create(medico=self.medico, especialidad=esp_gen, activo=True)
+        HorarioMedico.objects.create(
+            medico=self.medico,
+            consultorio=self.consultorio,
+            especialidad=None,
+            tipo_atencion='Turno Mañana',
+            dia_semana=0,
+            hora_inicio=time(8, 0),
+            hora_fin=time(12, 0),
+            duracion_consulta=20,
+            activo=True,
+        )
+        self.client.force_login(self.paciente)
+        resp = self.client.get(reverse('agenda_servicios'))
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode('utf-8')
+        self.assertNotIn('Sin atención en esta sede', html)
+        self.assertIn('Solicitar Cita', html)
+
+
+
 
 
 

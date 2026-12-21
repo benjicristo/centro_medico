@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="{% static 'vendor/datatables/jquery.dataTables.min.css' %}">
 <link rel="stylesheet" href="{% static 'vendor/datatables/buttons.dataTables.min.css' %}">
 <link rel="stylesheet" href="{% static 'vendor/datatables/responsive.dataTables.min.css' %}">
-<link rel="stylesheet" href="{% static 'css/libs/datatables.css' %}?v=1.1.0">
+<link rel="stylesheet" href="{% static 'css/libs/datatables.css' %}?v=1.2.0">
 {% endblock %}
 
 {% block content %}
@@ -45,73 +45,74 @@
         </div>
 
         <div class="overflow-x-auto w-full">
-            <table id="tabla-roles" class="table table-hover align-middle w-full min-w-[900px]" style="width: 100% !important;">
+            <table id="tabla-roles" class="table table-hover align-middle w-full" style="width: 100% !important;">
                 <thead>
                     <tr class="border-b border-card">
-                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 whitespace-nowrap text-start">Personal / Usuario</th>
-                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 whitespace-nowrap text-start">Rol Asignado</th>
-                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 whitespace-nowrap text-start">Establecimiento</th>
-                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 whitespace-nowrap text-start">Estado</th>
-                        <th class="text-xs font-bold uppercase tracking-wider text-muted-custom py-3.5 px-4 text-end whitespace-nowrap">Acciones de Seguridad</th>
+                        <th class="text-[11px] font-bold uppercase tracking-wider text-muted-custom py-3 px-2.5 text-start">Personal / Usuario</th>
+                        <th class="text-[11px] font-bold uppercase tracking-wider text-muted-custom py-3 px-2 text-start">Rol Asignado</th>
+                        <th class="text-[11px] font-bold uppercase tracking-wider text-muted-custom py-3 px-2 text-start">Establecimiento</th>
+                        <th class="text-[11px] font-bold uppercase tracking-wider text-muted-custom py-3 px-2 text-start">Estado</th>
+                        <th class="text-[11px] font-bold uppercase tracking-wider text-muted-custom py-3 px-2 text-end">Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for u in usuarios %}
                     <tr class="border-b border-card hover:bg-slate-500/5 transition-colors {% if not u.is_active %}opacity-70 bg-slate-500/5{% endif %}">
                         <!-- 1. Usuario / Nombre (Nombre + Email Apilados) -->
-                        <td class="py-3 px-4 whitespace-nowrap">
-                            <div class="flex items-center gap-3.5">
+                        <td class="py-2.5 px-2.5 min-w-0">
+                            <div class="flex items-center gap-2.5 min-w-0">
                                 {% if u.persona and u.persona.foto_perfil %}
-                                    <img src="{{ u.persona.foto_perfil.url }}" alt="Foto" class="w-10 h-10 rounded-full object-cover border-2 border-primary/20 shadow-xs flex-shrink-0">
+                                    <img src="{{ u.persona.foto_perfil.url }}" alt="Foto" class="w-9 h-9 rounded-full object-cover border-2 border-primary/20 shadow-xs flex-shrink-0">
                                 {% else %}
-                                    <div class="w-10 h-10 rounded-full bg-primary-rgba text-primary flex items-center justify-center font-black text-xs border border-primary/10 flex-shrink-0">
+                                    <div class="w-9 h-9 rounded-full bg-primary-rgba text-primary flex items-center justify-center font-black text-xs border border-primary/10 flex-shrink-0">
                                         {% if u.persona %}{{ u.persona.nombres|slice:":1"|upper }}{% else %}{{ u.email|slice:":1"|upper }}{% endif %}
                                     </div>
                                 {% endif %}
-                                <div class="flex flex-col text-start">
-                                    <span class="text-xs font-extrabold text-title-custom leading-snug">
+                                <div class="flex flex-col text-start min-w-0">
+                                    <span class="text-xs font-extrabold text-title-custom leading-snug break-words">
                                         {% if u.persona %}{{ u.persona.get_nombre_completo|title }}{% else %}{{ u.email }}{% endif %}
                                     </span>
-                                    <span class="text-[11px] font-medium text-subtitle-custom flex items-center gap-1 mt-0.5">
-                                        <i class="fa-regular fa-envelope text-[10px] text-primary/70"></i> {{ u.email }}
+                                    <span class="text-[11px] font-medium text-subtitle-custom flex items-center gap-1 mt-0.5 truncate max-w-[180px] xl:max-w-[260px]" title="{{ u.email }}">
+                                        <i class="fa-regular fa-envelope text-[10px] text-primary/70 shrink-0"></i>
+                                        <span class="truncate">{{ u.email }}</span>
                                     </span>
                                 </div>
                             </div>
                         </td>
 
                         <!-- 2. Rol Asignado -->
-                        <td class="py-3 px-4 whitespace-nowrap">
-                            <span class="badge bg-primary-rgba text-primary text-[10px] font-black py-1.5 px-3 rounded-full border border-primary/10 uppercase whitespace-nowrap">
+                        <td class="py-2.5 px-2">
+                            <span class="badge bg-primary-rgba text-primary text-[10px] font-black py-1 px-2.5 rounded-full border border-primary/10 uppercase whitespace-normal leading-tight">
                                 {{ u.get_role_display }}
                             </span>
                         </td>
 
                         <!-- 3. Establecimiento Asignado -->
-                        <td class="py-3 px-4 whitespace-nowrap">
+                        <td class="py-2.5 px-2">
                             {% if u.persona and u.persona.centro_medico %}
-                                <span class="text-xs font-bold text-title-custom flex items-center gap-1 whitespace-nowrap">
-                                    <i class="fa-solid fa-building text-primary text-[10px]"></i> {{ u.persona.centro_medico.nombre }}
+                                <span class="text-xs font-bold text-title-custom flex items-center gap-1 leading-tight">
+                                    <i class="fa-solid fa-building text-primary text-[10px] shrink-0"></i> <span>{{ u.persona.centro_medico.nombre }}</span>
                                 </span>
                             {% else %}
-                                <span class="text-xs font-semibold text-muted-custom block whitespace-nowrap">Sin Sede Fija</span>
+                                <span class="text-xs font-semibold text-muted-custom block">Sin Sede Fija</span>
                             {% endif %}
                         </td>
 
                         <!-- 4. Estado de la Cuenta -->
-                        <td class="py-3 px-4 whitespace-nowrap">
+                        <td class="py-2.5 px-2 whitespace-nowrap">
                             {% if u.is_active %}
-                                <span class="badge bg-emerald-500/10 text-emerald-600 text-[10px] font-black py-1.5 px-3 rounded-full border border-emerald-500/20 uppercase whitespace-nowrap">
+                                <span class="badge bg-emerald-500/10 text-emerald-600 text-[10px] font-black py-1 px-2.5 rounded-full border border-emerald-500/20 uppercase whitespace-nowrap">
                                     <i class="fa-solid fa-circle-check mr-1"></i> Activa
                                 </span>
                             {% else %}
-                                <span class="badge bg-rose-500/10 text-rose-600 text-[10px] font-black py-1.5 px-3 rounded-full border border-rose-500/20 uppercase whitespace-nowrap">
+                                <span class="badge bg-rose-500/10 text-rose-600 text-[10px] font-black py-1 px-2.5 rounded-full border border-rose-500/20 uppercase whitespace-nowrap">
                                     <i class="fa-solid fa-circle-xmark mr-1"></i> Pausada
                                 </span>
                             {% endif %}
                         </td>
 
                         <!-- 5. Acciones de Seguridad -->
-                        <td class="py-3 px-4 text-end whitespace-nowrap">
+                        <td class="py-2.5 px-2 text-end whitespace-nowrap">
                             <div class="flex items-center justify-end gap-1.5">
                                 {% if u.persona %}
                                 <a href="{% url 'detalle_usuario' u.persona.id %}" 

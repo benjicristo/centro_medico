@@ -1322,14 +1322,14 @@ def pwa_sw(request):
     Retorna:
         HttpResponse: Código JavaScript con el encabezado `application/javascript`.
     """
-    sw_content = """const CACHE_NAME = 'cm-cache-v7';
+    sw_content = """const CACHE_NAME = 'cm-cache-v10';
 const OFFLINE_URL = '/offline/';
 const urlsToCache = [
   OFFLINE_URL,
-  '/static/css/base.css?v=4.1.0',
+  '/static/css/base.css?v=4.4.0',
   '/static/css/themes.css?v=3.2.0',
   '/static/css/material-m3.css?v=1.3.0',
-  '/static/js/theme-engine.js?v=1.6.0',
+  '/static/js/theme-engine.js?v=1.7.0',
   '/static/vendor/tailwind/tailwind.min.js',
   '/static/vendor/jquery/jquery.min.js',
   '/static/vendor/bootstrap/js/bootstrap.bundle.min.js',

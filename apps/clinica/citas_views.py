@@ -1,4 +1,5 @@
 import json
+import re
 import uuid
 import hmac
 import io
@@ -41,7 +42,7 @@ from .models import (
     CentroMedico, Consultorio, HorarioMedico, HorarioNoDisponible,
     TicketConfig, CitaMedica, Especialidad, MedicoEspecialidad
 )
-from .helpers import obtener_sede_activa, obtener_host_qr, obtener_url_qr, generar_ticket_png
+from .helpers import obtener_sede_activa, obtener_host_qr, obtener_url_qr, generar_ticket_png, formatear_nombre_doctor
 from .realtime import notificar_cita_en_sala_espera
 
 
@@ -191,12 +192,14 @@ def agenda_hub(request):
     sede_actual = obtener_sede_activa(request)
     hoy = timezone.localdate()
 
+    paciente_user, paciente_seleccionado = obtener_paciente_activo(request)
+    if not is_admin_recep and not is_paciente and not paciente_seleccionado:
+        return redirect('sala_espera')
+
     procesar_inasistencias_vencidas(
         user=user if is_paciente else None,
         sede=sede_actual if not is_paciente else None,
     )
-
-    paciente_user, paciente_seleccionado = obtener_paciente_activo(request)
 
     # Filtro estricto por sede activa para el aislamiento operativo
     filtro_sede_citas = _filtro_sede_citas(sede_actual)
@@ -353,6 +356,8 @@ def agenda_servicios(request):
     ]
     medicos_gen_ids = {h.medico_id for h in horarios_gen}
 
+    if not horarios_gen and medicos_gen_ids:
+        pass
     medicos_general_base = list(getattr(esp_general, 'medicos_activos', []))
     if sede_actual:
         medicos_general = [
@@ -368,6 +373,10 @@ def agenda_servicios(request):
                     medicos_general.append(h.medico)
     else:
         medicos_general = medicos_general_base
+
+    if not horarios_gen and medicos_general:
+        meds_general_ids = {m.id for m in medicos_general}
+        horarios_gen = [h for h in horarios_sede if h.medico_id in meds_general_ids]
 
     dias_gen = [h.dia_semana for h in horarios_gen]
     dias_gen_str = formatear_dias_semana_cns(dias_gen) if dias_gen else "Sin atención en esta sede"
@@ -590,7 +599,8 @@ def agenda_reserva(request, servicio='consulta-general'):
     medicos_lista = []
     for m in medicos_qs:
         p = getattr(m, 'persona', None)
-        nombre_med = p.get_nombre_completo() if p else m.email
+        nombre_med_raw = p.get_nombre_completo() if p else m.email
+        nombre_med = re.sub(r'^(dr|dra)\.?\s+', '', (nombre_med_raw or '').strip(), flags=re.IGNORECASE).strip() or nombre_med_raw
         foto_med = p.foto_perfil.url if (p and p.foto_perfil) else None
 
         h_med = horarios_serv_por_med.get(m.id) or horarios_todos_por_med.get(m.id, [])
@@ -1414,7 +1424,7 @@ def api_citas_emitir(request):
             nombre_medico = medico.persona.get_nombre_completo() if hasattr(medico, 'persona') and medico.persona else medico.email
             descripcion_log = (
                 f"Emitió Ficha Médica #{numero_ficha:02d} ({codigo_cita}) para el paciente {nombre_paciente} "
-                f"con Dr. {nombre_medico} el {fecha_obj.strftime('%d/%m/%Y')} a las {hora_inicio_str}."
+                f"con {formatear_nombre_doctor(nombre_medico)} el {fecha_obj.strftime('%d/%m/%Y')} a las {hora_inicio_str}."
             )
             registrar_log_auditoria(
                 request,
@@ -1641,7 +1651,7 @@ def cita_verificar_qr_view(request, codigo_cita):
             'action': 'TEMPLATE',
             'text': f"Ficha Médica #{cita.numero_ficha:02d} - {cita.tipo_atencion} - {sede_nombre}",
             'dates': f"{start_dt.strftime('%Y%m%dT%H%M%S')}/{end_dt.strftime('%Y%m%dT%H%M%S')}",
-            'details': f"Cita Médica con Dr. {dr_nombre}.\nEspecialidad: {cita.tipo_atencion}.\nConsultorio: {consultorio_nombre}.\nDirección: {sede_direccion}.\nCódigo de cita: {cita.codigo_cita}.",
+            'details': f"Cita Médica con {formatear_nombre_doctor(dr_nombre)}.\nEspecialidad: {cita.tipo_atencion}.\nConsultorio: {consultorio_nombre}.\nDirección: {sede_direccion}.\nCódigo de cita: {cita.codigo_cita}.",
             'location': f"{sede_nombre}, {consultorio_nombre}, {sede_direccion}",
         }
         google_cal_url = f"https://calendar.google.com/calendar/render?{urlencode(cal_params)}"
@@ -2030,7 +2040,7 @@ def _serializar_ficha_sala(cita, puede_gestionar):
         'servicio': servicio,
         'consultorio': consultorio,
         'piso': piso,
-        'medico': f"Dr. {medico_nombre}",
+        'medico': formatear_nombre_doctor(medico_nombre),
         'paciente': _nombre_paciente_sala(cita, puede_gestionar),
         'hora_actualizacion': timezone.localtime(cita.fecha_actualizacion).strftime('%H:%M'),
     }

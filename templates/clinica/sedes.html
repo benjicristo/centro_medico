@@ -233,9 +233,9 @@ Sedes y Clínicas
                     {% endif %}
 
                     <!-- Nombre, NIT y Fecha de Creación -->
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
                         <div class="space-y-1.5 md:col-span-1">
-                            <div class="flex justify-between items-center px-1">
+                            <div class="flex justify-between items-center min-h-[20px] px-1">
                                 <label for="id_nombre" class="text-xs font-bold uppercase tracking-wider text-muted-custom m-0">Nombre Comercial *</label>
                                 <span id="nombre-counter" class="text-[10px] font-bold text-muted-custom">0/40</span>
                             </div>
@@ -244,13 +244,17 @@ Sedes y Clínicas
                         </div>
 
                         <div class="space-y-1.5">
-                            <label for="id_nit" class="text-xs font-bold uppercase tracking-wider text-muted-custom block pl-1">NIT / Código Fiscal</label>
+                            <div class="flex items-center min-h-[20px] pl-1">
+                                <label for="id_nit" class="text-xs font-bold uppercase tracking-wider text-muted-custom m-0">NIT / Código Fiscal</label>
+                            </div>
                             {{ form.nit }}
                             <p class="text-[10px] text-red-500 font-semibold hidden m-0 pl-1" id="error-nit"></p>
                         </div>
 
                         <div class="space-y-1.5">
-                            <label for="id_fecha_creacion" class="text-xs font-bold uppercase tracking-wider text-muted-custom block pl-1">Fecha de Fundación</label>
+                            <div class="flex items-center min-h-[20px] pl-1">
+                                <label for="id_fecha_creacion" class="text-xs font-bold uppercase tracking-wider text-muted-custom m-0">Fecha de Fundación</label>
+                            </div>
                             {{ form.fecha_creacion }}
                             <span class="text-[10px] text-muted-custom block pl-1">Útil para campañas de aniversario.</span>
                         </div>

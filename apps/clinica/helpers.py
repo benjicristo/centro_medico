@@ -1,4 +1,19 @@
+import re
 from .models import CentroMedico
+
+
+def formatear_nombre_doctor(nombre):
+    """Formatea el nombre de un médico asegurando un único prefijo 'Dr.' o 'Dra.'."""
+    texto = (nombre or '').strip()
+    if not texto:
+        return 'Dr. Sin asignar'
+    if re.match(r'^dr\.?\s+', texto, flags=re.IGNORECASE):
+        limpio = re.sub(r'^dr\.?\s+', '', texto, flags=re.IGNORECASE).strip()
+        return f"Dr. {limpio}"
+    if re.match(r'^dra\.?\s+', texto, flags=re.IGNORECASE):
+        limpio = re.sub(r'^dra\.?\s+', '', texto, flags=re.IGNORECASE).strip()
+        return f"Dra. {limpio}"
+    return f"Dr. {texto}"
 
 
 def obtener_sede_asignada_usuario(user):
@@ -280,7 +295,7 @@ def generar_ticket_png(cita, config_ticket=None, sede=None, qr_url=None, request
         ("1. PACIENTE", paciente_nombre),
         ("2. C.I. / DOC", paciente_ci),
         ("3. SERVICIO", cita.tipo_atencion.upper()),
-        ("4. MÉDICO", f"Dr. {dr_nombre}"),
+        ("4. MÉDICO", formatear_nombre_doctor(dr_nombre)),
         ("5. CONSULTORIO", consultorio_str),
         ("6. FECHA ATENCIÓN", cita.fecha.strftime('%d/%m/%Y')),
         ("7. HORARIO", f"{cita.hora_inicio.strftime('%H:%M')} - {cita.hora_fin.strftime('%H:%M')}"),

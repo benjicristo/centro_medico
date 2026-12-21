@@ -56,10 +56,10 @@
                 <div class="min-w-0 flex-1 space-y-1">
                     <div class="flex items-center gap-2 flex-wrap">
                         <span class="text-[11px] font-black text-muted-custom uppercase tracking-wider flex items-center gap-1.5">
-                            <i class="fa-solid fa-calendar-plus text-primary"></i> Emisión de Ficha Médica
+                            <i class="fa-solid fa-calendar-plus text-primary"></i> {% if is_paciente %}Solicitud de Cita Médica{% else %}Emisión de Ficha Médica{% endif %}
                         </span>
                         <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-primary text-white flex items-center gap-1 shadow-xs">
-                            <i class="fa-solid fa-circle-check text-[9px]"></i> Paciente Asignado
+                            <i class="fa-solid fa-circle-check text-[9px]"></i> {% if is_paciente %}Cuenta Activa{% else %}Paciente Asignado{% endif %}
                         </span>
                     </div>
                     <h1 class="text-base sm:text-lg md:text-xl font-black text-title-custom m-0 uppercase tracking-tight truncate">
@@ -139,11 +139,28 @@
                         </div>
 
                         <div class="pt-4 border-t border-card mt-5">
+                            {% if consulta_general.tiene_horarios %}
                             <a href="{% url 'agenda_reserva' servicio=consulta_general.slug %}"
                                class="btn btn-primary w-full py-3 rounded-2xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 shadow-xs hover:shadow-md transition-all active:scale-[0.99]">
                                 <i class="fa-solid fa-calendar-check text-sm"></i>
-                                <span>Emitir Ficha / Reservar</span>
+                                <span>{% if is_paciente %}Solicitar Cita{% else %}Emitir Ficha / Reservar{% endif %}</span>
                             </a>
+                            {% else %}
+                                {% if is_admin_recep %}
+                                <a href="{% url 'medico_configurar_horarios' %}"
+                                   class="btn bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 w-full py-3 rounded-2xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 shadow-2xs hover:shadow-sm transition-all"
+                                   title="Este servicio requiere registrar días y turnos de atención para emitir fichas">
+                                    <i class="fa-solid fa-clock-rotate-left text-sm"></i>
+                                    <span>Configurar Horarios</span>
+                                </a>
+                                {% else %}
+                                <button type="button" disabled
+                                   class="btn bg-slate-500/10 text-muted-custom border border-card w-full py-3 rounded-2xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-not-allowed opacity-75">
+                                    <i class="fa-solid fa-calendar-xmark text-sm"></i>
+                                    <span>Sin Turnos Disponibles</span>
+                                </button>
+                                {% endif %}
+                            {% endif %}
                         </div>
                     </div>
 
@@ -280,7 +297,7 @@
                             <a href="{% url 'agenda_reserva' servicio=s.slug %}"
                                class="btn btn-primary w-full py-3 rounded-2xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 shadow-xs hover:shadow-md transition-all active:scale-[0.99]">
                                 <i class="fa-solid fa-calendar-check text-sm"></i>
-                                <span>Emitir Ficha / Reservar</span>
+                                <span>{% if is_paciente %}Solicitar Cita{% else %}Emitir Ficha / Reservar{% endif %}</span>
                             </a>
                             {% else %}
                                 {% if is_admin_recep %}

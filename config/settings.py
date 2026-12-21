@@ -37,6 +37,8 @@ INSTALLED_APPS = [
     # Apps del sistema
     'apps.usuarios',
     'apps.clinica',
+    'apps.triaje',
+    'apps.consulta',
     'apps.auditoria',
     'apps.respaldos',
 ]

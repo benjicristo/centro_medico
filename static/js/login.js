@@ -19,17 +19,22 @@
     }
 
     function toggleLoginTheme() {
-        const isDark = !document.documentElement.classList.contains('dark');
+        const root = document.documentElement;
+        root.classList.add('theme-switching');
+
+        const isDark = !root.classList.contains('dark');
         const newMode = isDark ? 'dark' : 'light';
 
-        document.documentElement.classList.toggle('dark', isDark);
-        document.documentElement.setAttribute('data-mode', newMode);
+        root.classList.toggle('dark', isDark);
+        root.setAttribute('data-mode', newMode);
         localStorage.setItem('cm-mode', newMode);
 
         document.cookie = `cm-mode=${newMode}; path=/; max-age=31536000; SameSite=Lax`;
         document.cookie = `cm_mode=${newMode}; path=/; max-age=31536000; SameSite=Lax`;
 
         updateToggleBtnState(isDark);
+        void root.offsetHeight;
+        requestAnimationFrame(() => root.classList.remove('theme-switching'));
     }
 
     function initThemeControls() {

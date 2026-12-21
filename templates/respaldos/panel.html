@@ -24,7 +24,7 @@
 <link rel="stylesheet" href="{% static 'vendor/datatables/jquery.dataTables.min.css' %}">
 <link rel="stylesheet" href="{% static 'vendor/datatables/buttons.dataTables.min.css' %}">
 <link rel="stylesheet" href="{% static 'vendor/datatables/responsive.dataTables.min.css' %}">
-<link rel="stylesheet" href="{% static 'css/libs/datatables.css' %}?v=1.1.0">
+<link rel="stylesheet" href="{% static 'css/libs/datatables.css' %}?v=1.2.0">
 <style>
     /* Estilos sutiles para las tarjetas de selección */
     .scope-option input:checked + .scope-card {
@@ -77,7 +77,7 @@
                         <!-- Opción 1: FULL -->
                         <label class="scope-option cursor-pointer block">
                             <input type="radio" name="alcance" value="FULL" class="sr-only" checked>
-                            <div class="scope-card p-3.5 rounded-xl border border-card hover:border-slate-400/60 transition-all h-full flex flex-col justify-between">
+                            <div class="scope-card p-3.5 rounded-xl border border-card hover:border-slate-400/60 transition-all h-full flex flex-col justify-start">
                                 <div class="flex items-start justify-between gap-2">
                                     <div class="flex items-center gap-2">
                                         <i class="fa-solid fa-server text-primary text-xs"></i>
@@ -94,7 +94,7 @@
                         <!-- Opción 2: CLINICA -->
                         <label class="scope-option cursor-pointer block">
                             <input type="radio" name="alcance" value="CLINICA" class="sr-only">
-                            <div class="scope-card p-3.5 rounded-xl border border-card hover:border-slate-400/60 transition-all h-full flex flex-col justify-between">
+                            <div class="scope-card p-3.5 rounded-xl border border-card hover:border-slate-400/60 transition-all h-full flex flex-col justify-start">
                                 <div class="flex items-start justify-between gap-2">
                                     <div class="flex items-center gap-2">
                                         <i class="fa-solid fa-hospital text-primary text-xs"></i>
@@ -111,7 +111,7 @@
                         <!-- Opción 3: USUARIOS -->
                         <label class="scope-option cursor-pointer block">
                             <input type="radio" name="alcance" value="USUARIOS" class="sr-only">
-                            <div class="scope-card p-3.5 rounded-xl border border-card hover:border-slate-400/60 transition-all h-full flex flex-col justify-between">
+                            <div class="scope-card p-3.5 rounded-xl border border-card hover:border-slate-400/60 transition-all h-full flex flex-col justify-start">
                                 <div class="flex items-start justify-between gap-2">
                                     <div class="flex items-center gap-2">
                                         <i class="fa-solid fa-user-doctor text-primary text-xs"></i>
@@ -128,7 +128,7 @@
                         <!-- Opción 4: AUDITORIA -->
                         <label class="scope-option cursor-pointer block">
                             <input type="radio" name="alcance" value="AUDITORIA" class="sr-only">
-                            <div class="scope-card p-3.5 rounded-xl border border-card hover:border-slate-400/60 transition-all h-full flex flex-col justify-between">
+                            <div class="scope-card p-3.5 rounded-xl border border-card hover:border-slate-400/60 transition-all h-full flex flex-col justify-start">
                                 <div class="flex items-start justify-between gap-2">
                                     <div class="flex items-center gap-2">
                                         <i class="fa-solid fa-clipboard-list text-primary text-xs"></i>

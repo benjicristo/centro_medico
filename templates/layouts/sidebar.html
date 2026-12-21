@@ -57,9 +57,11 @@
                 <i class="fa-solid fa-chevron-down text-[10px] transition-transform duration-200 arrow-icon"></i>
             </button>
             <div id="menu-agenda" class="collapse px-1 mt-1 space-y-1 border-l-2 border-primary/20 ml-3.5">
-                <a href="{% url 'agenda_hub' %}" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Agenda y Emisión de Fichas">
-                    <i class="fa-solid fa-ticket mr-1.5"></i> Agenda y Emisión
+                {% if user.role == 'ADMIN' or user.role == 'RECEPCIONISTA' or user.role == 'PACIENTE' or user.is_superuser %}
+                <a href="{% url 'agenda_hub' %}" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="{% if user.role == 'PACIENTE' %}Mis Citas Médicas{% else %}Agenda y Emisión de Fichas{% endif %}">
+                    <i class="fa-solid fa-ticket mr-1.5"></i> {% if user.role == 'PACIENTE' %}Mis Citas Médicas{% else %}Agenda y Emisión{% endif %}
                 </a>
+                {% endif %}
                 {% if user.role != 'PACIENTE' %}
                 <a href="{% url 'sala_espera' %}" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Sala de Espera de Hoy">
                     <i class="fa-solid fa-tv mr-1.5"></i> Sala de Espera de Hoy
@@ -73,11 +75,11 @@
         <div class="sidebar-dropdown">
             <button type="button" class="sidebar-dropdown-toggle w-full flex items-center justify-between sidebar-link m3-nav-item px-4 py-3 text-sm font-bold transition-all duration-200 whitespace-nowrap" 
                     data-bs-toggle="collapse" data-bs-target="#menu-usuarios" aria-expanded="false">
-                <span class="flex items-center gap-3 truncate">
-                    <i class="fa-solid fa-users text-base"></i>
-                    <span>Personal y Pacientes</span>
+                <span class="flex items-center gap-3 min-w-0 flex-1">
+                    <i class="fa-solid fa-users text-base shrink-0"></i>
+                    <span class="truncate">{% if user.role == 'ADMIN' or user.is_superuser %}Personal y Pacientes{% else %}Pacientes{% endif %}</span>
                 </span>
-                <i class="fa-solid fa-chevron-down text-[10px] transition-transform duration-200 arrow-icon"></i>
+                <i class="fa-solid fa-chevron-down text-[10px] transition-transform duration-200 arrow-icon shrink-0"></i>
             </button>
             <div id="menu-usuarios" class="collapse px-1 mt-1 space-y-1 border-l-2 border-primary/20 ml-3.5">
                 {% if user.role == 'ADMIN' or user.is_superuser %}
@@ -127,11 +129,11 @@
         <div class="sidebar-dropdown">
             <button type="button" class="sidebar-dropdown-toggle w-full flex items-center justify-between sidebar-link m3-nav-item px-4 py-3 text-sm font-bold transition-all duration-200 whitespace-nowrap" 
                     data-bs-toggle="collapse" data-bs-target="#menu-configuracion" aria-expanded="false">
-                <span class="flex items-center gap-3 truncate">
-                    <i class="fa-solid fa-sliders text-base"></i>
-                    <span>Configuración del Sistema</span>
+                <span class="flex items-center gap-2.5 min-w-0 flex-1">
+                    <i class="fa-solid fa-sliders text-base shrink-0"></i>
+                    <span class="truncate text-[13px]">Configuración del Sistema</span>
                 </span>
-                <i class="fa-solid fa-chevron-down text-[10px] transition-transform duration-200 arrow-icon"></i>
+                <i class="fa-solid fa-chevron-down text-[10px] transition-transform duration-200 arrow-icon shrink-0"></i>
             </button>
             <div id="menu-configuracion" class="collapse px-1 mt-1 space-y-1 border-l-2 border-primary/20 ml-3.5">
                 <a href="{% url 'editar_reporte_config' %}" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Diseño de Reportes">
@@ -184,7 +186,7 @@
                         <img src="{{ user.persona.foto_perfil.url }}" alt="Foto" class="w-9 h-9 rounded-full object-cover border border-primary/30">
                     {% else %}
                         <div class="w-9 h-9 rounded-full flex items-center justify-center text-white font-bold text-sm bg-primary border-0">
-                            {{ user.email|slice:":1"|upper }}
+                            {% if user.persona %}{{ user.persona.nombres|slice:":1"|upper }}{{ user.persona.apellido_paterno|slice:":1"|upper }}{% else %}{{ user.email|slice:":1"|upper }}{% endif %}
                         </div>
                     {% endif %}
                     <!-- Luz de estado (online) -->

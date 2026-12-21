@@ -283,18 +283,11 @@ input.adaptive-input {
 }
 
 .adaptive-select {
-    appearance: none;
-    -webkit-appearance: none;
-    padding: 0.65rem 2.3rem 0.65rem 0.85rem !important;
+    appearance: auto !important;
+    -webkit-appearance: menulist !important;
+    -moz-appearance: menulist !important;
+    padding: 0.65rem 0.9rem !important;
     font-size: 0.8125rem !important;
-}
-
-.select-chevron {
-    position: absolute;
-    right: 0.85rem;
-    font-size: 0.7rem;
-    color: #64748b;
-    pointer-events: none;
 }
 
 :root:not(.dark) .adaptive-input,
@@ -302,6 +295,7 @@ input.adaptive-input {
     background-color: #ffffff;
     border: 1.5px solid #cbd5e1;
     color: #0f172a;
+    color-scheme: light;
 }
 
 :root:not(.dark) .adaptive-input::placeholder {
@@ -314,6 +308,7 @@ input.adaptive-input {
     background-color: rgba(15, 23, 42, 0.86);
     border: 1.5px solid rgba(148, 163, 184, 0.24);
     color: #f8fafc;
+    color-scheme: dark;
 }
 
 :root.dark .adaptive-input::placeholder {
@@ -424,6 +419,14 @@ input.adaptive-input {
 .login-submit-btn:disabled {
     opacity: 0.78;
     cursor: wait;
+}
+
+/* Desactiva transiciones en el instante del cambio Día/Noche */
+.theme-switching,
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+    transition: none !important;
 }
 
 /* Respeto a usuarios con movimiento reducido */

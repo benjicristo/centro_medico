@@ -18,7 +18,7 @@
         <div class="px-6 py-4 bg-slate-500/5 border-b border-card overflow-x-auto">
             <span class="text-xs font-bold text-muted-custom uppercase tracking-wider block mb-3">Previsualización en tiempo real (Papel A4):</span>
             
-            <div class="p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-inner text-slate-800 dark:text-slate-100" id="report-header-preview" style="font-family: Arial, sans-serif; min-width: 750px;">
+            <div class="p-6 border border-slate-200 rounded-xl shadow-inner" id="report-header-preview" style="font-family: Arial, sans-serif; min-width: 750px; background-color: #ffffff !important; color: #0f172a !important;">
                 <div class="flex items-start justify-between gap-4 border-b pb-4 border-primary transition-colors duration-300" id="preview-header-border">
                     <!-- Left Column: Logo & Main titles -->
                     <div class="flex items-center gap-4">
@@ -26,16 +26,16 @@
                             <img id="preview-logo-img" src="{% if config.centro_medico and config.centro_medico.logo %}{{ config.centro_medico.logo.url }}{% elif clinica_actual and clinica_actual.logo %}{{ clinica_actual.logo.url }}{% endif %}" class="max-h-12 max-w-[100px] object-contain" alt="Logo">
                         </div>
                         <div>
-                            <h1 id="preview-title" class="font-black text-base text-slate-800 dark:text-slate-100 uppercase m-0 tracking-wide">{{ config.titulo|default:"CENTRO MÉDICO" }}</h1>
+                            <h1 id="preview-title" class="font-black text-base uppercase m-0 tracking-wide" style="color: #0f172a !important;">{{ config.titulo|default:"CENTRO MÉDICO" }}</h1>
                             <h2 id="preview-subtitle" class="font-extrabold text-xs text-primary uppercase m-0 mt-0.5 tracking-wide">{{ config.subtitulo }}</h2>
-                            <p id="preview-sede" class="text-[10px] text-slate-500 font-semibold m-0 mt-1.5 {% if not config.mostrar_sede %}hidden{% endif %}">
+                            <p id="preview-sede" class="text-[10px] font-semibold m-0 mt-1.5 {% if not config.mostrar_sede %}hidden{% endif %}" style="color: #475569 !important;">
                                 <i class="fa-solid fa-building mr-1"></i> Establecimiento: <span id="preview-sede-nombre">{% if config.centro_medico %}{{ config.centro_medico.nombre }}{% else %}{{ clinica_actual.nombre }}{% endif %}</span>
                             </p>
                         </div>
                     </div>
                     <!-- Right Column: Meta info -->
-                    <div class="text-right text-[10px] text-slate-500 leading-normal">
-                        <h3 class="font-bold text-slate-800 dark:text-slate-200 m-0 mb-1.5 uppercase tracking-wider text-[11px]">REPORTE OFICIAL DE SISTEMA</h3>
+                    <div class="text-right text-[10px] leading-normal" style="color: #475569 !important;">
+                        <h3 class="font-bold m-0 mb-1.5 uppercase tracking-wider text-[11px]" style="color: #0f172a !important;">REPORTE OFICIAL DE SISTEMA</h3>
                         <p id="preview-fecha" class="m-0 {% if not config.mostrar_fecha %}hidden{% endif %}"><b>Fecha:</b> {{ today_str }}</p>
                         <p id="preview-nit" class="m-0"><b>NIT:</b> <span id="preview-nit-val">{% if config.centro_medico %}{{ config.centro_medico.nit|default:"" }}{% else %}{{ clinica_actual.nit|default:"" }}{% endif %}</span></p>
                         <p id="preview-telefono" class="m-0"><b>Telf:</b> <span id="preview-tel-val">{% if config.centro_medico %}{{ config.centro_medico.telefono|default:"" }}{% else %}{{ clinica_actual.telefono|default:"" }}{% endif %}</span></p>
@@ -149,10 +149,16 @@
             const isChecked = checkUsarColorTema ? checkUsarColorTema.checked : false;
             
             if (isChecked) {
-                if (previewSubtitle) previewSubtitle.className = "font-extrabold text-xs text-primary uppercase m-0 mt-0.5 tracking-wide";
+                if (previewSubtitle) {
+                    previewSubtitle.className = "font-extrabold text-xs text-primary uppercase m-0 mt-0.5 tracking-wide";
+                    previewSubtitle.style.removeProperty("color");
+                }
                 if (previewHeaderBorder) previewHeaderBorder.style.borderColor = "var(--primary, #0f766e)";
             } else {
-                if (previewSubtitle) previewSubtitle.className = "font-extrabold text-xs text-slate-700 dark:text-slate-300 uppercase m-0 mt-0.5 tracking-wide";
+                if (previewSubtitle) {
+                    previewSubtitle.className = "font-extrabold text-xs uppercase m-0 mt-0.5 tracking-wide";
+                    previewSubtitle.style.color = "#334155";
+                }
                 if (previewHeaderBorder) previewHeaderBorder.style.borderColor = "#0f172a";
             }
         };

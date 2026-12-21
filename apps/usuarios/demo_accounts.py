@@ -22,7 +22,7 @@ DEMO_ROLES_CONFIG = [
         'email': 'demo.medico@centroescobar.com',
         'role': CustomUser.Roles.MEDICO,
         'is_staff': False,
-        'nombres': 'Dr. Médico',
+        'nombres': 'Médico',
         'apellido_paterno': 'Demo',
         'numero_documento': '9000002',
     },
@@ -119,6 +119,9 @@ def asegurar_usuarios_demo():
                     centro_medico=sede_objetivo,
                 )
             else:
+                if cfg['email'] == 'demo.medico@centroescobar.com' and user.persona.nombres != cfg['nombres'] and user.persona.nombres == 'Dr. Médico':
+                    user.persona.nombres = cfg['nombres']
+                    user.persona.save(update_fields=['nombres'])
                 if es_super and user.persona.centro_medico_id is not None:
                     user.persona.centro_medico = None
                     user.persona.save(update_fields=['centro_medico'])

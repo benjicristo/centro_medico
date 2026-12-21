@@ -131,6 +131,7 @@ def enviar_ticket_cita_email(request, cita):
             'url_qr': url_verificacion_qr,
         }
 
+        from apps.clinica.helpers import formatear_nombre_doctor
         cuerpo_html = render_to_string('clinica/emails/ticket_cita.html', contexto)
         cuerpo_texto = (
             f"Estimado(a) {nombre_paciente},\n\n"
@@ -138,7 +139,7 @@ def enviar_ticket_cita_email(request, cita):
             f"Detalles de la Cita:\n"
             f"- Código: {cita.codigo_cita}\n"
             f"- Especialidad / Servicio: {cita.tipo_atencion}\n"
-            f"- Médico: Dr. {cita.medico.persona.get_nombre_completo() if hasattr(cita.medico, 'persona') else cita.medico.email}\n"
+            f"- Médico: {formatear_nombre_doctor(cita.medico.persona.get_nombre_completo() if hasattr(cita.medico, 'persona') else cita.medico.email)}\n"
             f"- Consultorio: {cita.consultorio.nombre if cita.consultorio else 'Por asignar'} (Piso {cita.consultorio.piso if cita.consultorio else '-'})\n"
             f"- Fecha: {cita.fecha.strftime('%d/%m/%Y')}\n"
             f"- Hora: {cita.hora_inicio.strftime('%H:%M')} a {cita.hora_fin.strftime('%H:%M')}\n\n"

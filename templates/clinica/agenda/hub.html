@@ -1,12 +1,12 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}Agenda Médica & Emisión de Fichas{% endblock %}
-{% block breadcrumb %}Plantel Médico / Agenda Médica{% endblock %}
+{% block title %}{% if is_paciente %}Mis Citas Médicas{% else %}Agenda Médica & Emisión de Fichas{% endif %}{% endblock %}
+{% block breadcrumb %}{% if is_paciente %}Agenda Médica / Mis Citas{% else %}Agenda Médica / Admisión y Fichas{% endif %}{% endblock %}
 
 {% block hero_icon %}<i class="fa-solid fa-calendar-check"></i>{% endblock %}
-{% block hero_title %}Agenda Médica & Emisión de Fichas{% endblock %}
-{% block hero_subtitle %}Módulo central de atención al paciente, programación de consultas y emisión de turnos.{% endblock %}
+{% block hero_title %}{% if is_paciente %}Mis Citas Médicas{% else %}Agenda Médica & Emisión de Fichas{% endif %}{% endblock %}
+{% block hero_subtitle %}{% if is_paciente %}Reserva citas en línea, consulta tus turnos vigentes y revisa tu historial médico.{% else %}Módulo central de atención al paciente, programación de consultas y emisión de turnos.{% endif %}{% endblock %}
 
 {% block hero_actions %}
 <span class="bg-white/20 backdrop-blur-md border border-white/30 text-white font-black text-xs px-3.5 py-2 rounded-2xl flex items-center gap-1.5 shadow-xs uppercase tracking-wider">
@@ -31,6 +31,28 @@
     }
     .agenda-hub-card:hover .agenda-icon-wrapper {
         transform: scale(1.08);
+    }
+    .btn-reprogramar-hub {
+        background-color: #fef3c7 !important;
+        color: #78350f !important;
+        border: 1px solid #f59e0b !important;
+    }
+    .btn-reprogramar-hub:hover {
+        background-color: #d97706 !important;
+        color: #ffffff !important;
+        border-color: #d97706 !important;
+    }
+    :root[data-mode="dark"] .btn-reprogramar-hub,
+    html.dark .btn-reprogramar-hub {
+        background-color: rgba(245, 158, 11, 0.2) !important;
+        color: #fde68a !important;
+        border: 1px solid rgba(251, 191, 36, 0.55) !important;
+    }
+    :root[data-mode="dark"] .btn-reprogramar-hub:hover,
+    html.dark .btn-reprogramar-hub:hover {
+        background-color: #d97706 !important;
+        color: #ffffff !important;
+        border-color: #d97706 !important;
     }
     .avatar-paciente-hub {
         width: 3rem;
@@ -64,10 +86,10 @@
                 <div class="min-w-0 flex-1 space-y-1">
                     <div class="flex items-center gap-2 flex-wrap">
                         <span class="text-[11px] font-black text-muted-custom uppercase tracking-wider flex items-center gap-1.5">
-                            <i class="fa-solid fa-hospital-user text-primary"></i> Ventanilla de Atención
+                            <i class="fa-solid fa-hospital-user text-primary"></i> {% if is_paciente %}Portal del Paciente{% else %}Ventanilla de Atención{% endif %}
                         </span>
                         <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-primary text-white flex items-center gap-1 shadow-xs">
-                            <i class="fa-solid fa-circle-check text-[9px]"></i> Paciente Activo
+                            <i class="fa-solid fa-circle-check text-[9px]"></i> {% if is_paciente %}Cuenta Activa{% else %}Paciente Activo{% endif %}
                         </span>
                     </div>
                     <h1 class="text-base sm:text-lg md:text-xl font-black text-title-custom m-0 uppercase tracking-tight truncate">
@@ -121,7 +143,7 @@
                        class="btn btn-primary px-5 py-3.5 rounded-2xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 shrink-0 shadow-md min-h-[48px]"
                        title="Ir al Registro de Pacientes del Centro Médico">
                         <i class="fa-solid fa-user-plus text-sm"></i>
-                        <span>+ Registrar Nuevo Paciente</span>
+                        <span>Registrar Nuevo Paciente</span>
                     </a>
                 </div>
 
@@ -276,21 +298,23 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
 
             <!-- 1. Citas Médicas / Emisión de Fichas -->
-            <div class="agenda-hub-card p-5 sm:p-6 rounded-2xl bg-card border border-card shadow-sm flex flex-col items-center text-center justify-between group relative overflow-hidden">
+            <div class="agenda-hub-card h-full p-5 sm:p-6 rounded-2xl bg-card border border-card shadow-sm flex flex-col items-center text-center justify-between group relative overflow-hidden">
                 <div class="w-full">
                     <div class="agenda-icon-wrapper w-24 h-24 rounded-3xl bg-primary-rgba text-primary border border-primary/20 flex items-center justify-center mx-auto mb-5 text-4xl shadow-xs">
                         <i class="fa-solid fa-calendar-plus"></i>
                     </div>
 
                     <span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-primary-rgba text-primary border border-primary/10 mb-2">
-                        Emisión
+                        {% if is_paciente %}Nueva Cita{% else %}Emisión{% endif %}
                     </span>
 
                     <h2 class="text-base md:text-lg font-black text-title-custom mb-1 tracking-tight">
-                        Citas Médicas
+                        {% if is_paciente %}Solicitar Cita{% else %}Citas Médicas{% endif %}
                     </h2>
-                    <p class="text-xs text-muted-custom font-medium mb-6 leading-relaxed">
-                        {% if paciente_seleccionado %}
+                    <p class="text-xs text-muted-custom font-medium mb-6 leading-relaxed min-h-[42px]">
+                        {% if is_paciente %}
+                            Elige Consulta General o una especialidad médica para agendar tu cita.
+                        {% elif paciente_seleccionado %}
                             Emisión de nueva ficha médica para <strong>{{ paciente_seleccionado.nombre_completo }}</strong>.
                         {% else %}
                             Selección de Consulta General o Especialidades Médicas para emitir la ficha.
@@ -300,12 +324,12 @@
 
                 <a href="{% url 'agenda_servicios' %}" class="btn btn-primary w-full py-2.5 rounded-xl text-xs font-black uppercase tracking-wider shadow-sm flex items-center justify-center gap-2">
                     <i class="fa-solid fa-arrow-right"></i>
-                    <span>Ingresar</span>
+                    <span>{% if is_paciente %}Agendar Cita{% else %}Ingresar{% endif %}</span>
                 </a>
             </div>
 
             <!-- 2. Programaciones Realizadas -->
-            <div class="agenda-hub-card p-6 rounded-2xl bg-card border border-card shadow-sm flex flex-col items-center text-center justify-between group relative overflow-hidden">
+            <div class="agenda-hub-card h-full p-5 sm:p-6 rounded-2xl bg-card border border-card shadow-sm flex flex-col items-center text-center justify-between group relative overflow-hidden">
                 {% if total_pendientes > 0 %}
                 <span class="absolute top-3.5 right-3.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-primary text-white shadow-xs flex items-center gap-1">
                     <i class="fa-solid fa-clock text-[9px]"></i> {{ total_pendientes }} activa{{ total_pendientes|pluralize }}
@@ -318,14 +342,16 @@
                     </div>
 
                     <span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/20 mb-2">
-                        Control en Sala
+                        {% if is_paciente %}Mis Turnos{% else %}Control en Sala{% endif %}
                     </span>
 
                     <h2 class="text-base md:text-lg font-black text-title-custom mb-1 tracking-tight">
-                        Programaciones
+                        {% if is_paciente %}Mis Citas Activas{% else %}Programaciones{% endif %}
                     </h2>
-                    <p class="text-xs text-muted-custom font-medium mb-6 leading-relaxed">
-                        {% if paciente_seleccionado %}
+                    <p class="text-xs text-muted-custom font-medium mb-6 leading-relaxed min-h-[42px]">
+                        {% if is_paciente %}
+                            Consulta tus próximas citas vigentes y descarga o imprime tu comprobante QR.
+                        {% elif paciente_seleccionado %}
                             Control de fichas vigentes, reimpresión de ticket y confirmación de asistencia del paciente.
                         {% else %}
                             Control de citas vigentes, confirmación de asistencia y reimpresión de tickets.
@@ -340,21 +366,23 @@
             </div>
 
             <!-- 3. Reprogramación de Citas -->
-            <div class="agenda-hub-card p-6 rounded-2xl bg-card border border-card shadow-sm flex flex-col items-center text-center justify-between group relative overflow-hidden">
+            <div class="agenda-hub-card h-full p-5 sm:p-6 rounded-2xl bg-card border border-card shadow-sm flex flex-col items-center text-center justify-between group relative overflow-hidden">
                 <div class="w-full">
                     <div class="agenda-icon-wrapper w-24 h-24 rounded-3xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center justify-center mx-auto mb-5 text-4xl shadow-xs">
                         <i class="fa-solid fa-arrows-rotate"></i>
                     </div>
 
-                    <span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 mb-2">
-                        Reasignación
+                    <span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 mb-2">
+                        {% if is_paciente %}Cambiar Horario{% else %}Reasignación{% endif %}
                     </span>
 
                     <h2 class="text-base md:text-lg font-black text-title-custom mb-1 tracking-tight">
                         Reprogramación
                     </h2>
-                    <p class="text-xs text-muted-custom font-medium mb-6 leading-relaxed">
-                        {% if paciente_seleccionado %}
+                    <p class="text-xs text-muted-custom font-medium mb-6 leading-relaxed min-h-[42px]">
+                        {% if is_paciente %}
+                            Cambia la fecha o el horario de tus citas programadas según disponibilidad.
+                        {% elif paciente_seleccionado %}
                             Reasignación de fecha u horario para las citas vigentes de este paciente.
                         {% else %}
                             Cambio seguro de fecha u horario para pacientes con citas vigentes.
@@ -362,28 +390,30 @@
                     </p>
                 </div>
 
-                <a href="{% url 'citas_programadas' %}?accion=reprogramar" class="btn btn-outline-warning w-full py-2.5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 text-amber-600 dark:text-amber-400 border-amber-300 dark:border-amber-600/40 hover:bg-amber-600 hover:text-white">
+                <a href="{% url 'citas_programadas' %}?accion=reprogramar" class="btn-reprogramar-hub w-full py-2.5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 no-underline transition-all shadow-2xs">
                     <i class="fa-solid fa-calendar-days"></i>
                     <span>Reprogramar</span>
                 </a>
             </div>
 
             <!-- 4. Historial de Citas -->
-            <div class="agenda-hub-card p-6 rounded-2xl bg-card border border-card shadow-sm flex flex-col items-center text-center justify-between group relative overflow-hidden">
+            <div class="agenda-hub-card h-full p-5 sm:p-6 rounded-2xl bg-card border border-card shadow-sm flex flex-col items-center text-center justify-between group relative overflow-hidden">
                 <div class="w-full">
                     <div class="agenda-icon-wrapper w-24 h-24 rounded-3xl bg-slate-500/10 text-slate-600 dark:text-slate-300 border border-slate-500/20 flex items-center justify-center mx-auto mb-5 text-4xl shadow-xs">
                         <i class="fa-solid fa-clock-rotate-left"></i>
                     </div>
 
                     <span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-slate-500/10 text-subtitle-custom border border-card mb-2">
-                        Auditoría
+                        {% if is_paciente %}Mi Historial{% else %}Auditoría{% endif %}
                     </span>
 
                     <h2 class="text-base md:text-lg font-black text-title-custom mb-1 tracking-tight">
-                        Historial Clínico
+                        {% if is_paciente %}Historial de Citas{% else %}Historial Clínico{% endif %}
                     </h2>
-                    <p class="text-xs text-muted-custom font-medium mb-6 leading-relaxed">
-                        {% if paciente_seleccionado %}
+                    <p class="text-xs text-muted-custom font-medium mb-6 leading-relaxed min-h-[42px]">
+                        {% if is_paciente %}
+                            Revisa tus consultas anteriores concluidas, reprogramaciones o cancelaciones.
+                        {% elif paciente_seleccionado %}
                             Expediente histórico de consultas concluidas, inasistencias y cancelaciones de este paciente.
                         {% else %}
                             Registro histórico de atenciones concluidas, cancelaciones e inasistencias.

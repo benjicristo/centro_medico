@@ -2,5 +2,11 @@ Django>=4.2,<4.3
 PyMySQL
 python-dotenv
 Pillow
+qrcode
 channels>=4.0,<5.0
 daphne>=4.0,<5.0
+scikit-fuzzy
+numpy
+scipy
+networkx
+reportlab

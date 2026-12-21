@@ -162,7 +162,7 @@
     <script src="{% static 'vendor/tailwind/tailwind.min.js' %}"></script>
     
     <!-- CSS del Sistema Modular y Material Design 3 -->
-    <link href="{% static 'css/base.css' %}?v=4.2.0" rel="stylesheet">
+    <link href="{% static 'css/base.css' %}?v=4.4.0" rel="stylesheet">
     <link href="{% static 'css/themes.css' %}?v=3.2.0" rel="stylesheet">
     <link href="{% static 'css/material-m3.css' %}?v=1.5.0" rel="stylesheet">
     <link href="{% static 'vendor/sweetalert2/sweetalert2.min.css' %}" rel="stylesheet">
@@ -284,22 +284,22 @@
                     <div class="hope-welcome-banner relative overflow-hidden rounded-b-[24px] sm:rounded-b-[32px] pt-6 sm:pt-8 pb-14 sm:pb-20 px-4 sm:px-6 md:px-10 text-white shadow-md transition-all duration-300">
                         <div class="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4">
                             {% block banner_content %}
-                            <div class="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                            <div class="flex items-center gap-3.5 sm:gap-4 min-w-0 flex-1">
                                 {% block hero_icon_wrapper %}
                                 <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-white/20 backdrop-blur-md border border-white/30 text-white flex items-center justify-center text-lg sm:text-xl shrink-0 shadow-xs">
                                     {% block hero_icon %}<i class="fa-solid fa-hospital"></i>{% endblock hero_icon %}
                                 </div>
                                 {% endblock hero_icon_wrapper %}
-                                <div class="min-w-0">
-                                    <h1 class="text-xl sm:text-2xl md:text-3xl font-black tracking-tight text-white mb-0.5 sm:mb-1 truncate leading-tight">
+                                <div class="min-w-0 flex-1">
+                                    <h1 class="text-xl sm:text-2xl md:text-3xl font-black tracking-tight text-white mb-0.5 sm:mb-1 break-words leading-snug">
                                         {% block hero_title %}{{ page_title|default:"Centro Médico Escóbar" }}{% endblock hero_title %}
                                     </h1>
-                                    <p class="text-xs sm:text-sm font-medium text-white/80 m-0 truncate">
+                                    <p class="text-xs sm:text-sm font-medium text-white/85 m-0 break-words leading-relaxed">
                                         {% block hero_subtitle %}{{ page_subtitle|default:"Gestión de Salud Integral de Excelencia" }}{% endblock hero_subtitle %}
                                     </p>
                                 </div>
                             </div>
-                            <div class="flex items-center gap-2 sm:gap-3 shrink-0 w-full sm:w-auto justify-start sm:justify-end">
+                            <div class="flex flex-wrap items-center gap-2 sm:gap-3 shrink-0 w-full sm:w-auto justify-start sm:justify-end">
                                 {% block hero_actions %}{% endblock hero_actions %}
                             </div>
                             {% endblock banner_content %}
@@ -329,7 +329,7 @@
     <!-- Scripts Base -->
     <script src="{% static 'vendor/jquery/jquery.min.js' %}"></script>
     <script src="{% static 'vendor/bootstrap/js/bootstrap.bundle.min.js' %}"></script>
-    <script src="{% static 'js/theme-engine.js' %}?v=1.6.0"></script>
+    <script src="{% static 'js/theme-engine.js' %}?v=1.7.0"></script>
     
     <!-- Alertas -->
     <script src="{% static 'vendor/sweetalert2/sweetalert2.all.min.js' %}"></script>

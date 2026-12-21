@@ -152,15 +152,27 @@
         </h3>
 
         <div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            {% if user.role == 'ENFERMERIA' or user.role == 'MEDICO' %}
+            <a href="{% url 'sala_espera' %}" class="p-4 rounded-2xl bg-card border border-card shadow-xs hover:shadow-md hover:border-primary/40 transition-all flex flex-col justify-between group">
+                <div class="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center text-lg mb-3 border border-primary/20 group-hover:scale-105 transition-transform">
+                    <i class="fa-solid fa-tv"></i>
+                </div>
+                <div>
+                    <h4 class="text-xs sm:text-sm font-bold text-title-custom m-0 group-hover:text-primary transition-colors">Sala de Espera</h4>
+                    <p class="text-[11px] text-muted-custom m-0 mt-0.5 line-clamp-1">Tablero de turnos hoy</p>
+                </div>
+            </a>
+            {% else %}
             <a href="{% url 'agenda_hub' %}" class="p-4 rounded-2xl bg-card border border-card shadow-xs hover:shadow-md hover:border-primary/40 transition-all flex flex-col justify-between group">
                 <div class="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center text-lg mb-3 border border-primary/20 group-hover:scale-105 transition-transform">
                     <i class="fa-solid fa-calendar-check"></i>
                 </div>
                 <div>
-                    <h4 class="text-xs sm:text-sm font-bold text-title-custom m-0 group-hover:text-primary transition-colors">Agenda Médica</h4>
-                    <p class="text-[11px] text-muted-custom m-0 mt-0.5 line-clamp-1">Citas y turnos</p>
+                    <h4 class="text-xs sm:text-sm font-bold text-title-custom m-0 group-hover:text-primary transition-colors">{% if user.role == 'PACIENTE' %}Mis Citas{% else %}Agenda Médica{% endif %}</h4>
+                    <p class="text-[11px] text-muted-custom m-0 mt-0.5 line-clamp-1">{% if user.role == 'PACIENTE' %}Reservas y turnos{% else %}Citas y turnos{% endif %}</p>
                 </div>
             </a>
+            {% endif %}
 
             {% if user.role == 'ADMIN' or user.role == 'RECEPCIONISTA' or user.is_superuser %}
             <a href="{% url 'gestion_pacientes' %}" class="p-4 rounded-2xl bg-card border border-card shadow-xs hover:shadow-md hover:border-primary/40 transition-all flex flex-col justify-between group">
