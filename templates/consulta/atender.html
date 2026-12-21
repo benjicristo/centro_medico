@@ -1,0 +1,392 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Atención Clínica · Ficha #{{ cita.numero_ficha|stringformat:"02d" }}{% endblock %}
+{% block breadcrumb %}Agenda Médica / Consulta Externa / Ficha #{{ cita.numero_ficha|stringformat:"02d" }}{% endblock %}
+
+{% block hero_icon %}<i class="fa-solid fa-file-medical"></i>{% endblock %}
+{% block hero_title %}Atención Clínica · Ficha #{{ cita.numero_ficha|stringformat:"02d" }}{% endblock %}
+{% block hero_subtitle %}{{ paciente_persona.get_nombre_completo|default:cita.paciente.email }} · {{ servicio }} · {{ medico_nombre }}{% endblock %}
+
+{% block hero_actions %}
+<a href="{% url 'consola_consulta' %}" class="btn bg-white/20 hover:bg-white/30 backdrop-blur-md border border-white/30 text-white font-black py-2 px-3.5 rounded-2xl text-xs uppercase tracking-wider flex items-center gap-2 shadow-xs transition-all min-h-[38px] no-underline">
+    <i class="fa-solid fa-arrow-left"></i>
+    <span>Volver a Cola</span>
+</a>
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/consulta.css' %}?v=1.0.0">
+{% endblock %}
+
+{% block content %}
+<div id="consulta-atencion-app"
+     class="max-w-7xl mx-auto space-y-5"
+     data-api-guardar="{% url 'api_guardar_consulta' cita.codigo_cita %}"
+     data-solo-lectura="{% if solo_lectura %}1{% else %}0{% endif %}">
+    {% csrf_token %}
+
+    <!-- Cabecera del paciente -->
+    <div class="p-5 sm:p-6 rounded-[28px] bg-card border border-card shadow-lg flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="flex items-start gap-4 min-w-0">
+            <div class="w-14 h-14 rounded-2xl bg-primary-rgba text-primary font-black text-xl flex items-center justify-center shrink-0 border border-primary/20">
+                {{ paciente_persona.nombres|default:cita.paciente.email|slice:":1"|upper }}
+            </div>
+            <div class="min-w-0 space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                    <h2 class="text-lg sm:text-xl font-black text-title-custom m-0 truncate">
+                        {{ paciente_persona.get_nombre_completo|default:cita.paciente.email }}
+                    </h2>
+                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase {% if solo_lectura %}consulta-badge-normal{% else %}consulta-badge-atencion{% endif %}">
+                        {{ cita.get_estado_display }}
+                    </span>
+                    {% if consulta and consulta.es_borrador %}
+                        <span class="consulta-badge-preferente px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase">Borrador</span>
+                    {% endif %}
+                    {% if pase_directo %}
+                        <span class="consulta-badge-pad px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase">Pase directo (sin triaje)</span>
+                    {% endif %}
+                </div>
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-custom font-medium">
+                    <span><i class="fa-regular fa-id-card text-primary mr-1"></i>{{ paciente_persona.get_documento_formateado|default:"Sin documento" }}</span>
+                    {% if paciente_edad != None %}
+                        <span><i class="fa-solid fa-cake-candles text-primary mr-1"></i>{{ paciente_edad }} años</span>
+                    {% endif %}
+                    <span><i class="fa-solid fa-hashtag text-primary mr-1"></i>{{ cita.codigo_cita }}</span>
+                    <span><i class="fa-solid fa-door-open text-primary mr-1"></i>{{ cita.consultorio.nombre|default:"Consultorio General" }}</span>
+                    <span><i class="fa-regular fa-calendar text-primary mr-1"></i>{{ cita.fecha|date:"d/m/Y" }} · {{ cita.hora_inicio|time:"H:i" }}</span>
+                </div>
+            </div>
+        </div>
+
+        <div id="contenedor-btn-pdf" class="flex items-center gap-2 shrink-0">
+            {% if receta %}
+                <a href="{% url 'receta_pdf' receta.codigo_receta %}" target="_blank" class="btn btn-outline-primary px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-2 no-underline">
+                    <i class="fa-solid fa-file-pdf"></i>
+                    <span>Receta PDF</span>
+                </a>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Layout de 2 columnas -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+
+        <!-- Columna izquierda: Signos vitales + Nota clínica + Receta -->
+        <div class="xl:col-span-8 space-y-5">
+
+            <!-- Resumen de Triaje (8 métricas) -->
+            <div class="p-5 sm:p-6 rounded-[28px] bg-card border border-card shadow-lg space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="text-sm font-black uppercase tracking-wider text-title-custom m-0 flex items-center gap-2">
+                        <i class="fa-solid fa-heart-pulse text-primary"></i>
+                        <span>Constantes Vitales de Triaje</span>
+                    </h3>
+                    {% if triaje %}
+                        <div class="flex flex-wrap items-center gap-2">
+                            {% if triaje.nivel_prioridad == 'URGENTE' %}
+                                <span class="consulta-badge-urgente px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase">Urgente{% if triaje.puntaje_difuso != None %} · z* {{ triaje.puntaje_difuso }}{% endif %}</span>
+                            {% elif triaje.nivel_prioridad == 'PREFERENTE' %}
+                                <span class="consulta-badge-preferente px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase">Preferente{% if triaje.puntaje_difuso != None %} · z* {{ triaje.puntaje_difuso }}{% endif %}</span>
+                            {% else %}
+                                <span class="consulta-badge-normal px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase">Normal{% if triaje.puntaje_difuso != None %} · z* {{ triaje.puntaje_difuso }}{% endif %}</span>
+                            {% endif %}
+                            {% if triaje.alerta_diastolica %}
+                                <span class="consulta-badge-pad px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase">Alerta PAD</span>
+                            {% endif %}
+                            {% if triaje.prioridad_manual %}
+                                <span class="consulta-badge-atencion px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase">Ajuste Manual</span>
+                            {% endif %}
+                        </div>
+                    {% else %}
+                        <span class="consulta-badge-sin-triaje px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase">Sin registro de triaje</span>
+                    {% endif %}
+                </div>
+
+                {% if triaje %}
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div class="p-3 rounded-2xl border border-card bg-main/50">
+                            <span class="text-[10px] font-bold uppercase text-muted-custom block">Presión Arterial</span>
+                            <span class="text-base font-black text-title-custom consulta-num-tabular">{{ triaje.presion_sistolica }}/{{ triaje.presion_diastolica }} <small class="text-[10px] font-semibold text-muted-custom">mmHg</small></span>
+                        </div>
+                        <div class="p-3 rounded-2xl border border-card bg-main/50">
+                            <span class="text-[10px] font-bold uppercase text-muted-custom block">Frec. Cardíaca</span>
+                            <span class="text-base font-black text-title-custom consulta-num-tabular">{{ triaje.frecuencia_cardiaca }} <small class="text-[10px] font-semibold text-muted-custom">lpm</small></span>
+                        </div>
+                        <div class="p-3 rounded-2xl border border-card bg-main/50">
+                            <span class="text-[10px] font-bold uppercase text-muted-custom block">Frec. Respiratoria</span>
+                            <span class="text-base font-black text-title-custom consulta-num-tabular">{{ triaje.frecuencia_respiratoria }} <small class="text-[10px] font-semibold text-muted-custom">rpm</small></span>
+                        </div>
+                        <div class="p-3 rounded-2xl border border-card bg-main/50">
+                            <span class="text-[10px] font-bold uppercase text-muted-custom block">Temperatura</span>
+                            <span class="text-base font-black text-title-custom consulta-num-tabular">{{ triaje.temperatura }} <small class="text-[10px] font-semibold text-muted-custom">°C</small></span>
+                        </div>
+                        <div class="p-3 rounded-2xl border border-card bg-main/50">
+                            <span class="text-[10px] font-bold uppercase text-muted-custom block">SpO2 (El Alto)</span>
+                            <span class="text-base font-black text-title-custom consulta-num-tabular">{{ triaje.saturacion_oxigeno }} <small class="text-[10px] font-semibold text-muted-custom">%</small></span>
+                        </div>
+                        <div class="p-3 rounded-2xl border border-card bg-main/50">
+                            <span class="text-[10px] font-bold uppercase text-muted-custom block">Peso</span>
+                            <span class="text-base font-black text-title-custom consulta-num-tabular">{% if triaje.peso_kg %}{{ triaje.peso_kg }} <small class="text-[10px] font-semibold text-muted-custom">kg</small>{% else %}—{% endif %}</span>
+                        </div>
+                        <div class="p-3 rounded-2xl border border-card bg-main/50">
+                            <span class="text-[10px] font-bold uppercase text-muted-custom block">Talla</span>
+                            <span class="text-base font-black text-title-custom consulta-num-tabular">{% if triaje.talla_cm %}{{ triaje.talla_cm }} <small class="text-[10px] font-semibold text-muted-custom">cm</small>{% else %}—{% endif %}</span>
+                        </div>
+                        <div class="p-3 rounded-2xl border border-card bg-main/50">
+                            <span class="text-[10px] font-bold uppercase text-muted-custom block">IMC</span>
+                            <span class="text-base font-black text-title-custom consulta-num-tabular">{% if triaje.imc %}{{ triaje.imc }} <small class="text-[10px] font-semibold text-muted-custom">kg/m²</small>{% else %}—{% endif %}</span>
+                        </div>
+                    </div>
+                    {% if triaje.observaciones or triaje.motivo_ajuste_manual %}
+                        <div class="p-3 rounded-2xl border border-card bg-main/40 text-xs text-subtitle-custom space-y-1">
+                            {% if triaje.motivo_ajuste_manual %}
+                                <p class="m-0"><strong>Justificación de prioridad manual:</strong> {{ triaje.motivo_ajuste_manual }}</p>
+                            {% endif %}
+                            {% if triaje.observaciones %}
+                                <p class="m-0"><strong>Nota de Enfermería:</strong> {{ triaje.observaciones }}</p>
+                            {% endif %}
+                        </div>
+                    {% endif %}
+                {% else %}
+                    <p class="text-xs text-muted-custom m-0">
+                        Este paciente ingresó sin evaluación previa de triaje en Enfermería. Registre los hallazgos clínicos pertinentes en el examen físico.
+                    </p>
+                {% endif %}
+            </div>
+
+            <!-- Nota clínica -->
+            <div class="p-6 md:p-8 rounded-[28px] bg-card border border-card shadow-lg space-y-5">
+                <h3 class="text-base font-black text-title-custom m-0 flex items-center gap-2 border-b border-card pb-3">
+                    <i class="fa-solid fa-notes-medical text-primary"></i>
+                    <span>Evaluación Clínica Ambulatoria</span>
+                </h3>
+
+                <div class="space-y-4">
+                    <div>
+                        <label for="campo-motivo" class="text-xs font-bold uppercase tracking-wider text-subtitle-custom block mb-1.5">
+                            Motivo de Consulta <span class="text-rose-500">*</span>
+                        </label>
+                        <textarea id="campo-motivo" rows="2" {% if solo_lectura %}readonly{% endif %}
+                                  class="consulta-campo-input w-full px-3.5 py-2.5 rounded-xl text-sm"
+                                  placeholder="Ej. Cefalea pulsátil y alza térmica de 2 días de evolución...">{{ consulta.motivo_consulta|default:cita.motivo_consulta|default:"" }}</textarea>
+                    </div>
+
+                    <div class="space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <label for="campo-anamnesis" class="text-xs font-bold uppercase tracking-wider text-subtitle-custom m-0">
+                                Enfermedad Actual / Anamnesis
+                            </label>
+                            <span class="text-[10px] font-semibold text-muted-custom">Clic en un síntoma para añadirlo rápido</span>
+                        </div>
+                        {% if not solo_lectura %}
+                        <div class="flex flex-wrap gap-1.5">
+                            {% for s in sintomas_chips %}
+                                <button type="button" class="sintoma-chip px-2.5 py-1 rounded-full text-[11px] font-semibold" data-sintoma="{{ s }}">
+                                    + {{ s }}
+                                </button>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                        <textarea id="campo-anamnesis" rows="3" {% if solo_lectura %}readonly{% endif %}
+                                  class="consulta-campo-input w-full px-3.5 py-2.5 rounded-xl text-sm"
+                                  placeholder="Relato cronológico de síntomas, factores agravantes, medicación previa...">{{ consulta.anamnesis|default:"" }}</textarea>
+                    </div>
+
+                    <!-- Escala EVA 1-10 -->
+                    <div class="p-4 rounded-2xl border border-card bg-main/40 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-bold uppercase tracking-wider text-subtitle-custom">Escala de Dolor (EVA 1–10)</span>
+                                <span id="eva-valor-badge" class="consulta-badge-sin-triaje px-2.5 py-0.5 rounded-full text-[11px] font-bold consulta-num-tabular">Sin evaluar</span>
+                            </div>
+                            {% if not solo_lectura %}
+                            <button type="button" id="btn-eva-limpiar" class="text-[11px] font-bold text-muted-custom hover:text-primary border-0 bg-transparent cursor-pointer">
+                                Limpiar
+                            </button>
+                            {% endif %}
+                        </div>
+                        <input type="hidden" id="campo-eva" value="{{ consulta.escala_dolor_eva|default:'' }}">
+                        <input type="range" id="eva-range" min="1" max="10" step="1"
+                               value="{{ consulta.escala_dolor_eva|default:'1' }}"
+                               {% if solo_lectura %}disabled{% endif %}
+                               class="w-full eva-range">
+                        <div class="grid grid-cols-5 sm:grid-cols-10 gap-1.5">
+                            {% for n in "123456789" %}
+                                <button type="button" class="eva-btn py-1.5 rounded-xl text-xs font-black consulta-num-tabular" data-eva="{{ n }}" {% if solo_lectura %}disabled{% endif %}>{{ n }}</button>
+                            {% endfor %}
+                            <button type="button" class="eva-btn py-1.5 rounded-xl text-xs font-black consulta-num-tabular" data-eva="10" {% if solo_lectura %}disabled{% endif %}>10</button>
+                        </div>
+                        <div class="flex items-center justify-between text-[10px] font-semibold text-muted-custom">
+                            <span>1–3: Leve</span>
+                            <span>4–6: Moderado</span>
+                            <span>7–10: Severo</span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="campo-examen" class="text-xs font-bold uppercase tracking-wider text-subtitle-custom block mb-1.5">
+                            Examen Físico
+                        </label>
+                        <textarea id="campo-examen" rows="3" {% if solo_lectura %}readonly{% endif %}
+                                  class="consulta-campo-input w-full px-3.5 py-2.5 rounded-xl text-sm"
+                                  placeholder="Estado general, cardiopulmonar, abdominal, neurológico...">{{ consulta.examen_fisico|default:"" }}</textarea>
+                    </div>
+
+                    <div>
+                        <label for="campo-diagnostico" class="text-xs font-bold uppercase tracking-wider text-subtitle-custom block mb-1.5">
+                            Diagnóstico Clínico <span class="text-rose-500">*</span>
+                        </label>
+                        <textarea id="campo-diagnostico" rows="2" {% if solo_lectura %}readonly{% endif %}
+                                  class="consulta-campo-input w-full px-3.5 py-2.5 rounded-xl text-sm font-semibold"
+                                  placeholder="Ej. Faringoamigdalitis aguda viral...">{{ consulta.diagnostico|default:"" }}</textarea>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label for="campo-indicaciones" class="text-xs font-bold uppercase tracking-wider text-subtitle-custom block mb-1.5">
+                                Indicaciones y Plan de Manejo
+                            </label>
+                            <textarea id="campo-indicaciones" rows="3" {% if solo_lectura %}readonly{% endif %}
+                                      class="consulta-campo-input w-full px-3.5 py-2.5 rounded-xl text-sm"
+                                      placeholder="Reposo, hidratación, signos de alarma, control...">{{ consulta.indicaciones|default:"" }}</textarea>
+                        </div>
+                        <div>
+                            <label for="campo-observaciones" class="text-xs font-bold uppercase tracking-wider text-subtitle-custom block mb-1.5">
+                                Observaciones Internas
+                            </label>
+                            <textarea id="campo-observaciones" rows="3" {% if solo_lectura %}readonly{% endif %}
+                                      class="consulta-campo-input w-full px-3.5 py-2.5 rounded-xl text-sm"
+                                      placeholder="Notas de seguimiento o referencia...">{{ consulta.observaciones|default:"" }}</textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Receta Digital -->
+            <div class="p-6 md:p-8 rounded-[28px] bg-card border border-card shadow-lg space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-card pb-3">
+                    <div>
+                        <h3 class="text-base font-black text-title-custom m-0 flex items-center gap-2">
+                            <i class="fa-solid fa-prescription text-primary"></i>
+                            <span>Prescripción Médica (Receta Digital PDF)</span>
+                        </h3>
+                        <p class="text-xs text-muted-custom m-0 mt-0.5">
+                            {% if receta %}Código actual: <strong class="text-primary font-mono">{{ receta.codigo_receta }}</strong>{% else %}Se generará automáticamente el código único al guardar con medicamentos o indicaciones.{% endif %}
+                        </p>
+                    </div>
+                    {% if not solo_lectura %}
+                    <button type="button" id="btn-agregar-medicamento" class="btn btn-outline-primary px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>Agregar Medicamento</span>
+                    </button>
+                    {% endif %}
+                </div>
+
+                <div id="receta-medicamentos-lista" class="space-y-3"></div>
+                <p id="receta-vacio-msg" class="text-xs text-muted-custom text-center py-4 rounded-2xl border border-dashed border-card m-0">
+                    No se agregaron medicamentos. Puede emitir solo indicaciones generales o pulsar <strong>+ Agregar Medicamento</strong>.
+                </p>
+
+                <div>
+                    <label for="campo-indicaciones-receta" class="text-xs font-bold uppercase tracking-wider text-subtitle-custom block mb-1.5">
+                        Indicaciones Generales para la Receta PDF
+                    </label>
+                    <textarea id="campo-indicaciones-receta" rows="2" {% if solo_lectura %}readonly{% endif %}
+                              class="consulta-campo-input w-full px-3.5 py-2.5 rounded-xl text-sm"
+                              placeholder="Ej. Tomar medicamentos con alimentos. Volver en caso de fiebre persistente...">{{ receta.indicaciones_generales|default:"" }}</textarea>
+                </div>
+
+                {% if not solo_lectura %}
+                <div class="pt-3 border-t border-card flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3">
+                    <button type="button" id="btn-guardar-borrador" class="btn btn-outline-secondary px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-floppy-disk"></i>
+                        <span>Guardar Borrador</span>
+                    </button>
+                    <button type="button" id="btn-finalizar-consulta" class="btn btn-primary px-6 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 shadow-sm cursor-pointer">
+                        <i class="fa-solid fa-check-double"></i>
+                        <span>Finalizar Atención</span>
+                    </button>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Columna derecha: Línea de tiempo de consultas previas -->
+        <div class="xl:col-span-4 space-y-5">
+            <div class="p-6 rounded-[28px] bg-card border border-card shadow-lg space-y-4">
+                <div class="flex items-center justify-between border-b border-card pb-3">
+                    <h3 class="text-sm font-black uppercase tracking-wider text-title-custom m-0 flex items-center gap-2">
+                        <i class="fa-solid fa-clock-rotate-left text-primary"></i>
+                        <span>Historial del Paciente</span>
+                    </h3>
+                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-primary-rgba text-primary consulta-num-tabular">
+                        {{ historial_cronologico|length }}
+                    </span>
+                </div>
+
+                {% if historial_cronologico %}
+                    <div class="consulta-timeline space-y-4">
+                        {% for h in historial_cronologico %}
+                        <div class="consulta-timeline-item">
+                            <span class="consulta-timeline-dot"></span>
+                            <div class="p-3.5 rounded-2xl border border-card bg-main/40 space-y-1.5">
+                                <div class="flex items-center justify-between gap-2 text-[11px]">
+                                    <span class="font-black text-primary consulta-num-tabular">{{ h.fecha }} · {{ h.hora }}</span>
+                                    <span class="text-muted-custom font-semibold truncate">{{ h.servicio }}</span>
+                                </div>
+                                <p class="text-xs font-bold text-title-custom m-0 line-clamp-2">{{ h.diagnostico|default:"Sin diagnóstico" }}</p>
+                                <p class="text-[11px] text-muted-custom m-0 truncate">{{ h.medico }}</p>
+                                <div class="flex flex-wrap items-center gap-2 pt-1">
+                                    <button type="button" class="btn-ver-historial-item text-[11px] font-bold text-primary hover:underline border-0 bg-transparent p-0 cursor-pointer" data-id="{{ h.id }}">
+                                        <i class="fa-solid fa-eye mr-1"></i> Ver detalle
+                                    </button>
+                                    {% if h.url_receta_pdf %}
+                                    <a href="{{ h.url_receta_pdf }}" target="_blank" class="text-[11px] font-bold text-subtitle-custom hover:text-primary no-underline">
+                                        <i class="fa-solid fa-file-pdf mr-1"></i> Receta PDF
+                                    </a>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="p-6 rounded-2xl border border-dashed border-card text-center space-y-1.5">
+                        <i class="fa-regular fa-folder-open text-2xl text-muted-custom"></i>
+                        <p class="text-xs font-bold text-title-custom m-0">Sin consultas previas finalizadas</p>
+                        <p class="text-[11px] text-muted-custom m-0">Las próximas atenciones aparecerán en esta línea de tiempo.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal de detalle histórico -->
+<div id="modal-detalle-historial" class="hidden fixed inset-0 z-[1050] items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+    <div class="w-full max-w-xl rounded-[28px] bg-card border border-card shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+        <div class="px-6 py-4 border-b border-card flex items-center justify-between gap-3">
+            <h4 id="modal-detalle-historial-titulo" class="text-base font-black text-title-custom m-0">Detalle de Consulta</h4>
+            <button type="button" data-close-hist-modal class="w-8 h-8 rounded-xl border border-card bg-main/60 text-subtitle-custom hover:text-primary flex items-center justify-center cursor-pointer">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <div id="modal-detalle-historial-body" class="px-6 py-5 overflow-y-auto flex-1"></div>
+        <div class="px-6 py-4 border-t border-card flex items-center justify-end gap-2">
+            <a id="modal-detalle-historial-pdf" href="#" target="_blank" class="hidden btn btn-outline-primary px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 no-underline">
+                <i class="fa-solid fa-file-pdf"></i>
+                <span>Receta PDF</span>
+            </a>
+            <button type="button" data-close-hist-modal class="btn btn-primary px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer">Cerrar</button>
+        </div>
+    </div>
+</div>
+
+<script id="receta-initial-data" type="application/json">{{ detalles_iniciales_json|safe }}</script>
+<script id="historial-initial-data" type="application/json">{{ historial_cronologico_json|safe }}</script>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/consulta_atencion.js' %}?v=1.0.0"></script>
+{% endblock %}

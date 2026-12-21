@@ -164,6 +164,18 @@
             </a>
             {% endif %}
 
+            {% if user.role == 'MEDICO' or user.role == 'ADMIN' or user.is_superuser %}
+            <a href="{% url 'consola_consulta' %}" class="p-4 rounded-2xl bg-card border border-card shadow-xs hover:shadow-md hover:border-primary/40 transition-all flex flex-col justify-between group">
+                <div class="w-10 h-10 rounded-xl bg-primary-rgba text-primary flex items-center justify-center text-lg mb-3 border border-primary/20 group-hover:scale-105 transition-transform">
+                    <i class="fa-solid fa-user-doctor"></i>
+                </div>
+                <div>
+                    <h4 class="text-xs sm:text-sm font-bold text-title-custom m-0 group-hover:text-primary transition-colors">Consulta Externa</h4>
+                    <p class="text-[11px] text-muted-custom m-0 mt-0.5 line-clamp-1">Atención y receta digital</p>
+                </div>
+            </a>
+            {% endif %}
+
             {% if user.role == 'ENFERMERIA' or user.role == 'MEDICO' %}
             <a href="{% url 'sala_espera' %}" class="p-4 rounded-2xl bg-card border border-card shadow-xs hover:shadow-md hover:border-primary/40 transition-all flex flex-col justify-between group">
                 <div class="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center text-lg mb-3 border border-primary/20 group-hover:scale-105 transition-transform">

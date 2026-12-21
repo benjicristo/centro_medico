@@ -252,6 +252,50 @@ def notificar_paciente_llamado(cita):
     )
 
 
+def notificar_consulta_finalizada(cita, receta=None):
+    """Notifica al paciente cuando su consulta médica concluye y enlaza su receta digital PDF si existe."""
+    if not cita or not cita.paciente_id:
+        return
+
+    ahora = timezone.now()
+    NotificacionUsuario.objects.filter(
+        user=cita.paciente,
+        codigo_referencia__in=[
+            f"REM-HOY-{cita.codigo_cita}",
+            f"REM-MANANA-{cita.codigo_cita}",
+            f"ATRASO-{cita.codigo_cita}",
+            f"TRIAJE-PAC-{cita.codigo_cita}",
+            f"SALA-PAC-{cita.codigo_cita}",
+        ],
+        leida=False,
+    ).update(leida=True, fecha_lectura=ahora)
+
+    medico_nombre = _nombre_corto(cita.medico)
+    if receta and getattr(receta, 'codigo_receta', None):
+        url_destino = reverse('receta_pdf', kwargs={'codigo_receta': receta.codigo_receta})
+        titulo = f"Consulta finalizada · Receta Digital disponible (#{cita.numero_ficha:02d})"
+        mensaje = (
+            f"Su consulta con Dr(a). {medico_nombre} ({cita.codigo_cita}) ha finalizado. "
+            f"Puede descargar su Receta Digital ({receta.codigo_receta}) en PDF desde aquí o en su historial."
+        )
+    else:
+        url_destino = reverse('citas_historial')
+        titulo = f"Consulta médica finalizada (#{cita.numero_ficha:02d})"
+        mensaje = (
+            f"Su consulta con Dr(a). {medico_nombre} ({cita.codigo_cita}) fue registrada como atendida. "
+            f"Puede revisarla en su historial de citas."
+        )
+
+    crear_notificacion(
+        user=cita.paciente,
+        tipo=NotificacionUsuario.Tipos.CITA,
+        titulo=titulo,
+        mensaje=mensaje,
+        url_accion=url_destino,
+        codigo_referencia=f"CONS-FIN-{cita.codigo_cita}",
+    )
+
+
 def _registrar_aviso_inasistencia(cita, ahora, expira_en=None):
     """Cierra recordatorios/avisos de atraso previos y genera el aviso de cita expirada/inasistencia."""
     hora_str = cita.hora_inicio.strftime('%H:%M')

@@ -1728,7 +1728,13 @@ def citas_programadas(request):
         sede=sede_actual if not (is_paciente or rol == CustomUser.Roles.MEDICO) else None,
     )
 
-    base_qs = CitaMedica.objects.select_related('paciente__persona', 'medico__persona', 'consultorio__centro_medico', 'centro_medico').filter(
+    base_qs = CitaMedica.objects.select_related(
+        'paciente__persona',
+        'medico__persona',
+        'consultorio__centro_medico',
+        'centro_medico',
+        'consulta_medica__receta_digital',
+    ).filter(
         estado__in=[CitaMedica.Estados.PROGRAMADA, CitaMedica.Estados.EN_ESPERA_TRIAJE, CitaMedica.Estados.EN_ESPERA]
     )
     if sede_actual and not is_paciente:
@@ -1845,7 +1851,13 @@ def citas_historial(request):
         sede=sede_actual if not (is_paciente or rol == CustomUser.Roles.MEDICO) else None,
     )
 
-    base_qs = CitaMedica.objects.select_related('paciente__persona', 'medico__persona', 'consultorio__centro_medico', 'centro_medico').filter(
+    base_qs = CitaMedica.objects.select_related(
+        'paciente__persona',
+        'medico__persona',
+        'consultorio__centro_medico',
+        'centro_medico',
+        'consulta_medica__receta_digital',
+    ).filter(
         estado__in=[
             CitaMedica.Estados.ATENDIDA,
             CitaMedica.Estados.CANCELADA,

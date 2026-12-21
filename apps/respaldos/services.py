@@ -13,6 +13,7 @@ from apps.clinica.models import (
     HorarioMedico, HorarioNoDisponible, CitaMedica
 )
 from apps.triaje.models import RegistroTriaje
+from apps.consulta.models import ConsultaMedica, RecetaDigital, DetalleReceta
 from apps.auditoria.models import LogAuditoria
 
 # Elemento de control que se antepone a cada exportación para identificar su alcance.
@@ -28,7 +29,7 @@ MODELOS_FULL = [
     TipoConsultorio, Consultorio, Especialidad,
     CustomUser, Persona, ContactoEmergencia,
     MedicoEspecialidad, HorarioMedico, HorarioNoDisponible,
-    CitaMedica, RegistroTriaje,
+    CitaMedica, RegistroTriaje, ConsultaMedica, RecetaDigital, DetalleReceta,
 ]
 
 MODELOS_POR_ALCANCE = {
@@ -50,6 +51,9 @@ MODEL_PRIORITY = {m._meta.label_lower: i for i, m in enumerate(MODELOS_FULL, sta
 
 # Prioridad de eliminación (Hijo -> Padre) para vaciar tablas sin disparar ProtectedError
 DELETE_PRIORITY = {
+    'consulta.detallereceta': -3,
+    'consulta.recetadigital': -2,
+    'consulta.consultamedica': -1,
     'triaje.registrotriaje': 0,
     'clinica.citamedica': 1,
     'clinica.medicoespecialidad': 2,

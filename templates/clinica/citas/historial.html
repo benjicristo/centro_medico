@@ -311,9 +311,16 @@
                                 </td>
                                 <td class="py-3 px-4">
                                     {% if c.estado == 'ATENDIDA' %}
-                                        <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 inline-flex items-center gap-1 whitespace-nowrap">
-                                            <i class="fa-solid fa-circle-check text-[9px]"></i> Atendida
-                                        </span>
+                                        <div class="flex flex-col items-start gap-1">
+                                            <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 inline-flex items-center gap-1 whitespace-nowrap">
+                                                <i class="fa-solid fa-circle-check text-[9px]"></i> Atendida
+                                            </span>
+                                            {% if c.consulta_medica and c.consulta_medica.diagnostico %}
+                                            <span class="text-[11px] text-subtitle-custom font-medium leading-snug max-w-[220px] truncate" title="{{ c.consulta_medica.diagnostico }}">
+                                                Dx: {{ c.consulta_medica.diagnostico|truncatechars:48 }}
+                                            </span>
+                                            {% endif %}
+                                        </div>
                                     {% elif c.estado == 'CANCELADA' %}
                                         <div class="flex flex-col items-start gap-1">
                                             <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 inline-flex items-center gap-1 whitespace-nowrap">
@@ -355,6 +362,14 @@
                                 </td>
                                 <td class="py-3 px-4 text-right whitespace-nowrap">
                                     <div class="inline-flex items-center justify-end gap-1.5">
+                                        {% if c.estado == 'ATENDIDA' and c.consulta_medica and c.consulta_medica.receta_digital %}
+                                        <a href="{% url 'receta_pdf' c.consulta_medica.receta_digital.codigo_receta %}" target="_blank"
+                                           class="btn btn-sm btn-outline-primary px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5"
+                                           title="Descargar Receta Digital PDF">
+                                            <i class="fa-solid fa-file-pdf"></i>
+                                            <span>Receta PDF</span>
+                                        </a>
+                                        {% endif %}
                                         {% if c.estado == 'NO_ASISTIO' and is_paciente or c.estado == 'NO_ASISTIO' and is_admin_recep %}
                                         <a href="{% url 'agenda_reserva_default' %}?medico_id={{ c.medico_id }}&reprogramar={{ c.codigo_cita }}&paciente_id={{ c.paciente_id }}"
                                            class="btn btn-sm btn-outline-warning px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 text-amber-600 dark:text-amber-400 hover:text-white hover:bg-amber-600 border-amber-300 dark:border-amber-600/40"
@@ -434,6 +449,13 @@
                                 </span>
                             </div>
 
+                            {% if c.estado == 'ATENDIDA' and c.consulta_medica and c.consulta_medica.diagnostico %}
+                            <div class="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[11px]">
+                                <span class="font-bold block text-[10px] uppercase">Diagnóstico:</span>
+                                {{ c.consulta_medica.diagnostico|truncatechars:110 }}
+                            </div>
+                            {% endif %}
+
                             {% if c.motivo_cancelacion %}
                             <div class="p-2 rounded-xl {% if c.estado == 'REPROGRAMADA' %}bg-sky-500/10 border border-sky-500/20 text-sky-700 dark:text-sky-300{% elif c.estado == 'NO_ASISTIO' %}bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-300{% else %}bg-rose-500/10 border border-rose-500/20 text-rose-700 dark:text-rose-300{% endif %} text-[11px]">
                                 <span class="font-bold block text-[10px] uppercase">{% if c.estado == 'REPROGRAMADA' %}Detalle de Reprogramación:{% elif c.estado == 'NO_ASISTIO' %}Detalle de Inasistencia:{% else %}Motivo de Cancelación:{% endif %}</span>
@@ -443,7 +465,14 @@
                         </div>
                     </div>
 
-                    <div class="pt-3 border-t border-card flex items-center gap-2">
+                    <div class="pt-3 border-t border-card flex flex-wrap items-center gap-2">
+                        {% if c.estado == 'ATENDIDA' and c.consulta_medica and c.consulta_medica.receta_digital %}
+                        <a href="{% url 'receta_pdf' c.consulta_medica.receta_digital.codigo_receta %}" target="_blank"
+                           class="flex-1 btn btn-sm btn-outline-primary py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 min-h-[38px]">
+                            <i class="fa-solid fa-file-pdf"></i>
+                            <span>Receta PDF</span>
+                        </a>
+                        {% endif %}
                         {% if c.estado == 'NO_ASISTIO' and is_paciente or c.estado == 'NO_ASISTIO' and is_admin_recep %}
                         <a href="{% url 'agenda_reserva_default' %}?medico_id={{ c.medico_id }}&reprogramar={{ c.codigo_cita }}&paciente_id={{ c.paciente_id }}"
                            class="flex-1 btn btn-sm btn-outline-warning py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 text-amber-600 dark:text-amber-400 hover:text-white hover:bg-amber-600 border-amber-300 dark:border-amber-600/40 min-h-[38px]">

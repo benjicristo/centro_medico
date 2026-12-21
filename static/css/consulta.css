@@ -1,0 +1,186 @@
+/* Estilos semánticos de Consulta Externa (compatibles con los 15 temas y claro/oscuro) */
+
+.consulta-num-tabular {
+    font-variant-numeric: tabular-nums;
+}
+
+/* Badges de estado y prioridad (independientes de prefers-color-scheme) */
+.consulta-badge-urgente {
+    background-color: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #f87171;
+}
+:root[data-mode="dark"] .consulta-badge-urgente,
+html.dark .consulta-badge-urgente {
+    background-color: rgba(239, 68, 68, 0.22);
+    color: #fca5a5;
+    border: 1px solid rgba(248, 113, 113, 0.55);
+}
+
+.consulta-badge-preferente {
+    background-color: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fbbf24;
+}
+:root[data-mode="dark"] .consulta-badge-preferente,
+html.dark .consulta-badge-preferente {
+    background-color: rgba(245, 158, 11, 0.22);
+    color: #fde68a;
+    border: 1px solid rgba(251, 191, 36, 0.55);
+}
+
+.consulta-badge-normal {
+    background-color: #d1fae5;
+    color: #065f46;
+    border: 1px solid #34d399;
+}
+:root[data-mode="dark"] .consulta-badge-normal,
+html.dark .consulta-badge-normal {
+    background-color: rgba(16, 185, 129, 0.2);
+    color: #6ee7b7;
+    border: 1px solid rgba(52, 211, 153, 0.5);
+}
+
+.consulta-badge-sin-triaje {
+    background-color: #e2e8f0;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+}
+:root[data-mode="dark"] .consulta-badge-sin-triaje,
+html.dark .consulta-badge-sin-triaje {
+    background-color: rgba(148, 163, 184, 0.18);
+    color: #cbd5e1;
+    border: 1px solid rgba(148, 163, 184, 0.4);
+}
+
+.consulta-badge-atencion {
+    background-color: #e0f2fe;
+    color: #075985;
+    border: 1px solid #38bdf8;
+}
+:root[data-mode="dark"] .consulta-badge-atencion,
+html.dark .consulta-badge-atencion {
+    background-color: rgba(14, 165, 233, 0.2);
+    color: #7dd3fc;
+    border: 1px solid rgba(56, 189, 248, 0.5);
+}
+
+.consulta-badge-pad {
+    background-color: #ffedd5;
+    color: #9a3412;
+    border: 1px solid #fb923c;
+}
+:root[data-mode="dark"] .consulta-badge-pad,
+html.dark .consulta-badge-pad {
+    background-color: rgba(249, 115, 22, 0.22);
+    color: #fdba74;
+    border: 1px solid rgba(251, 146, 60, 0.55);
+}
+
+/* Tarjeta de fila en consola */
+.consulta-cola-card {
+    transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+.consulta-cola-card:hover {
+    border-color: var(--primary) !important;
+    transform: translateY(-1px);
+    box-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.18);
+}
+
+/* Chips de síntomas rápidos */
+.sintoma-chip {
+    background-color: var(--bg-main);
+    color: var(--text-subtitle);
+    border: 1px solid var(--card-border);
+    transition: all 0.15s ease;
+    cursor: pointer;
+}
+.sintoma-chip:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+    background-color: var(--primary-rgba);
+}
+
+/* Escala Visual Analógica (EVA 1-10) */
+.eva-btn {
+    border: 1px solid var(--card-border);
+    background-color: var(--bg-main);
+    color: var(--text-subtitle);
+    transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
+    cursor: pointer;
+}
+.eva-btn:hover {
+    transform: translateY(-1px);
+    border-color: var(--primary);
+}
+.eva-btn.activo-bajo {
+    background-color: #059669;
+    border-color: #059669;
+    color: #ffffff;
+}
+.eva-btn.activo-medio {
+    background-color: #d97706;
+    border-color: #d97706;
+    color: #ffffff;
+}
+.eva-btn.activo-alto {
+    background-color: #dc2626;
+    border-color: #dc2626;
+    color: #ffffff;
+}
+
+.eva-range {
+    accent-color: var(--primary);
+}
+
+/* Línea de tiempo vertical de historial clínico */
+.consulta-timeline {
+    position: relative;
+    padding-left: 1.4rem;
+}
+.consulta-timeline::before {
+    content: '';
+    position: absolute;
+    left: 0.42rem;
+    top: 0.35rem;
+    bottom: 0.35rem;
+    width: 2px;
+    background: var(--card-border);
+    border-radius: 999px;
+}
+.consulta-timeline-item {
+    position: relative;
+}
+.consulta-timeline-dot {
+    position: absolute;
+    left: -1.4rem;
+    top: 0.9rem;
+    width: 0.9rem;
+    height: 0.9rem;
+    border-radius: 999px;
+    background-color: var(--primary);
+    border: 2px solid var(--card-bg);
+    box-shadow: 0 0 0 2px var(--primary-rgba);
+}
+
+/* Campo de receta compactado */
+.receta-row-card {
+    background-color: var(--bg-main);
+    border: 1px solid var(--card-border);
+    border-radius: 16px;
+}
+
+.consulta-campo-input {
+    background-color: var(--card-bg);
+    border: 1px solid var(--card-border);
+    color: var(--text-title);
+}
+.consulta-campo-input:focus {
+    border-color: var(--primary);
+    outline: none;
+    box-shadow: 0 0 0 3px var(--primary-rgba);
+}
+.consulta-campo-input:disabled,
+.consulta-campo-input[readonly] {
+    opacity: 0.78;
+}
