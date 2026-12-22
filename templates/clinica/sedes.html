@@ -30,7 +30,7 @@ Sedes y Clínicas
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <!-- Estilos dedicados de clínicas -->
 <link rel="stylesheet" href="{% static 'css/libs/clinica_sedes.css' %}?v=1.3.0" />
-<link rel="stylesheet" href="{% static 'css/sedes-edificio.css' %}?v=1.0.0" />
+<link rel="stylesheet" href="{% static 'css/sedes-edificio.css' %}?v=2.0.0" />
 {% endblock %}
 
 {% block content %}
@@ -232,83 +232,98 @@ Sedes y Clínicas
                     </div>
                     {% endif %}
 
-                    <!-- Nombre, NIT y Fecha de Creación -->
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
-                        <div class="space-y-1.5 md:col-span-1">
-                            <div class="flex justify-between items-center min-h-[20px] px-1">
-                                <label for="id_nombre" class="text-xs font-bold uppercase tracking-wider text-muted-custom m-0">Nombre Comercial *</label>
-                                <span id="nombre-counter" class="text-[10px] font-bold text-muted-custom">0/40</span>
+                    <!-- 1. Identificación Básica -->
+                    <div class="space-y-4">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                            <div class="space-y-1.5">
+                                <div class="flex justify-between items-center min-h-[20px] px-1">
+                                    <label for="id_nombre" class="text-xs font-bold uppercase tracking-wider text-muted-custom m-0">Nombre Comercial *</label>
+                                    <span id="nombre-counter" class="text-[10px] font-bold text-muted-custom">0/40</span>
+                                </div>
+                                {{ form.nombre }}
+                                <p class="text-[10px] text-red-500 font-semibold hidden m-0 pl-1" id="error-nombre"></p>
                             </div>
-                            {{ form.nombre }}
-                            <p class="text-[10px] text-red-500 font-semibold hidden m-0 pl-1" id="error-nombre"></p>
+
+                            <div class="space-y-1.5">
+                                <div class="flex items-center min-h-[20px] pl-1">
+                                    <label for="id_nit" class="text-xs font-bold uppercase tracking-wider text-muted-custom m-0">NIT / Código Fiscal</label>
+                                </div>
+                                {{ form.nit }}
+                                <p class="text-[10px] text-red-500 font-semibold hidden m-0 pl-1" id="error-nit"></p>
+                            </div>
                         </div>
 
+                        <!-- Fecha de Fundación (3 comboboxes independientes) -->
                         <div class="space-y-1.5">
-                            <div class="flex items-center min-h-[20px] pl-1">
-                                <label for="id_nit" class="text-xs font-bold uppercase tracking-wider text-muted-custom m-0">NIT / Código Fiscal</label>
+                            <div class="flex items-center justify-between gap-2 px-1">
+                                <label for="fecha-fundacion-dia" class="text-xs font-bold uppercase tracking-wider text-muted-custom m-0">
+                                    Fecha de Fundación <span class="font-normal normal-case">(opcional)</span>
+                                </label>
+                                <span id="fecha-fundacion-preview" class="text-[10px] font-bold text-primary"></span>
                             </div>
-                            {{ form.nit }}
-                            <p class="text-[10px] text-red-500 font-semibold hidden m-0 pl-1" id="error-nit"></p>
-                        </div>
-
-                        <div class="space-y-1.5">
-                            <div class="flex items-center min-h-[20px] pl-1">
-                                <label for="id_fecha_creacion" class="text-xs font-bold uppercase tracking-wider text-muted-custom m-0">Fecha de Fundación</label>
+                            <div class="hidden">{{ form.fecha_creacion }}</div>
+                            <div class="grid grid-cols-3 gap-2.5">
+                                <select id="fecha-fundacion-dia" class="form-select w-full px-3 py-2.5 rounded-xl text-xs font-semibold bg-card border-card text-title-custom" aria-label="Día de fundación">
+                                    <option value="">Día</option>
+                                </select>
+                                <select id="fecha-fundacion-mes" class="form-select w-full px-3 py-2.5 rounded-xl text-xs font-semibold bg-card border-card text-title-custom" aria-label="Mes de fundación">
+                                    <option value="">Mes</option>
+                                    <option value="01">Enero</option>
+                                    <option value="02">Febrero</option>
+                                    <option value="03">Marzo</option>
+                                    <option value="04">Abril</option>
+                                    <option value="05">Mayo</option>
+                                    <option value="06">Junio</option>
+                                    <option value="07">Julio</option>
+                                    <option value="08">Agosto</option>
+                                    <option value="09">Septiembre</option>
+                                    <option value="10">Octubre</option>
+                                    <option value="11">Noviembre</option>
+                                    <option value="12">Diciembre</option>
+                                </select>
+                                <select id="fecha-fundacion-anio" class="form-select w-full px-3 py-2.5 rounded-xl text-xs font-semibold bg-card border-card text-title-custom" aria-label="Año de fundación">
+                                    <option value="">Año</option>
+                                </select>
                             </div>
-                            {{ form.fecha_creacion }}
-                            <span class="text-[10px] text-muted-custom block pl-1">Útil para campañas de aniversario.</span>
                         </div>
                     </div>
 
-                    <!-- Dirección Física, Mapa Satelital y Detalles Adicionales -->
-                    <div class="space-y-3">
+                    <!-- 2. Ubicación en Mapa primero y Dirección auto-obtenida debajo -->
+                    <div class="space-y-3 pt-1 border-t border-card">
+                        <div class="flex items-center justify-between flex-wrap gap-2">
+                            <label class="text-xs font-black uppercase tracking-wider text-title-custom flex items-center gap-2 m-0">
+                                <i class="fa-solid fa-location-crosshairs text-primary"></i> Ubicación en el Mapa
+                            </label>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <div class="flex items-center gap-1 bg-slate-500/10 p-1 rounded-xl">
+                                    <button type="button" data-sede-map-layer="calles" class="sede-map-layer-btn activo">
+                                        Calles
+                                    </button>
+                                    <button type="button" data-sede-map-layer="satelite" class="sede-map-layer-btn">
+                                        Satélite
+                                    </button>
+                                    <button type="button" data-sede-map-layer="hibrido" class="sede-map-layer-btn">
+                                        Híbrido
+                                    </button>
+                                </div>
+                                <span class="text-[11px] text-muted-custom font-bold shrink-0" id="coords-display-sede">Lat: -16.5000 | Lng: -68.1500</span>
+                            </div>
+                        </div>
+
+                        <div id="map" class="w-full h-60 sm:h-64 rounded-2xl border border-card shadow-inner overflow-hidden"></div>
+
                         <div class="space-y-1.5">
                             <label for="id_direccion" class="text-xs font-bold uppercase tracking-wider text-muted-custom block pl-1">
-                                Dirección Física (Auto-obtenida del mapa o editable) *
+                                Dirección del Establecimiento *
                             </label>
                             {{ form.direccion }}
                             <input type="hidden" id="sede_direccion_mapa_base">
                             <p class="text-[10px] text-red-500 font-semibold hidden m-0 pl-1" id="error-direccion"></p>
                         </div>
-
-                        <div class="space-y-2.5">
-                            <div class="flex items-center justify-between flex-wrap gap-2">
-                                <label class="text-xs font-black uppercase tracking-wider text-title-custom flex items-center gap-2 m-0">
-                                    <i class="fa-solid fa-location-crosshairs text-primary"></i> Ubicación en Mapa (Haga clic o arrastre el marcador)
-                                </label>
-                                <div class="flex items-center gap-2 flex-wrap">
-                                    <div class="flex items-center gap-1 bg-slate-500/10 p-1 rounded-xl">
-                                        <button type="button" data-sede-map-layer="calles" class="px-2.5 py-1 rounded-lg text-[10px] font-black uppercase bg-card text-title-custom shadow-xs hover:text-primary transition-all border-0 cursor-pointer">
-                                            🗺️ Calles
-                                        </button>
-                                        <button type="button" data-sede-map-layer="satelite" class="px-2.5 py-1 rounded-lg text-[10px] font-black uppercase bg-card text-title-custom shadow-xs hover:text-primary transition-all border-0 cursor-pointer">
-                                            🛰️ Satélite
-                                        </button>
-                                        <button type="button" data-sede-map-layer="hibrido" class="px-2.5 py-1 rounded-lg text-[10px] font-black uppercase bg-card text-title-custom shadow-xs hover:text-primary transition-all border-0 cursor-pointer">
-                                            🏷️ Híbrido
-                                        </button>
-                                    </div>
-                                    <span class="text-[11px] text-muted-custom font-bold shrink-0" id="coords-display-sede">Lat: -16.5000 | Lng: -68.1500</span>
-                                </div>
-                            </div>
-
-                            <div id="map" class="w-full h-64 rounded-2xl border border-card shadow-inner overflow-hidden"></div>
-
-                            <div class="p-3.5 rounded-xl bg-slate-500/5 border border-card space-y-1.5">
-                                <label for="input_detalles_sede" class="block text-xs font-bold uppercase tracking-wider text-title-custom m-0 flex items-center gap-2">
-                                    <i class="fa-solid fa-building text-primary"></i> Detalles Adicionales del Establecimiento (Opcional)
-                                </label>
-                                <input type="text" id="input_detalles_sede" maxlength="120" class="form-input w-full px-3.5 py-2.5 rounded-xl text-xs"
-                                       placeholder="Ej. Nº de puerta 450, Edificio Centro Comercial Piso 1 Local 12, frente a la plaza">
-                                <p class="text-[10px] text-muted-custom font-semibold m-0">
-                                    Puede añadir número de puerta, edificio, piso, local o referencia para complementar la dirección.
-                                </p>
-                            </div>
-                        </div>
                     </div>
 
-                    <!-- Correo y Teléfono -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- 3. Correo y Teléfono -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1 border-t border-card">
                         <div class="space-y-1.5">
                             <label for="id_email" class="text-xs font-bold uppercase tracking-wider text-muted-custom block pl-1">Email *</label>
                             {{ form.email }}
@@ -329,61 +344,45 @@ Sedes y Clínicas
                         </div>
                     </div>
 
-                    <!-- Infraestructura Física del Establecimiento (Editor Visual 2D de Pisos y Salas) -->
-                    <div id="edificio-editor-root" class="p-4 sm:p-5 rounded-2xl bg-primary/5 border border-primary/20 space-y-4">
-                        <div class="flex items-center gap-2.5">
-                            <div class="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center text-sm shrink-0 border border-primary/20">
-                                <i class="fa-solid fa-building-circle-check"></i>
-                            </div>
-                            <div>
-                                <h6 class="text-xs font-black uppercase tracking-wider text-title-custom m-0">Estructura de Pisos y Salas (Vista 2D)</h6>
-                                <p class="text-[10px] text-muted-custom font-medium m-0">Define exactamente qué niveles utiliza tu establecimiento y cuántas habitaciones o salas tiene cada piso.</p>
-                            </div>
-                        </div>
-
-                        <div class="space-y-2 pt-1">
-                            <label class="text-xs font-bold uppercase tracking-wider text-subtitle-custom block">
-                                ¿El establecimiento cuenta con pisos superiores propios sobre la Planta Baja? *
-                            </label>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <label class="p-3.5 rounded-xl border border-card bg-card hover:border-primary/50 cursor-pointer flex items-center gap-3 transition-all" id="label-con-pisos">
-                                    <input type="radio" name="radio_pisos_mode" id="radio-con-pisos" value="si" class="form-radio text-primary h-4 w-4">
-                                    <div>
-                                        <span class="text-xs font-bold text-title-custom block">Sí, edificio multipiso</span>
-                                        <span class="text-[10px] text-muted-custom block">Varios niveles propios con salas por piso</span>
-                                    </div>
-                                </label>
-                                <label class="p-3.5 rounded-xl border border-card bg-card hover:border-primary/50 cursor-pointer flex items-center gap-3 transition-all" id="label-pb-only">
-                                    <input type="radio" name="radio_pisos_mode" id="radio-pb-only" value="no" class="form-radio text-primary h-4 w-4">
-                                    <div>
-                                        <span class="text-xs font-bold text-title-custom block">No, un solo nivel (ej. local en mall o PB)</span>
-                                        <span class="text-[10px] text-muted-custom block">Elige el único piso donde opera tu centro</span>
-                                    </div>
-                                </label>
-                            </div>
-                        </div>
-
-                        <div class="p-4 rounded-2xl bg-card border border-card space-y-3">
-                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-card pb-2.5">
-                                <p id="edificio-subtitulo-modo" class="text-[11px] font-semibold text-subtitle-custom m-0"></p>
-                                <div class="flex items-center gap-1.5 shrink-0">
-                                    <button type="button" id="btn-edificio-agregar-piso"
-                                            class="btn btn-sm btn-primary rounded-xl px-3 py-1.5 text-xs font-black flex items-center gap-1.5 cursor-pointer">
-                                        <i class="fa-solid fa-plus"></i> Agregar Piso
-                                    </button>
-                                    <button type="button" id="btn-edificio-quitar-piso"
-                                            class="btn btn-sm btn-outline-secondary rounded-xl px-2.5 py-1.5 text-xs font-bold cursor-pointer disabled:opacity-40">
-                                        <i class="fa-solid fa-minus"></i>
-                                    </button>
+                    <!-- 4. Infraestructura Física (Constructor visual intuitivo) -->
+                    <div id="edificio-editor-root" class="p-4 sm:p-5 rounded-2xl bg-slate-500/5 border border-card space-y-3.5">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <div class="w-9 h-9 rounded-xl bg-primary-rgba text-primary flex items-center justify-center text-sm shrink-0 border border-primary/20">
+                                    <i class="fa-solid fa-layer-group"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <h6 class="text-xs font-black uppercase tracking-wider text-title-custom m-0">Pisos y Salas</h6>
+                                    <span class="text-[10px] text-muted-custom font-medium block">Toca un nivel para activarlo y ajusta cuántas salas tiene.</span>
                                 </div>
                             </div>
 
-                            <div id="edificio-torre" class="edificio-torre-wrap py-1"></div>
-
-                            <div class="pt-2.5 border-t border-card flex items-center justify-between gap-2 text-xs">
-                                <span class="text-[10px] font-black uppercase tracking-wider text-muted-custom">Resumen:</span>
-                                <span id="edificio-resumen" class="font-black text-primary text-xs"></span>
+                            <div class="edificio-segment shrink-0 self-start sm:self-auto" role="radiogroup" aria-label="Tipo de estructura">
+                                <label class="edificio-segment-btn" id="label-pb-only">
+                                    <input type="radio" name="radio_pisos_mode" id="radio-pb-only" value="no">
+                                    <span>Un nivel</span>
+                                </label>
+                                <label class="edificio-segment-btn" id="label-con-pisos">
+                                    <input type="radio" name="radio_pisos_mode" id="radio-con-pisos" value="si">
+                                    <span>Multipiso</span>
+                                </label>
                             </div>
+                        </div>
+
+                        <div id="edificio-torre" class="edificio-torre-wrap"></div>
+
+                        <div class="pt-2.5 border-t border-card flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" id="btn-edificio-agregar-piso"
+                                        class="btn btn-sm btn-primary rounded-xl px-3 py-1.5 text-xs font-black inline-flex items-center gap-1.5 cursor-pointer">
+                                    <i class="fa-solid fa-plus"></i> Agregar piso
+                                </button>
+                                <button type="button" id="btn-edificio-quitar-piso"
+                                        class="btn btn-sm btn-outline-secondary rounded-xl px-3 py-1.5 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40">
+                                    <i class="fa-solid fa-minus"></i> Quitar
+                                </button>
+                            </div>
+                            <span id="edificio-resumen" class="px-3 py-1 rounded-full bg-primary-rgba text-primary border border-primary/20 text-[11px] font-black"></span>
                         </div>
 
                         <input type="hidden" name="pisos_config_json" id="id_pisos_config_json" value="">
@@ -391,33 +390,60 @@ Sedes y Clínicas
                         <input type="hidden" name="total_salas" id="id_total_salas" value="{{ form.instance.total_salas|default:4 }}">
                     </div>
 
-                    <!-- Logotipo -->
-                    <div class="space-y-1.5">
-                        <label for="id_logo" class="text-xs font-bold uppercase tracking-wider text-muted-custom block pl-1">Logotipo Corporativo (Fondo transparente PNG/WebP, Max 2MB)</label>
-                        <div class="flex items-center gap-4">
-                            <div class="flex-1 col-span-9">
-                                <input type="file" name="logo" id="id_logo" accept="image/png, image/webp" class="form-input w-full px-4 py-3 rounded-xl file:mr-4 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-primary file:text-white hover:file:bg-primary-dark cursor-pointer">
+                    <!-- 5. Logotipo Corporativo -->
+                    <div class="space-y-1.5 pt-1 border-t border-card">
+                        <label for="id_logo" class="text-xs font-bold uppercase tracking-wider text-muted-custom block pl-1">
+                            Logotipo Corporativo <span class="font-normal normal-case">(PNG/WebP, máx. 2MB)</span>
+                        </label>
+                        <div class="flex items-center gap-3">
+                            <div class="flex-1 min-w-0">
+                                <input type="file" name="logo" id="id_logo" accept="image/png, image/webp" class="form-input w-full px-4 py-2.5 rounded-xl text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-primary file:text-white cursor-pointer">
                             </div>
-                            {% if form.instance.logo %}
-                            <div class="text-center">
-                                <p class="text-[9px] text-muted-custom font-bold uppercase m-0">Actual:</p>
-                                <img src="{{ form.instance.logo.url }}" alt="Logo" class="w-12 h-12 object-contain bg-white/20 rounded-md border p-0.5">
+                            <div id="logo-preview-wrap" class="text-center shrink-0 {% if not form.instance.logo %}hidden{% endif %}">
+                                <img id="logo-preview-img" src="{% if form.instance.logo %}{{ form.instance.logo.url }}{% endif %}" alt="Logo" class="w-12 h-12 object-contain bg-slate-500/10 rounded-xl border border-card p-1">
                             </div>
-                            {% endif %}
                         </div>
                         <p class="text-[10px] text-red-500 font-semibold hidden m-0 pl-1" id="error-logo"></p>
                     </div>
 
-                    <!-- Checkboxes (Solo Superadmin) -->
-                    {% if es_superadmin %}
-                    <div class="flex items-center gap-6 pl-1 py-1">
-                        <label class="inline-flex items-center gap-2 cursor-pointer select-none">
-                            {{ form.es_principal }}
-                            <span class="text-xs font-bold text-subtitle-custom">Establecer como sede principal</span>
+                    <!-- 6. Detalles Adicionales (Opcional) -->
+                    <div class="p-3.5 rounded-2xl bg-slate-500/5 border border-card space-y-1.5">
+                        <label for="input_detalles_sede" class="block text-xs font-bold uppercase tracking-wider text-title-custom m-0 flex items-center gap-2">
+                            <i class="fa-solid fa-building text-primary"></i> Detalles adicionales del establecimiento <span class="font-normal normal-case text-muted-custom">(opcional)</span>
                         </label>
-                        <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                        <input type="text" id="input_detalles_sede" maxlength="120" class="form-input w-full px-3.5 py-2.5 rounded-xl text-xs"
+                               placeholder="Ej. Nº de puerta 450, Edificio Central Piso 1 Local 12, frente a la plaza">
+                    </div>
+
+                    <!-- 7. Configuración de Estado (Solo Superadmin) -->
+                    {% if es_superadmin %}
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                        <label class="sede-toggle-card" for="id_es_principal">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <span class="w-8 h-8 rounded-xl bg-primary-rgba text-primary flex items-center justify-center text-xs shrink-0">
+                                    <i class="fa-solid fa-star"></i>
+                                </span>
+                                <div class="min-w-0">
+                                    <span class="text-xs font-black text-title-custom block truncate">Sede principal</span>
+                                    <span class="text-[10px] text-muted-custom block truncate">Establecimiento matriz</span>
+                                </div>
+                            </div>
+                            {{ form.es_principal }}
+                            <span class="sede-toggle-track" aria-hidden="true"></span>
+                        </label>
+
+                        <label class="sede-toggle-card" for="id_activo">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <span class="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xs shrink-0">
+                                    <i class="fa-solid fa-circle-check"></i>
+                                </span>
+                                <div class="min-w-0">
+                                    <span class="text-xs font-black text-title-custom block truncate">Centro médico activo</span>
+                                    <span class="text-[10px] text-muted-custom block truncate">Habilitado para operar</span>
+                                </div>
+                            </div>
                             {{ form.activo }}
-                            <span class="text-xs font-bold text-subtitle-custom">Centro Médico Activo</span>
+                            <span class="sede-toggle-track" aria-hidden="true"></span>
                         </label>
                     </div>
                     {% endif %}
@@ -489,12 +515,103 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     if (inputFecha) {
-        const today = new Date().toISOString().split('T')[0];
+        const hoyObj = new Date();
+        const today = hoyObj.toISOString().split('T')[0];
         inputFecha.setAttribute('max', today);
+
+        const selDia = document.getElementById('fecha-fundacion-dia');
+        const selMes = document.getElementById('fecha-fundacion-mes');
+        const selAnio = document.getElementById('fecha-fundacion-anio');
+        const previewFecha = document.getElementById('fecha-fundacion-preview');
+        const mesesNombre = ['', 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+        if (selDia && selMes && selAnio) {
+            const anioActual = hoyObj.getFullYear();
+            for (let y = anioActual; y >= 1900; y--) {
+                const opt = document.createElement('option');
+                opt.value = String(y);
+                opt.textContent = String(y);
+                selAnio.appendChild(opt);
+            }
+
+            const poblarDias = (preservarDia) => {
+                const y = parseInt(selAnio.value, 10) || anioActual;
+                const m = parseInt(selMes.value, 10) || 1;
+                let maxDias = new Date(y, m, 0).getDate();
+                if (selAnio.value && parseInt(selAnio.value, 10) === anioActual && selMes.value && parseInt(selMes.value, 10) === (hoyObj.getMonth() + 1)) {
+                    maxDias = Math.min(maxDias, hoyObj.getDate());
+                }
+                const prev = preservarDia != null ? String(preservarDia) : selDia.value;
+                selDia.innerHTML = '<option value="">Día</option>';
+                for (let d = 1; d <= maxDias; d++) {
+                    const opt = document.createElement('option');
+                    opt.value = String(d).padStart(2, '0');
+                    opt.textContent = String(d);
+                    selDia.appendChild(opt);
+                }
+                if (prev && parseInt(prev, 10) <= maxDias) {
+                    selDia.value = String(parseInt(prev, 10)).padStart(2, '0');
+                }
+            };
+
+            const ajustarMesesSiAnioActual = () => {
+                const esActual = parseInt(selAnio.value, 10) === anioActual;
+                const mesMax = hoyObj.getMonth() + 1;
+                Array.from(selMes.options).forEach(opt => {
+                    if (!opt.value) return;
+                    const mVal = parseInt(opt.value, 10);
+                    opt.disabled = esActual && mVal > mesMax;
+                });
+                if (esActual && selMes.value && parseInt(selMes.value, 10) > mesMax) {
+                    selMes.value = String(mesMax).padStart(2, '0');
+                }
+            };
+
+            const syncFechaHidden = () => {
+                const d = selDia.value;
+                const m = selMes.value;
+                const y = selAnio.value;
+                if (d && m && y) {
+                    inputFecha.value = `${y}-${m}-${d}`;
+                    if (previewFecha) previewFecha.textContent = `${parseInt(d, 10)} de ${mesesNombre[parseInt(m, 10)]} de ${y}`;
+                } else {
+                    inputFecha.value = '';
+                    if (previewFecha) previewFecha.textContent = '';
+                }
+            };
+
+            // Pre-cargar valor existente (edición o re-render con error)
+            const valInit = (inputFecha.value || '').trim();
+            const match = valInit.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+            if (match) {
+                selAnio.value = match[1];
+                ajustarMesesSiAnioActual();
+                selMes.value = match[2];
+                poblarDias(match[3]);
+                syncFechaHidden();
+            } else {
+                poblarDias(null);
+            }
+
+            selAnio.addEventListener('change', () => {
+                ajustarMesesSiAnioActual();
+                poblarDias(selDia.value);
+                syncFechaHidden();
+            });
+            selMes.addEventListener('change', () => {
+                poblarDias(selDia.value);
+                syncFechaHidden();
+            });
+            selDia.addEventListener('change', syncFechaHidden);
+        }
     }
 
     if (inputDireccion) {
-        inputDireccion.setAttribute('maxlength', '150');
+        inputDireccion.setAttribute('maxlength', '250');
+        inputDireccion.setAttribute('rows', '2');
+        inputDireccion.classList.remove('h-24');
+        inputDireccion.classList.add('h-20');
+        inputDireccion.setAttribute('placeholder', 'Haz clic o arrastra el marcador en el mapa para autocompletar, o edítala aquí...');
         inputDireccion.setAttribute('required', 'true');
         inputDireccion.addEventListener('input', () => setError('error-direccion', inputDireccion, ''));
     }
@@ -528,6 +645,8 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     if (inputLogo) {
+        const previewWrap = document.getElementById('logo-preview-wrap');
+        const previewImg = document.getElementById('logo-preview-img');
         inputLogo.addEventListener('change', function () {
             const file = this.files[0];
             if (!file) {
@@ -546,6 +665,14 @@ document.addEventListener('DOMContentLoaded', function () {
                 return;
             }
             setError('error-logo', inputLogo, '');
+            if (previewWrap && previewImg) {
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    previewImg.src = ev.target.result;
+                    previewWrap.classList.remove('hidden');
+                };
+                reader.readAsDataURL(file);
+            }
         });
     }
 
@@ -794,6 +921,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
 <script id="pisos-iniciales-data" type="application/json">{{ pisos_iniciales_json|safe }}</script>
 <script id="ocupacion-pisos-data" type="application/json">{{ ocupacion_pisos_json|safe }}</script>
-<script src="{% static 'js/sedes-edificio.js' %}?v=1.0.0"></script>
-<script src="{% static 'js/sedes-mapa.js' %}?v=1.1.0"></script>
+<script src="{% static 'js/sedes-edificio.js' %}?v=2.0.0"></script>
+<script src="{% static 'js/sedes-mapa.js' %}?v=1.2.0"></script>
 {% endblock %}

@@ -1,98 +1,314 @@
-/* Editor visual 2D de pisos y salas (Edificio tipo Jenga) */
+/* Editor visual 2D de pisos y salas (constructor limpio e intuitivo) */
+.edificio-segment {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px;
+    border-radius: 12px;
+    border: 1px solid var(--card-border);
+    background-color: var(--bg-main);
+    gap: 2px;
+}
+
+.edificio-segment-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 12px;
+    border-radius: 9px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: var(--text-subtitle);
+    cursor: pointer;
+    user-select: none;
+    transition: all 0.16s ease;
+    white-space: nowrap;
+}
+
+.edificio-segment-btn input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.edificio-segment-btn:hover {
+    color: var(--primary);
+}
+
+.edificio-segment-btn.activo {
+    background-color: var(--primary);
+    color: #ffffff;
+    box-shadow: 0 2px 8px var(--primary-rgba);
+}
+
 .edificio-torre-wrap {
     display: flex;
     flex-direction: column;
-    align-items: center;
     gap: 0.5rem;
+    width: 100%;
 }
 
 .edificio-piso-fila {
-    display: grid;
-    grid-template-columns: 92px minmax(0, 1fr) 44px;
-    align-items: center;
-    gap: 0.75rem;
-    width: 100%;
-    max-width: 460px;
-}
-
-.edificio-piso-etiqueta {
-    text-align: right;
-    font-size: 0.72rem;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-}
-
-.edificio-bloque {
-    min-height: 54px;
-    border-radius: 14px;
-    border: 2px solid var(--card-border);
-    background-color: var(--card-bg);
-    padding: 0.5rem 0.85rem;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
-    transition: border-color 0.2s ease, background-color 0.2s ease, opacity 0.2s ease;
-}
-
-.edificio-bloque.activo {
-    border-color: var(--primary);
-    background-color: var(--primary-rgba);
-    box-shadow: 0 4px 12px -6px var(--primary-rgba);
-}
-
-.edificio-bloque.inactivo {
-    border-style: dashed;
-    opacity: 0.58;
-}
-
-.edificio-check-btn {
-    width: 34px;
-    height: 34px;
-    border-radius: 9999px;
-    border: 2.5px solid var(--card-border);
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    width: 100%;
+    padding: 0.65rem 0.85rem;
+    border-radius: 16px;
+    border: 1.5px solid var(--card-border);
     background-color: var(--card-bg);
-    color: transparent;
+    transition: border-color 0.18s ease, background-color 0.18s ease, opacity 0.18s ease;
+}
+
+.edificio-piso-fila.activo {
+    border-color: color-mix(in srgb, var(--primary) 55%, var(--card-border));
+    background-color: color-mix(in srgb, var(--primary-rgba) 55%, var(--card-bg));
+}
+
+.edificio-piso-fila.inactivo {
+    border-style: dashed;
+    background-color: var(--bg-main);
+    opacity: 0.78;
+}
+
+.edificio-piso-fila.inactivo:hover {
+    opacity: 1;
+    border-color: var(--primary);
+}
+
+.edificio-nivel-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    cursor: pointer;
+    text-align: left;
+    min-width: 0;
+}
+
+.edificio-nivel-badge {
+    width: 38px;
+    height: 34px;
+    border-radius: 10px;
+    font-size: 0.72rem;
+    font-weight: 900;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border: 1.5px solid var(--card-border);
+    background-color: var(--bg-main);
+    color: var(--text-muted);
+    transition: all 0.16s ease;
+}
+
+.edificio-piso-fila.activo .edificio-nivel-badge {
+    background-color: var(--primary);
+    border-color: var(--primary);
+    color: #ffffff;
+    box-shadow: 0 3px 10px -4px var(--primary-rgba);
+}
+
+.edificio-salas-bloques {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: nowrap;
+}
+
+.edificio-sala-cuadro {
+    width: 11px;
+    height: 14px;
+    border-radius: 3px;
+    background-color: color-mix(in srgb, var(--primary) 70%, transparent);
+    border: 1px solid var(--primary);
+    flex-shrink: 0;
+}
+
+.edificio-sala-extra {
+    font-size: 0.66rem;
+    font-weight: 900;
+    color: var(--primary);
+    padding-left: 2px;
+    font-variant-numeric: tabular-nums;
+}
+
+.edificio-stepper {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 11px;
+    border: 1.5px solid var(--card-border);
+    background-color: var(--card-bg);
+    overflow: hidden;
+}
+
+.edificio-step-btn {
+    width: 32px;
+    height: 32px;
+    border: 0;
+    background: transparent;
+    color: var(--text-title);
+    font-weight: 900;
+    font-size: 0.9rem;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    transition: all 0.18s ease;
+    transition: background-color 0.14s ease, color 0.14s ease;
 }
 
-.edificio-check-btn:hover {
-    border-color: var(--primary);
-    transform: scale(1.06);
+.edificio-step-btn:hover:not(:disabled) {
+    background-color: var(--primary-rgba);
+    color: var(--primary);
 }
 
-.edificio-check-btn.activo {
-    background-color: #16a34a;
-    border-color: #15803d;
-    color: #ffffff;
-    box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18);
+.edificio-step-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
 }
 
 .edificio-salas-input {
-    width: 72px;
+    width: 44px;
+    height: 32px;
     text-align: center;
     font-weight: 900;
-    font-size: 0.85rem;
-    padding: 0.3rem 0.4rem;
-    border-radius: 10px;
-    border: 1.5px solid var(--card-border);
-    background-color: var(--card-bg);
-    color: var(--text-title, inherit);
+    font-size: 0.82rem;
+    padding: 0;
+    border: 0;
+    border-left: 1px solid var(--card-border);
+    border-right: 1px solid var(--card-border);
+    background-color: transparent;
+    color: var(--text-title);
+    font-variant-numeric: tabular-nums;
+    -moz-appearance: textfield;
+}
+
+.edificio-salas-input::-webkit-outer-spin-button,
+.edificio-salas-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
 }
 
 .edificio-salas-input:focus {
     outline: none;
-    border-color: var(--primary);
+    background-color: var(--primary-rgba);
 }
 
-@media (max-width: 480px) {
+.edificio-activar-cta {
+    border: 0;
+    background: transparent;
+    padding: 4px 10px;
+    border-radius: 10px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.edificio-piso-fila.inactivo:hover .edificio-activar-cta {
+    color: var(--primary);
+    background-color: var(--primary-rgba);
+}
+
+/* Botón de capa de mapa activo */
+.sede-map-layer-btn {
+    padding: 5px 10px;
+    border-radius: 9px;
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    border: 0;
+    background-color: transparent;
+    color: var(--text-subtitle);
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.sede-map-layer-btn:hover {
+    color: var(--primary);
+}
+
+.sede-map-layer-btn.activo {
+    background-color: var(--primary);
+    color: #ffffff;
+    box-shadow: 0 2px 6px var(--primary-rgba);
+}
+
+/* Tarjetas interactivas tipo toggle para sede principal y estado activo */
+.sede-toggle-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.85rem 1rem;
+    border-radius: 16px;
+    border: 1.5px solid var(--card-border);
+    background-color: var(--bg-main);
+    cursor: pointer;
+    user-select: none;
+    transition: border-color 0.16s ease, background-color 0.16s ease;
+    position: relative;
+}
+
+.sede-toggle-card:hover {
+    border-color: color-mix(in srgb, var(--primary) 55%, var(--card-border));
+}
+
+.sede-toggle-card:has(input:checked) {
+    border-color: var(--primary);
+    background-color: var(--primary-rgba);
+}
+
+.sede-toggle-card input[type="checkbox"] {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
+}
+
+.sede-toggle-track {
+    width: 40px;
+    height: 22px;
+    border-radius: 9999px;
+    background-color: color-mix(in srgb, var(--text-muted) 40%, transparent);
+    position: relative;
+    flex-shrink: 0;
+    transition: background-color 0.18s ease;
+}
+
+.sede-toggle-track::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 9999px;
+    background-color: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    transition: transform 0.18s ease;
+}
+
+.sede-toggle-card input[type="checkbox"]:checked + .sede-toggle-track {
+    background-color: var(--primary);
+}
+
+.sede-toggle-card input[type="checkbox"]:checked + .sede-toggle-track::after {
+    transform: translateX(18px);
+}
+
+@media (max-width: 520px) {
+    .edificio-salas-bloques {
+        display: none;
+    }
     .edificio-piso-fila {
-        grid-template-columns: 74px minmax(0, 1fr) 38px;
-        gap: 0.5rem;
+        padding: 0.6rem 0.7rem;
     }
 }

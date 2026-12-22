@@ -6,7 +6,6 @@
         if (!contenedor) return;
 
         const torreEl = document.getElementById('edificio-torre');
-        const subtituloModoEl = document.getElementById('edificio-subtitulo-modo');
         const resumenEl = document.getElementById('edificio-resumen');
         const btnAgregar = document.getElementById('btn-edificio-agregar-piso');
         const btnQuitar = document.getElementById('btn-edificio-quitar-piso');
@@ -20,7 +19,7 @@
 
         let pisos = [];
         let ocupacion = {};
-        let modo = 'no'; // 'si' (multipiso) | 'no' (un solo nivel / mall / planta baja)
+        let modo = 'no'; // 'si' (multipiso) | 'no' (un solo nivel)
 
         try {
             const rawInit = document.getElementById('pisos-iniciales-data');
@@ -46,6 +45,10 @@
             return num === 0 ? 'Planta Baja' : `Piso ${num}`;
         }
 
+        function codigoNivel(num) {
+            return num === 0 ? 'PB' : `P${num}`;
+        }
+
         function ocupadosEn(num) {
             return parseInt(ocupacion[String(num)] || ocupacion[num] || 0, 10) || 0;
         }
@@ -61,12 +64,11 @@
 
             if (resumenEl) {
                 if (habilitados.length === 0) {
-                    resumenEl.textContent = 'Seleccione al menos un nivel habilitado.';
+                    resumenEl.textContent = 'Sin niveles activos';
                 } else if (habilitados.length === 1) {
-                    resumenEl.textContent = `1 nivel habilitado (${habilitados[0].nombre}) · ${totalSalas} sala(s) totales`;
+                    resumenEl.textContent = `1 nivel · ${totalSalas} ${totalSalas === 1 ? 'sala' : 'salas'}`;
                 } else {
-                    const nombres = habilitados.map(p => p.nombre).join(', ');
-                    resumenEl.textContent = `${habilitados.length} niveles habilitados (${nombres}) · ${totalSalas} salas totales`;
+                    resumenEl.textContent = `${habilitados.length} pisos · ${totalSalas} ${totalSalas === 1 ? 'sala' : 'salas'}`;
                 }
             }
         }
@@ -77,65 +79,90 @@
                 radioNo.checked = (modo === 'no');
             }
             if (labelSi && labelNo) {
-                if (modo === 'si') {
-                    labelSi.classList.add('border-primary', 'bg-primary-rgba');
-                    labelSi.classList.remove('border-card', 'bg-card');
-                    labelNo.classList.remove('border-primary', 'bg-primary-rgba');
-                    labelNo.classList.add('border-card', 'bg-card');
-                } else {
-                    labelNo.classList.add('border-primary', 'bg-primary-rgba');
-                    labelNo.classList.remove('border-card', 'bg-card');
-                    labelSi.classList.remove('border-primary', 'bg-primary-rgba');
-                    labelSi.classList.add('border-card', 'bg-card');
-                }
+                labelSi.classList.toggle('activo', modo === 'si');
+                labelNo.classList.toggle('activo', modo === 'no');
             }
-            if (subtituloModoEl) {
-                subtituloModoEl.textContent = modo === 'si'
-                    ? 'Activa los pisos del establecimiento e indica cuántas salas o habitaciones tiene cada nivel.'
-                    : '¿En qué piso o planta baja se encuentra? Usa (+) si está en un nivel superior y marca el círculo verde en tu piso.';
+        }
+
+        function renderCuadrosSalas(cantidad) {
+            const maxVisible = 8;
+            const visibles = Math.min(cantidad, maxVisible);
+            let html = '';
+            for (let i = 0; i < visibles; i++) {
+                html += '<span class="edificio-sala-cuadro"></span>';
             }
+            if (cantidad > maxVisible) {
+                html += `<span class="edificio-sala-extra">+${cantidad - maxVisible}</span>`;
+            }
+            return `<div class="edificio-salas-bloques" aria-hidden="true">${html}</div>`;
         }
 
         function renderTorre() {
             if (!torreEl) return;
             actualizarRadiosUI();
 
-            // Render de arriba hacia abajo (Piso más alto arriba, Planta Baja abajo)
+            // De arriba hacia abajo (piso más alto arriba, Planta Baja abajo)
             const desc = [...pisos].sort((a, b) => b.numero_piso - a.numero_piso);
             torreEl.innerHTML = desc.map(p => {
                 const ocup = ocupadosEn(p.numero_piso);
                 const minSalas = Math.max(ocup, 1);
                 const activo = Boolean(p.habilitado);
-                const bloqueContenido = activo
+                const cant = Math.max(parseInt(p.cantidad_salas, 10) || 1, minSalas);
+                const badgeUso = ocup > 0
+                    ? `<span class="text-[10px] font-black text-primary bg-primary-rgba px-2 py-0.5 rounded-full border border-primary/20 shrink-0">${ocup} en uso</span>`
+                    : '';
+
+                const izquierda = `
+                    <button type="button"
+                            class="edificio-nivel-btn"
+                            data-piso-toggle="${p.numero_piso}"
+                            title="${activo ? 'Desactivar ' + p.nombre : 'Activar ' + p.nombre}">
+                        <span class="edificio-nivel-badge">${codigoNivel(p.numero_piso)}</span>
+                        <span class="flex flex-col min-w-0">
+                            <span class="text-xs font-black ${activo ? 'text-title-custom' : 'text-muted-custom'} leading-tight">${p.nombre}</span>
+                            ${activo
+                                ? `<span class="text-[10px] font-semibold text-muted-custom leading-tight">${cant === 1 ? '1 sala / cuarto' : cant + ' salas / cuartos'}</span>`
+                                : `<span class="text-[10px] font-semibold text-muted-custom leading-tight">Inactivo</span>`}
+                        </span>
+                        ${badgeUso}
+                    </button>
+                `;
+
+                const derecha = activo
                     ? `
-                        <div class="flex items-center gap-2 flex-wrap">
-                            <input type="number"
-                                   class="edificio-salas-input"
-                                   data-piso-salas="${p.numero_piso}"
-                                   min="${minSalas}"
-                                   max="200"
-                                   value="${Math.max(parseInt(p.cantidad_salas, 10) || 1, minSalas)}"
-                                   aria-label="Cantidad de salas en ${p.nombre}">
-                            <span class="text-xs font-bold text-title-custom">habitaciones / salas</span>
+                        <div class="flex items-center gap-3 ml-auto">
+                            ${renderCuadrosSalas(cant)}
+                            <div class="edificio-stepper">
+                                <button type="button"
+                                        class="edificio-step-btn"
+                                        data-piso-dec="${p.numero_piso}"
+                                        ${cant <= minSalas ? 'disabled' : ''}
+                                        aria-label="Restar sala en ${p.nombre}">−</button>
+                                <input type="number"
+                                       class="edificio-salas-input"
+                                       data-piso-salas="${p.numero_piso}"
+                                       min="${minSalas}"
+                                       max="200"
+                                       value="${cant}"
+                                       aria-label="Cantidad de salas en ${p.nombre}">
+                                <button type="button"
+                                        class="edificio-step-btn"
+                                        data-piso-inc="${p.numero_piso}"
+                                        ${cant >= 200 ? 'disabled' : ''}
+                                        aria-label="Sumar sala en ${p.nombre}">+</button>
+                            </div>
                         </div>
-                        ${ocup > 0 ? `<span class="text-[10px] font-black text-primary bg-card px-2 py-0.5 rounded-full border border-primary/20 shrink-0">${ocup} en uso</span>` : ''}
                     `
-                    : `<span class="text-[11px] font-semibold text-muted-custom italic">Nivel no utilizado por el establecimiento</span>`;
+                    : `
+                        <button type="button" class="edificio-activar-cta ml-auto" data-piso-toggle="${p.numero_piso}">
+                            Tocar para activar
+                        </button>
+                    `;
 
                 return `
-                    <div class="edificio-piso-fila">
-                        <span class="edificio-piso-etiqueta ${activo ? 'text-title-custom' : 'text-muted-custom'}">${p.nombre}</span>
-                        <div class="edificio-bloque ${activo ? 'activo' : 'inactivo'}">
-                            ${bloqueContenido}
-                        </div>
-                        <div class="flex justify-center">
-                            <button type="button"
-                                    class="edificio-check-btn ${activo ? 'activo' : ''}"
-                                    data-piso-toggle="${p.numero_piso}"
-                                    title="${activo ? 'Nivel habilitado (clic para cambiar)' : 'Habilitar ' + p.nombre}">
-                                <i class="fa-solid fa-check text-xs"></i>
-                            </button>
-                        </div>
+                    <div class="edificio-piso-fila ${activo ? 'activo' : 'inactivo'}">
+                        ${izquierda}
+                        ${derecha}
                     </div>
                 `;
             }).join('');
@@ -154,7 +181,30 @@
             }
         }
 
+        function ajustarSalas(num, delta) {
+            const target = pisos.find(p => p.numero_piso === num);
+            if (!target || !target.habilitado) return;
+            const minSalas = Math.max(ocupadosEn(num), 1);
+            const actual = Math.max(parseInt(target.cantidad_salas, 10) || minSalas, minSalas);
+            const nuevo = Math.min(200, Math.max(minSalas, actual + delta));
+            if (nuevo !== target.cantidad_salas) {
+                target.cantidad_salas = nuevo;
+                renderTorre();
+            }
+        }
+
         torreEl?.addEventListener('click', function (e) {
+            const btnDec = e.target.closest('[data-piso-dec]');
+            if (btnDec) {
+                ajustarSalas(parseInt(btnDec.getAttribute('data-piso-dec'), 10), -1);
+                return;
+            }
+            const btnInc = e.target.closest('[data-piso-inc]');
+            if (btnInc) {
+                ajustarSalas(parseInt(btnInc.getAttribute('data-piso-inc'), 10), 1);
+                return;
+            }
+
             const btn = e.target.closest('[data-piso-toggle]');
             if (!btn) return;
             const num = parseInt(btn.getAttribute('data-piso-toggle'), 10);
@@ -162,9 +212,7 @@
             if (!target) return;
 
             if (modo === 'no') {
-                // Un solo nivel activo (ej. local en un mall en Piso 1)
                 if (target.habilitado) return;
-                // Verificar que ningún otro piso con consultorios activos quede deshabilitado
                 const bloqueado = pisos.find(p => p.numero_piso !== num && p.habilitado && ocupadosEn(p.numero_piso) > 0);
                 if (bloqueado) {
                     notificarBloqueo(`${bloqueado.nombre} tiene consultorios activos y no puede deshabilitarse.`);
@@ -176,7 +224,6 @@
                     p.cantidad_salas = p.habilitado ? Math.max(parseInt(salasPrevias, 10) || 4, ocupadosEn(num), 1) : 0;
                 });
             } else {
-                // Modo multipiso: toggle individual
                 if (target.habilitado) {
                     if (ocupadosEn(num) > 0) {
                         notificarBloqueo(`${target.nombre} tiene consultorios activos y no puede deshabilitarse.`);
@@ -197,17 +244,18 @@
             renderTorre();
         });
 
-        torreEl?.addEventListener('input', function (e) {
+        torreEl?.addEventListener('change', function (e) {
             const input = e.target.closest('[data-piso-salas]');
             if (!input) return;
             const num = parseInt(input.getAttribute('data-piso-salas'), 10);
             const target = pisos.find(p => p.numero_piso === num);
             if (!target) return;
+            const minSalas = Math.max(ocupadosEn(num), 1);
             let val = parseInt(input.value, 10);
-            if (isNaN(val) || val < 1) val = 1;
+            if (isNaN(val) || val < minSalas) val = minSalas;
             if (val > 200) val = 200;
             target.cantidad_salas = val;
-            sincronizarOcultos();
+            renderTorre();
         });
 
         btnAgregar?.addEventListener('click', function () {
@@ -243,7 +291,6 @@
             r?.addEventListener('change', function () {
                 const nuevoModo = this.value === 'si' ? 'si' : 'no';
                 if (nuevoModo === 'no') {
-                    // Verificar que no haya múltiples pisos con consultorios activos
                     const pisosConCons = pisos.filter(p => ocupadosEn(p.numero_piso) > 0);
                     if (pisosConCons.length > 1) {
                         notificarBloqueo('Hay consultorios activos en varios pisos; mantenga el modo multipiso.');

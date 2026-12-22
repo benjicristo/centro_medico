@@ -148,6 +148,10 @@
             if (tipo === 'satelite') satelliteLayer.addTo(map);
             else if (tipo === 'hibrido') hybridGroup.addTo(map);
             else streetLayer.addTo(map);
+
+            document.querySelectorAll('[data-sede-map-layer]').forEach(b => {
+                b.classList.toggle('activo', b.getAttribute('data-sede-map-layer') === tipo);
+            });
         }
 
         document.querySelectorAll('[data-sede-map-layer]').forEach(btn => {
