@@ -45,7 +45,6 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
-    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -137,14 +136,15 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
-# Orígenes confiables para CSRF (túneles de desarrollo de VS Code y conexiones locales)
+# Orígenes confiables para CSRF (Tailscale Funnel, túneles de desarrollo y conexiones locales)
+_extra_csrf = [o.strip() for o in os.getenv('CSRF_TRUSTED_ORIGINS', '').split(',') if o.strip()]
 CSRF_TRUSTED_ORIGINS = [
     'https://*.ts.net',
     'https://*.devtunnels.ms',
     'https://*.github.dev',
     'http://localhost:8000',
     'http://127.0.0.1:8000',
-]
+] + _extra_csrf
 
 # Soporte para proxies inversos y túneles (VS Code Dev Tunnels, ngrok, Cloudflare, etc.)
 USE_X_FORWARDED_HOST = True

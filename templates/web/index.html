@@ -18,17 +18,22 @@
     <!-- OPEN GRAPH / FACEBOOK / WHATSAPP -->
     <meta property="og:type" content="website">
     <meta property="og:locale" content="es_BO">
-    <meta property="og:site_name" content="Centro Médico Escobar">
-    <meta property="og:title" content="Centro Médico Escobar | Cirugía Avanzada y Urgencias 24/7 en El Alto">
-    <meta property="og:description" content="Institución de salud especializada en cirugía mínimamente invasiva, diagnóstico de alta resolución y atención de guardia médica las 24 horas.">
-    <meta property="og:url" content="{{ request.build_absolute_uri|default:'https://centromedicoescobar.com/' }}">
-    <meta property="og:image" content="{% static 'img/logo.png' %}">
+    <meta property="og:site_name" content="{{ clinica_actual.nombre|default:'Centro Médico Escobar' }}">
+    <meta property="og:title" content="{{ clinica_actual.nombre|default:'Centro Médico Escobar' }} | Sistema de Gestión Médica Integral">
+    <meta property="og:description" content="Plataforma clínica integral: agenda médica, admisión, triaje de enfermería, consulta externa y atención de pacientes en tiempo real.">
+    <meta property="og:url" content="{{ request.build_absolute_uri }}">
+    <meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'img/og-preview.jpg' %}?v=1">
+    <meta property="og:image:secure_url" content="{{ request.scheme }}://{{ request.get_host }}{% static 'img/og-preview.jpg' %}?v=1">
+    <meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="{{ clinica_actual.nombre|default:'Centro Médico Escobar' }} - Sistema de Gestión Médica">
 
     <!-- TWITTER CARDS -->
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="Centro Médico Escobar | Portal Clínico & Pacientes">
-    <meta name="twitter:description" content="21 especialidades clínicas y quirúrgicas con quirófano activo las 24 horas en Zona Santiago II, El Alto.">
-    <meta name="twitter:image" content="{% static 'img/logo.png' %}">
+    <meta name="twitter:title" content="{{ clinica_actual.nombre|default:'Centro Médico Escobar' }} | Sistema de Gestión Médica">
+    <meta name="twitter:description" content="Plataforma clínica integral: agenda médica, admisión, triaje de enfermería, consulta externa y atención de pacientes.">
+    <meta name="twitter:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'img/og-preview.jpg' %}?v=1">
 
     <!-- Iconos y manifiesto -->
     <link rel="icon" type="image/png" href="{% static 'img/icono.png' %}">

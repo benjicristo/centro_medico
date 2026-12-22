@@ -14,6 +14,24 @@
     <link rel="icon" type="image/png" href="{% static 'img/icono.png' %}">
     <link rel="apple-touch-icon" href="{% static 'img/icono.png' %}">
 
+    <!-- Open Graph / WhatsApp / Redes Sociales -->
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="es_BO">
+    <meta property="og:site_name" content="{{ clinica_actual.nombre|default:'Centro Médico Escobar' }}">
+    <meta property="og:title" content="Acceso al Sistema | {{ clinica_actual.nombre|default:'Centro Médico Escobar' }}">
+    <meta property="og:description" content="Portal clínico seguro para personal médico, enfermería, recepción y administración. Agenda, triaje y consulta externa en tiempo real.">
+    <meta property="og:url" content="{{ request.build_absolute_uri }}">
+    <meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'img/og-preview.jpg' %}?v=1">
+    <meta property="og:image:secure_url" content="{{ request.scheme }}://{{ request.get_host }}{% static 'img/og-preview.jpg' %}?v=1">
+    <meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="{{ clinica_actual.nombre|default:'Centro Médico Escobar' }} - Portal de Acceso">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Acceso al Sistema | {{ clinica_actual.nombre|default:'Centro Médico Escobar' }}">
+    <meta name="twitter:description" content="Portal clínico seguro para gestión médica integral.">
+    <meta name="twitter:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'img/og-preview.jpg' %}?v=1">
+
     <!-- Configuración de colores -->
     <script>
         window.tailwind = window.tailwind || {};

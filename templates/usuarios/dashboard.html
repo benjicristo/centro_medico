@@ -28,28 +28,6 @@
 {% block content %}
 <div class="space-y-5 sm:space-y-6">
 
-    {% if es_superadmin_global and not clinica_actual %}
-    <!-- Guía de Configuración Inicial cuando el sistema arranca vacío -->
-    <div class="p-5 sm:p-6 rounded-2xl sm:rounded-3xl bg-primary-rgba border-2 border-primary/35 shadow-md flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div class="flex items-start gap-3.5">
-            <div class="w-12 h-12 rounded-2xl bg-primary text-white flex items-center justify-center text-xl shrink-0 shadow-sm">
-                <i class="fa-solid fa-building-circle-check"></i>
-            </div>
-            <div class="space-y-1">
-                <span class="text-[10px] font-black uppercase tracking-wider text-primary block">Primer Paso Obligatorio</span>
-                <h3 class="text-base sm:text-lg font-black text-title-custom m-0">Configura tu Establecimiento Principal</h3>
-                <p class="text-xs text-subtitle-custom m-0 max-w-2xl">
-                    El sistema aún no tiene ningún centro médico registrado. Registra primero los datos, pisos y salas de tu establecimiento principal para habilitar Consultorios, Personal y Agenda.
-                </p>
-            </div>
-        </div>
-        <a href="{% url 'clinica_sedes' %}" class="btn btn-primary px-5 py-2.5 rounded-2xl text-xs font-black uppercase tracking-wider shrink-0 inline-flex items-center gap-2 no-underline shadow-sm">
-            <i class="fa-solid fa-hospital-user"></i>
-            <span>Registrar Establecimiento</span>
-        </a>
-    </div>
-    {% endif %}
-
     <!-- Tarjeta de Bienvenida y Acciones Rápidas -->
     <div class="p-5 sm:p-6 md:p-7 rounded-2xl sm:rounded-3xl bg-card border border-card shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4 sm:gap-6 transition-all duration-300">
         <div class="space-y-1.5 min-w-0">
@@ -152,30 +130,6 @@
         </h3>
 
         <div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            {% if user.role == 'ENFERMERIA' or user.role == 'ADMIN' or user.is_superuser %}
-            <a href="{% url 'estacion_triaje' %}" class="p-4 rounded-2xl bg-card border border-card shadow-xs hover:shadow-md hover:border-primary/40 transition-all flex flex-col justify-between group">
-                <div class="w-10 h-10 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center text-lg mb-3 border border-rose-500/20 group-hover:scale-105 transition-transform">
-                    <i class="fa-solid fa-heart-pulse"></i>
-                </div>
-                <div>
-                    <h4 class="text-xs sm:text-sm font-bold text-title-custom m-0 group-hover:text-primary transition-colors">Estación de Triaje</h4>
-                    <p class="text-[11px] text-muted-custom m-0 mt-0.5 line-clamp-1">Signos vitales y prioridad</p>
-                </div>
-            </a>
-            {% endif %}
-
-            {% if user.role == 'MEDICO' or user.role == 'ADMIN' or user.is_superuser %}
-            <a href="{% url 'consola_consulta' %}" class="p-4 rounded-2xl bg-card border border-card shadow-xs hover:shadow-md hover:border-primary/40 transition-all flex flex-col justify-between group">
-                <div class="w-10 h-10 rounded-xl bg-primary-rgba text-primary flex items-center justify-center text-lg mb-3 border border-primary/20 group-hover:scale-105 transition-transform">
-                    <i class="fa-solid fa-user-doctor"></i>
-                </div>
-                <div>
-                    <h4 class="text-xs sm:text-sm font-bold text-title-custom m-0 group-hover:text-primary transition-colors">Consulta Externa</h4>
-                    <p class="text-[11px] text-muted-custom m-0 mt-0.5 line-clamp-1">Atención y receta digital</p>
-                </div>
-            </a>
-            {% endif %}
-
             {% if user.role == 'ENFERMERIA' or user.role == 'MEDICO' %}
             <a href="{% url 'sala_espera' %}" class="p-4 rounded-2xl bg-card border border-card shadow-xs hover:shadow-md hover:border-primary/40 transition-all flex flex-col justify-between group">
                 <div class="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center text-lg mb-3 border border-primary/20 group-hover:scale-105 transition-transform">
@@ -237,4 +191,95 @@
     </div>
 
 </div>
+{% endblock %}
+
+{% block modals %}
+{% if es_superadmin_global and not clinica_actual %}
+<!-- Modal de Configuración Inicial (Primer Paso Obligatorio) -->
+<div class="modal fade" id="modal-configuracion-inicial" tabindex="-1" aria-labelledby="modalConfigInicialLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content rounded-[28px] bg-card border border-card shadow-2xl overflow-hidden">
+            <!-- Cabecera -->
+            <div class="p-6 pb-4 border-b border-card flex items-start justify-between gap-4">
+                <div class="flex items-start gap-3.5">
+                    <div class="w-12 h-12 rounded-2xl bg-primary text-white flex items-center justify-center text-xl shrink-0 shadow-sm">
+                        <i class="fa-solid fa-building-circle-check"></i>
+                    </div>
+                    <div class="space-y-1">
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-primary-rgba text-primary border border-primary/20">
+                            <i class="fa-solid fa-star text-[9px]"></i> Primer Paso Obligatorio
+                        </span>
+                        <h5 id="modalConfigInicialLabel" class="text-lg sm:text-xl font-black text-title-custom m-0">
+                            Configura tu Establecimiento Principal
+                        </h5>
+                    </div>
+                </div>
+                <button type="button" class="btn-close mt-1" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+
+            <!-- Cuerpo -->
+            <div class="p-6 space-y-5">
+                <p class="text-xs sm:text-sm text-subtitle-custom font-medium m-0 leading-relaxed">
+                    ¡Bienvenido a tu nuevo sistema! Antes de comenzar a operar, necesitas registrar los datos de tu <strong class="text-title-custom font-bold">establecimiento principal</strong> para habilitar todos los módulos clínicos.
+                </p>
+
+                <!-- Guía visual de 3 pasos -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="p-3.5 rounded-2xl bg-primary-rgba border border-primary/25 space-y-1.5">
+                        <div class="flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-full bg-primary text-white text-[11px] font-black flex items-center justify-center shrink-0">1</span>
+                            <span class="text-xs font-black text-title-custom">Establecimiento</span>
+                        </div>
+                        <p class="text-[11px] text-subtitle-custom m-0 leading-snug">
+                            Nombre, dirección, logo y datos de tu sede principal.
+                        </p>
+                    </div>
+                    <div class="p-3.5 rounded-2xl bg-slate-500/5 border border-card space-y-1.5">
+                        <div class="flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-full bg-slate-500/20 text-title-custom text-[11px] font-black flex items-center justify-center shrink-0">2</span>
+                            <span class="text-xs font-black text-title-custom">Pisos y Salas</span>
+                        </div>
+                        <p class="text-[11px] text-muted-custom m-0 leading-snug">
+                            Organiza consultorios y áreas de atención médica.
+                        </p>
+                    </div>
+                    <div class="p-3.5 rounded-2xl bg-slate-500/5 border border-card space-y-1.5">
+                        <div class="flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-full bg-slate-500/20 text-title-custom text-[11px] font-black flex items-center justify-center shrink-0">3</span>
+                            <span class="text-xs font-black text-title-custom">Personal y Agenda</span>
+                        </div>
+                        <p class="text-[11px] text-muted-custom m-0 leading-snug">
+                            Habilita médicos, horarios, triaje y citas.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pie de acciones -->
+            <div class="px-6 py-4 border-t border-card flex flex-col-reverse sm:flex-row items-center justify-end gap-2.5">
+                <button type="button" class="btn btn-outline-secondary w-full sm:w-auto px-5 py-2.5 rounded-2xl text-xs font-bold uppercase tracking-wider" data-bs-dismiss="modal">
+                    Hacerlo después
+                </button>
+                <a href="{% url 'clinica_sedes' %}" class="btn btn-primary w-full sm:w-auto px-6 py-2.5 rounded-2xl text-xs font-black uppercase tracking-wider shadow-sm inline-flex items-center justify-center gap-2 no-underline">
+                    <i class="fa-solid fa-hospital-user"></i>
+                    <span>Registrar Establecimiento</span>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if es_superadmin_global and not clinica_actual %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const modalEl = document.getElementById('modal-configuracion-inicial');
+        if (modalEl && window.bootstrap) {
+            window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+        }
+    });
+</script>
+{% endif %}
 {% endblock %}
