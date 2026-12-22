@@ -62,16 +62,6 @@
                     <i class="fa-solid fa-ticket mr-1.5"></i> {% if user.role == 'PACIENTE' %}Mis Citas Médicas{% else %}Agenda y Emisión{% endif %}
                 </a>
                 {% endif %}
-                {% if user.role == 'ADMIN' or user.role == 'ENFERMERIA' or user.is_superuser %}
-                <a href="{% url 'estacion_triaje' %}" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Estación de Triaje">
-                    <i class="fa-solid fa-heart-pulse mr-1.5"></i> Estación de Triaje
-                </a>
-                {% endif %}
-                {% if user.role == 'ADMIN' or user.role == 'MEDICO' or user.is_superuser %}
-                <a href="{% url 'consola_consulta' %}" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Consulta Externa">
-                    <i class="fa-solid fa-stethoscope mr-1.5"></i> Consulta Externa
-                </a>
-                {% endif %}
                 {% if user.role != 'PACIENTE' %}
                 <a href="{% url 'sala_espera' %}" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Sala de Espera de Hoy">
                     <i class="fa-solid fa-tv mr-1.5"></i> Sala de Espera de Hoy
@@ -79,6 +69,50 @@
                 {% endif %}
             </div>
         </div>
+
+        <!-- Categoría Desplegable: ENFERMERÍA Y TRIAJE -->
+        {% if user.role == 'ADMIN' or user.role == 'ENFERMERIA' or user.is_superuser %}
+        <div class="sidebar-dropdown">
+            <button type="button" class="sidebar-dropdown-toggle w-full flex items-center justify-between sidebar-link m3-nav-item px-4 py-3 text-sm font-bold transition-all duration-200 whitespace-nowrap"
+                    data-bs-toggle="collapse" data-bs-target="#menu-triaje" aria-expanded="false">
+                <span class="flex items-center gap-3 truncate">
+                    <i class="fa-solid fa-heart-pulse text-base"></i>
+                    <span>Enfermería y Triaje</span>
+                </span>
+                <i class="fa-solid fa-chevron-down text-[10px] transition-transform duration-200 arrow-icon"></i>
+            </button>
+            <div id="menu-triaje" class="collapse px-1 mt-1 space-y-1 border-l-2 border-primary/20 ml-3.5">
+                <a href="{% url 'estacion_triaje' %}" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Cola de Triaje">
+                    <i class="fa-solid fa-stethoscope mr-1.5"></i> Cola de Triaje
+                </a>
+                <a href="{% url 'triaje_historial' %}" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Historial de Triajes">
+                    <i class="fa-solid fa-clock-rotate-left mr-1.5"></i> Historial de Triajes
+                </a>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Categoría Desplegable: CONSULTA EXTERNA -->
+        {% if user.role == 'ADMIN' or user.role == 'MEDICO' or user.is_superuser %}
+        <div class="sidebar-dropdown">
+            <button type="button" class="sidebar-dropdown-toggle w-full flex items-center justify-between sidebar-link m3-nav-item px-4 py-3 text-sm font-bold transition-all duration-200 whitespace-nowrap"
+                    data-bs-toggle="collapse" data-bs-target="#menu-consulta" aria-expanded="false">
+                <span class="flex items-center gap-3 truncate">
+                    <i class="fa-solid fa-user-doctor text-base"></i>
+                    <span>Consulta Externa</span>
+                </span>
+                <i class="fa-solid fa-chevron-down text-[10px] transition-transform duration-200 arrow-icon"></i>
+            </button>
+            <div id="menu-consulta" class="collapse px-1 mt-1 space-y-1 border-l-2 border-primary/20 ml-3.5">
+                <a href="{% url 'consola_consulta' %}" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Cola de Atención">
+                    <i class="fa-solid fa-notes-medical mr-1.5"></i> Cola de Atención
+                </a>
+                <a href="{% url 'consulta_historial' %}" class="sidebar-sublink block py-1.5 pl-2.5 pr-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:text-primary hover:bg-primary/10 transition-all duration-150 whitespace-nowrap" title="Historial de Consultas">
+                    <i class="fa-solid fa-clock-rotate-left mr-1.5"></i> Historial de Consultas
+                </a>
+            </div>
+        </div>
+        {% endif %}
 
         <!-- Categoría Desplegable: PERSONAL Y PACIENTES -->
         {% if user.role == 'ADMIN' or user.role == 'RECEPCIONISTA' or user.is_superuser %}

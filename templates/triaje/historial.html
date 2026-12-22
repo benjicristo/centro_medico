@@ -1,0 +1,227 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Historial de Triajes - Enfermería{% endblock %}
+{% block breadcrumb %}Enfermería y Triaje / Historial de Triajes{% endblock %}
+
+{% block hero_icon %}<i class="fa-solid fa-clock-rotate-left"></i>{% endblock %}
+{% block hero_title %}Historial de Triajes{% endblock %}
+{% block hero_subtitle %}Consulta de evaluaciones de signos vitales realizadas, prioridad asignada y personal de Enfermería responsable.{% endblock %}
+
+{% block hero_actions %}
+<a href="{% url 'estacion_triaje' %}" class="btn bg-white hover:bg-white/95 text-primary font-black py-2 px-3.5 rounded-2xl text-xs uppercase tracking-wider flex items-center gap-2 shadow-sm border-0 transition-all min-h-[38px] no-underline">
+    <i class="fa-solid fa-heart-pulse"></i>
+    <span>Ir a Cola de Triaje</span>
+</a>
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/triaje.css' %}?v=3.0.0">
+{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto space-y-5">
+    <div class="p-6 md:p-8 rounded-[28px] bg-card border border-card shadow-lg transition-all duration-300 space-y-5">
+
+        <!-- Filtros limpios -->
+        <form id="form-filtros-triaje" method="get" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end border-b border-card pb-5">
+            <input type="hidden" name="per_page" value="{{ per_page }}">
+            <div class="lg:col-span-4 space-y-1">
+                <label for="f-triaje-q" class="block text-[10px] font-black uppercase tracking-wider text-muted-custom">Buscar paciente / CI / código</label>
+                <input type="text" id="f-triaje-q" name="q" value="{{ filtros.q }}" placeholder="Nombre, apellido, CI o FCH..." class="triaje-campo-input w-full px-3.5 py-2 rounded-xl text-xs font-medium">
+            </div>
+            <div class="lg:col-span-2 space-y-1">
+                <label for="f-triaje-prio" class="block text-[10px] font-black uppercase tracking-wider text-muted-custom">Prioridad</label>
+                <select id="f-triaje-prio" name="prioridad" class="triaje-campo-input w-full px-3 py-2 rounded-xl text-xs font-semibold">
+                    <option value="">Todas</option>
+                    <option value="URGENTE" {% if filtros.prioridad == 'URGENTE' %}selected{% endif %}>Urgente</option>
+                    <option value="PREFERENTE" {% if filtros.prioridad == 'PREFERENTE' %}selected{% endif %}>Preferente</option>
+                    <option value="NORMAL" {% if filtros.prioridad == 'NORMAL' %}selected{% endif %}>Normal</option>
+                </select>
+            </div>
+            <div class="lg:col-span-2 space-y-1">
+                <label for="f-triaje-enf" class="block text-[10px] font-black uppercase tracking-wider text-muted-custom">Evaluado por</label>
+                <select id="f-triaje-enf" name="enfermero_id" class="triaje-campo-input w-full px-3 py-2 rounded-xl text-xs font-semibold">
+                    <option value="">Todo el equipo</option>
+                    {% for enf in enfermeros %}
+                        <option value="{{ enf.id }}" {% if filtros.enfermero_id == enf.id|stringformat:'s' %}selected{% endif %}>
+                            {{ enf.persona.get_nombre_completo|default:enf.email }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="lg:col-span-2 space-y-1">
+                <label for="f-triaje-desde" class="block text-[10px] font-black uppercase tracking-wider text-muted-custom">Desde</label>
+                <input type="date" id="f-triaje-desde" name="fecha_desde" value="{{ filtros.fecha_desde }}" class="triaje-campo-input w-full px-3 py-2 rounded-xl text-xs font-medium">
+            </div>
+            <div class="lg:col-span-2 space-y-1">
+                <label for="f-triaje-hasta" class="block text-[10px] font-black uppercase tracking-wider text-muted-custom">Hasta</label>
+                <input type="date" id="f-triaje-hasta" name="fecha_hasta" value="{{ filtros.fecha_hasta }}" class="triaje-campo-input w-full px-3 py-2 rounded-xl text-xs font-medium">
+            </div>
+            <div class="sm:col-span-2 lg:col-span-12 flex items-center justify-between gap-2 pt-1">
+                <span class="text-[11px] font-semibold text-muted-custom">
+                    {{ page_obj.paginator.count }} registro{{ page_obj.paginator.count|pluralize }} encontrado{{ page_obj.paginator.count|pluralize }}
+                </span>
+                <div class="flex items-center gap-2">
+                    {% if hay_filtros %}
+                        <a href="{% url 'triaje_historial' %}?per_page={{ per_page }}" class="btn btn-outline-secondary px-3.5 py-2 rounded-xl text-xs font-bold no-underline">Limpiar</a>
+                    {% endif %}
+                    <button type="submit" class="btn btn-primary px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-filter"></i>
+                        <span>Filtrar</span>
+                    </button>
+                </div>
+            </div>
+        </form>
+
+        <!-- Tabla responsiva -->
+        {% if page_obj.object_list %}
+        <div class="overflow-x-auto rounded-2xl border border-card">
+            <table class="table table-hover align-middle w-full min-w-[900px] text-xs text-left mb-0">
+                <thead>
+                    <tr class="border-b border-card text-[10px] font-black uppercase tracking-wider text-muted-custom bg-main">
+                        <th class="py-3 px-4">Fecha / Hora</th>
+                        <th class="py-3 px-4">Ficha</th>
+                        <th class="py-3 px-4">Paciente</th>
+                        <th class="py-3 px-4">Evaluado por</th>
+                        <th class="py-3 px-4">Signos Clave</th>
+                        <th class="py-3 px-4">Prioridad</th>
+                        <th class="py-3 px-4 text-right">Acción</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-card">
+                    {% for reg in page_obj.object_list %}
+                    <tr class="hover:bg-main/60 transition-colors">
+                        <td class="py-3 px-4 whitespace-nowrap triaje-num-tabular">
+                            <span class="font-bold text-title-custom block">{{ reg.fecha_registro|date:"d/m/Y" }}</span>
+                            <span class="text-[11px] text-muted-custom">{{ reg.fecha_registro|time:"H:i" }}</span>
+                        </td>
+                        <td class="py-3 px-4 whitespace-nowrap">
+                            <span class="font-black text-primary triaje-num-tabular block">#{{ reg.cita.numero_ficha|stringformat:"02d" }}</span>
+                            <span class="text-[10px] text-muted-custom font-mono">{{ reg.cita.codigo_cita }}</span>
+                        </td>
+                        <td class="py-3 px-4">
+                            <span class="font-bold text-title-custom block">{{ reg.cita.paciente.persona.get_nombre_completo|default:reg.cita.paciente.email }}</span>
+                            <span class="text-[10px] text-muted-custom">{{ reg.cita.paciente.persona.get_documento_formateado|default:"Sin documento" }}</span>
+                        </td>
+                        <td class="py-3 px-4">
+                            <span class="font-semibold text-subtitle-custom block">{{ reg.enfermero.persona.get_nombre_completo|default:reg.enfermero.email }}</span>
+                        </td>
+                        <td class="py-3 px-4 whitespace-nowrap triaje-num-tabular text-subtitle-custom font-semibold">
+                            PA {{ reg.presion_sistolica }}/{{ reg.presion_diastolica }} · SpO2 {{ reg.saturacion_oxigeno }}% · {{ reg.temperatura }}°C
+                        </td>
+                        <td class="py-3 px-4 whitespace-nowrap">
+                            <div class="inline-flex items-center gap-1.5">
+                                {% if reg.nivel_prioridad == 'URGENTE' %}
+                                    <span class="triaje-prio-urgente px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase">Urgente</span>
+                                {% elif reg.nivel_prioridad == 'PREFERENTE' %}
+                                    <span class="triaje-prio-preferente px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase">Preferente</span>
+                                {% else %}
+                                    <span class="triaje-prio-normal px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase">Normal</span>
+                                {% endif %}
+                                {% if reg.alerta_diastolica %}
+                                    <span class="triaje-alerta-pad px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase">PAD</span>
+                                {% endif %}
+                            </div>
+                        </td>
+                        <td class="py-3 px-4 text-right whitespace-nowrap">
+                            <button type="button" class="btn btn-sm btn-outline-primary px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer btn-ver-triaje" data-id="{{ reg.id }}">
+                                <i class="fa-solid fa-eye"></i>
+                                <span>Ver Ficha</span>
+                            </button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Barra de paginación SIEMPRE visible -->
+        <div class="p-4 rounded-2xl bg-main border border-card flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div class="flex items-center gap-2 text-xs text-muted-custom font-semibold">
+                <span>Mostrar</span>
+                <select id="select-per-page-triaje" class="triaje-campo-input text-xs font-bold py-1 px-2.5 rounded-xl cursor-pointer">
+                    <option value="10" {% if per_page == 10 %}selected{% endif %}>10</option>
+                    <option value="25" {% if per_page == 25 %}selected{% endif %}>25</option>
+                    <option value="50" {% if per_page == 50 %}selected{% endif %}>50</option>
+                </select>
+                <span>registros por página</span>
+            </div>
+
+            <div class="text-xs text-muted-custom font-semibold triaje-num-tabular">
+                Mostrando {{ page_obj.start_index }} a {{ page_obj.end_index }} de {{ page_obj.paginator.count }} registros
+            </div>
+
+            <div class="flex items-center gap-1.5">
+                {% if page_obj.has_previous %}
+                    <a href="?page={{ page_obj.previous_page_number }}&per_page={{ per_page }}&q={{ filtros.q|urlencode }}&prioridad={{ filtros.prioridad }}&enfermero_id={{ filtros.enfermero_id }}&fecha_desde={{ filtros.fecha_desde }}&fecha_hasta={{ filtros.fecha_hasta }}" class="w-8 h-8 rounded-xl border border-card bg-card text-title-custom hover:text-primary flex items-center justify-center text-xs font-bold no-underline">
+                        <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                    </a>
+                {% else %}
+                    <span class="w-8 h-8 rounded-xl border border-card bg-card text-muted-custom opacity-40 flex items-center justify-center text-xs">
+                        <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                    </span>
+                {% endif %}
+
+                {% for num in page_obj.paginator.page_range %}
+                    {% if num == page_obj.number %}
+                        <span class="w-8 h-8 rounded-xl bg-primary text-white flex items-center justify-center text-xs font-black">{{ num }}</span>
+                    {% elif num >= page_obj.number|add:"-2" and num <= page_obj.number|add:"2" %}
+                        <a href="?page={{ num }}&per_page={{ per_page }}&q={{ filtros.q|urlencode }}&prioridad={{ filtros.prioridad }}&enfermero_id={{ filtros.enfermero_id }}&fecha_desde={{ filtros.fecha_desde }}&fecha_hasta={{ filtros.fecha_hasta }}" class="w-8 h-8 rounded-xl border border-card bg-card text-title-custom hover:text-primary flex items-center justify-center text-xs font-bold no-underline">{{ num }}</a>
+                    {% endif %}
+                {% endfor %}
+
+                {% if page_obj.has_next %}
+                    <a href="?page={{ page_obj.next_page_number }}&per_page={{ per_page }}&q={{ filtros.q|urlencode }}&prioridad={{ filtros.prioridad }}&enfermero_id={{ filtros.enfermero_id }}&fecha_desde={{ filtros.fecha_desde }}&fecha_hasta={{ filtros.fecha_hasta }}" class="w-8 h-8 rounded-xl border border-card bg-card text-title-custom hover:text-primary flex items-center justify-center text-xs font-bold no-underline">
+                        <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                    </a>
+                {% else %}
+                    <span class="w-8 h-8 rounded-xl border border-card bg-card text-muted-custom opacity-40 flex items-center justify-center text-xs">
+                        <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                    </span>
+                {% endif %}
+            </div>
+        </div>
+        {% else %}
+        <div class="p-10 rounded-2xl border border-dashed border-card bg-main text-center space-y-2">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-primary-rgba text-primary flex items-center justify-center text-2xl">
+                <i class="fa-regular fa-folder-open"></i>
+            </div>
+            <p class="text-sm font-black text-title-custom m-0">No hay registros de triaje</p>
+            <p class="text-xs text-muted-custom m-0">Ajusta los filtros o realiza una evaluación desde la Cola de Triaje.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script id="triaje-historial-data" type="application/json">{{ detalles_json|safe }}</script>
+{% endblock %}
+
+{% block modals %}
+<!-- Modal de detalle de ficha de triaje -->
+<div id="modal-detalle-triaje" class="hidden fixed inset-0 z-[1060] items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm" role="dialog" aria-modal="true">
+    <div class="w-full max-w-2xl rounded-[28px] bg-card border border-card shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+        <div class="px-6 py-4 border-b border-card flex items-center justify-between gap-3 shrink-0">
+            <div class="min-w-0">
+                <h3 id="modal-triaje-titulo" class="text-base font-black text-title-custom m-0 truncate">Ficha de Triaje</h3>
+                <p id="modal-triaje-subtitulo" class="text-[11px] text-muted-custom font-medium m-0 truncate"></p>
+            </div>
+            <button type="button" data-close-det-triaje class="w-9 h-9 rounded-xl border border-card bg-main text-subtitle-custom hover:text-primary flex items-center justify-center cursor-pointer shrink-0">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <div id="modal-triaje-body" class="px-6 py-5 overflow-y-auto flex-1"></div>
+        <div class="px-6 py-4 border-t border-card flex items-center justify-end gap-2 shrink-0">
+            <a id="modal-triaje-editar" href="#" class="hidden btn btn-outline-primary px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 no-underline">
+                <i class="fa-solid fa-pen-to-square"></i>
+                <span>Editar Triaje</span>
+            </a>
+            <button type="button" data-close-det-triaje class="btn btn-primary px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer">Cerrar</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/triaje_historial.js' %}?v=2.0.0"></script>
+{% endblock %}

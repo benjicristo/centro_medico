@@ -7,6 +7,10 @@
     const apiDatosUrl = root.dataset.apiDatosUrl;
     const apiEstadoBase = root.dataset.apiEstadoBase;
     const sedeId = root.dataset.sedeId || 'all';
+    const userRole = root.dataset.userRole || '';
+    const esAdmin = root.dataset.esAdmin === 'true';
+    const esRecepcion = userRole === 'RECEPCIONISTA';
+    const puedeAtender = esAdmin || userRole === 'MEDICO';
     const puedeGestionar = root.dataset.puedeGestionar === 'true';
 
     let estadoActual = null;
@@ -117,6 +121,17 @@
         return 5;
     }
 
+    function obtenerSiguienteParaRol(lista) {
+        if (!lista || lista.length === 0) return null;
+        if (esRecepcion) {
+            return lista.find(i => i.estado === 'PROGRAMADA') || null;
+        }
+        if (puedeAtender) {
+            return lista.find(i => i.estado === 'EN_ESPERA') || null;
+        }
+        return null;
+    }
+
     function renderEnAtencion(lista, animarLlamado) {
         if (!elPanelPrincipal) return;
         if (!lista || lista.length === 0) {
@@ -127,7 +142,7 @@
                     </div>
                     <h3 class="text-lg sm:text-xl font-black text-title-custom m-0">En espera del próximo llamado</h3>
                     <p class="text-xs sm:text-sm text-muted-custom font-medium m-0 max-w-sm">
-                        Cuando recepción o un médico llame a la siguiente ficha, el número y el consultorio aparecerán aquí en grande.
+                        Cuando recepción o un médico llame a la siguiente ficha, el número y el consultorio aparecerán aquí en pantalla.
                     </p>
                 </div>
             `;
@@ -138,13 +153,16 @@
         const otros = modoTvActivo ? lista.slice(1, 3) : lista.slice(1);
         const flashClass = animarLlamado ? 'sala-llamado-flash' : '';
 
+        const btnAbrirFichaPrincipal = (puedeAtender && principal.url_atender) ? `
+                <a href="${escapeHtml(principal.url_atender)}"
+                   class="btn bg-white text-primary hover:bg-white/90 font-black px-4 py-2 rounded-xl text-xs uppercase tracking-wider flex items-center gap-1.5 border-0 shadow-sm no-underline">
+                    <i class="fa-solid fa-stethoscope"></i>
+                    <span>Abrir Ficha</span>
+                </a>` : '';
+
         const accionesPrincipal = puedeGestionar ? `
             <div class="sala-solo-gestion flex flex-wrap items-center justify-center gap-2 pt-4 mt-4 border-t border-white/20 w-full">
-                <button type="button" data-accion-estado="ATENDIDA" data-codigo="${escapeHtml(principal.codigo_cita)}"
-                        class="btn bg-white text-primary hover:bg-white/90 font-black px-4 py-2 rounded-xl text-xs uppercase tracking-wider flex items-center gap-1.5 border-0 shadow-sm cursor-pointer">
-                    <i class="fa-solid fa-check-double"></i>
-                    <span>Finalizar Atención</span>
-                </button>
+                ${btnAbrirFichaPrincipal}
                 <button type="button" data-accion-estado="EN_ESPERA" data-codigo="${escapeHtml(principal.codigo_cita)}"
                         class="btn bg-white/15 hover:bg-white/25 text-white font-bold px-3.5 py-2 rounded-xl text-xs uppercase tracking-wider flex items-center gap-1.5 border border-white/25 cursor-pointer">
                     <i class="fa-solid fa-rotate-left"></i>
@@ -153,7 +171,7 @@
                 <button type="button" data-accion-estado="NO_ASISTIO" data-codigo="${escapeHtml(principal.codigo_cita)}"
                         class="btn bg-rose-500/80 hover:bg-rose-600 text-white font-bold px-3.5 py-2 rounded-xl text-xs uppercase tracking-wider flex items-center gap-1.5 border-0 cursor-pointer" title="No respondió al llamado">
                     <i class="fa-solid fa-user-xmark"></i>
-                    <span>No vino</span>
+                    <span>No respondió</span>
                 </button>
             </div>
         ` : '';
@@ -169,11 +187,11 @@
                             <p class="text-[11px] text-subtitle-custom font-semibold truncate m-0">${escapeHtml(item.paciente)} · ${escapeHtml(item.servicio)}</p>
                         </div>
                     </div>
-                    ${puedeGestionar ? `
-                    <button type="button" data-accion-estado="ATENDIDA" data-codigo="${escapeHtml(item.codigo_cita)}"
-                            class="sala-solo-gestion btn btn-sm btn-primary rounded-xl px-3 py-1.5 text-[11px] font-black uppercase shrink-0 cursor-pointer">
-                        <i class="fa-solid fa-check mr-1"></i> Finalizar
-                    </button>` : ''}
+                    ${(puedeAtender && item.url_atender) ? `
+                    <a href="${escapeHtml(item.url_atender)}"
+                       class="sala-solo-gestion btn btn-sm btn-primary rounded-xl px-3 py-1.5 text-[11px] font-black uppercase shrink-0 no-underline">
+                        <i class="fa-solid fa-stethoscope mr-1"></i> Abrir Ficha
+                    </a>` : ''}
                 </div>
             `).join('');
             otrosHtml = `
@@ -226,26 +244,32 @@
             return;
         }
 
+        const idxSiguienteMedico = lista.findIndex(i => i.estado === 'EN_ESPERA');
+
         if (modoTvActivo) {
             const visibles = lista.slice(0, obtenerLimiteTv());
             elListaPorPasar.innerHTML = visibles.map((item, idx) => {
                 const enSala = item.estado === 'EN_ESPERA';
                 const enTriaje = item.estado === 'EN_ESPERA_TRIAJE';
-                const estadoPill = idx === 0
+                const esSiguiente = idx === idxSiguienteMedico;
+                const destino = enSala
+                    ? `${item.consultorio}${item.piso ? ' · ' + item.piso : ''}`
+                    : (enTriaje ? 'Enfermería' : `Recepción · ${item.hora_inicio}`);
+                const estadoPill = esSiguiente
                     ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-primary text-white uppercase shrink-0">Siguiente</span>'
                     : (enSala
-                        ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 uppercase shrink-0">En Sala</span>'
+                        ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-black sala-stage-espera uppercase shrink-0">Esperando Médico</span>'
                         : (enTriaje
-                            ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-black triaje-prio-preferente uppercase shrink-0">En Triaje</span>'
-                            : '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/25 uppercase shrink-0">Citado</span>'));
+                            ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-black sala-stage-enfermeria uppercase shrink-0">En Enfermería</span>'
+                            : '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-black sala-stage-citado uppercase shrink-0">Citado</span>'));
                 return `
-                    <div class="sala-tv-item-anim p-3 rounded-2xl bg-card border ${idx === 0 ? 'border-primary/40 shadow-xs' : 'border-card'} flex items-center justify-between gap-3">
+                    <div class="sala-tv-item-anim p-3 rounded-2xl bg-card border ${esSiguiente ? 'border-primary/40 shadow-xs' : 'border-card'} flex items-center justify-between gap-3">
                         <div class="flex items-center gap-3.5 min-w-0">
-                            <div class="w-16 h-12 rounded-xl ${idx === 0 ? 'bg-primary text-white' : 'bg-primary-rgba text-primary border border-primary/20'} font-black text-xl flex items-center justify-center sala-num-tabular shrink-0">
+                            <div class="w-16 h-12 rounded-xl ${esSiguiente ? 'bg-primary text-white' : 'bg-primary-rgba text-primary border border-primary/20'} font-black text-xl flex items-center justify-center sala-num-tabular shrink-0">
                                 ${escapeHtml(item.ficha_label)}
                             </div>
                             <div class="min-w-0">
-                                <p class="text-sm font-black text-title-custom uppercase truncate m-0">${escapeHtml(item.consultorio)}</p>
+                                <p class="text-sm font-black text-title-custom uppercase truncate m-0">${escapeHtml(destino)}</p>
                                 <p class="text-xs font-semibold text-subtitle-custom truncate m-0">${escapeHtml(item.paciente)}</p>
                             </div>
                         </div>
@@ -261,63 +285,60 @@
         const filasHtml = visibles.map((item, idx) => {
             const enSala = item.estado === 'EN_ESPERA';
             const enTriaje = item.estado === 'EN_ESPERA_TRIAJE';
+            const esSiguiente = idx === idxSiguienteMedico;
             const badgeEstado = enSala
-                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 uppercase">En Sala</span>'
+                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black sala-stage-espera uppercase">Esperando Médico</span>'
                 : (enTriaje
-                    ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black triaje-prio-preferente uppercase">En Triaje</span>'
-                    : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/25 uppercase">Citado</span>');
-            let badgePrioridad = '';
-            if (puedeGestionar && item.tiene_triaje && item.prioridad) {
-                const clsPrio = item.prioridad === 'URGENTE'
-                    ? 'triaje-prio-urgente'
-                    : (item.prioridad === 'PREFERENTE' ? 'triaje-prio-preferente' : 'triaje-prio-normal');
-                const zTxt = item.puntaje_difuso != null ? ` · z* ${Number(item.puntaje_difuso).toFixed(1)}` : (item.es_menor_edad ? ' · Manual' : '');
-                badgePrioridad = `<span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${clsPrio}">${escapeHtml(item.prioridad_display || item.prioridad)}${zTxt}</span>`;
-                if (item.alerta_diastolica) {
-                    badgePrioridad += ' <span class="px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase triaje-alerta-pad">PAD</span>';
-                }
-            }
-            const siguienteTag = idx === 0
+                    ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black sala-stage-enfermeria uppercase">En Enfermería</span>'
+                    : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black sala-stage-citado uppercase">Citado</span>');
+            const siguienteTag = esSiguiente
                 ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-primary-rgba text-primary border border-primary/25 uppercase">Siguiente</span>'
                 : '';
 
             let acciones = '';
             if (puedeGestionar) {
-                const botonesPrevios = enSala
-                    ? `<button type="button" data-accion-estado="PROGRAMADA" data-codigo="${escapeHtml(item.codigo_cita)}"
-                               class="btn btn-sm btn-outline-secondary rounded-xl px-2 py-1.5 text-[10px] font-bold cursor-pointer" title="Revertir a Programada">
-                           <i class="fa-solid fa-rotate-left"></i>
-                       </button>`
-                    : (enTriaje
-                        ? `<button type="button" data-accion-estado="EN_ESPERA" data-codigo="${escapeHtml(item.codigo_cita)}"
-                                   class="btn btn-sm btn-outline-secondary rounded-xl px-2.5 py-1.5 text-[10px] font-bold uppercase cursor-pointer" title="Pase directo excepcional a sala sin triaje">
-                               <i class="fa-solid fa-forward-step"></i>
-                               <span class="hidden sm:inline ml-1">Directo</span>
-                           </button>`
-                        : `<button type="button" data-accion-estado="EN_ESPERA_TRIAJE" data-codigo="${escapeHtml(item.codigo_cita)}"
-                                   class="btn btn-sm btn-outline-primary rounded-xl px-2.5 py-1.5 text-[10px] font-black uppercase cursor-pointer" title="Confirmar llegada y enviar a Triaje">
-                               <i class="fa-solid fa-heart-pulse"></i>
-                               <span class="hidden sm:inline ml-1">A Triaje</span>
-                           </button>`);
-                acciones = `
-                    <div class="sala-solo-gestion flex flex-wrap items-center gap-1.5 shrink-0">
-                        ${botonesPrevios}
-                        <button type="button" data-accion-estado="EN_ATENCION" data-codigo="${escapeHtml(item.codigo_cita)}"
-                                class="btn btn-sm btn-primary rounded-xl px-3 py-1.5 text-[10px] font-black uppercase cursor-pointer" title="Llamar ficha a consultorio">
-                            <i class="fa-solid fa-bullhorn mr-1"></i> Llamar
-                        </button>
-                        <button type="button" data-accion-estado="NO_ASISTIO" data-codigo="${escapeHtml(item.codigo_cita)}"
-                                class="btn btn-sm btn-outline-danger rounded-xl px-2 py-1.5 text-[10px] font-bold cursor-pointer" title="Marcar inasistencia">
-                            <i class="fa-solid fa-user-xmark"></i>
-                        </button>
-                    </div>
-                `;
+                if (enSala && puedeAtender) {
+                    acciones = `
+                        <div class="sala-solo-gestion flex flex-wrap items-center gap-1.5 shrink-0">
+                            <button type="button" data-accion-estado="EN_ATENCION" data-codigo="${escapeHtml(item.codigo_cita)}"
+                                    class="btn btn-sm btn-primary rounded-xl px-3 py-1.5 text-[10px] font-black uppercase cursor-pointer" title="Llamar ficha a consultorio">
+                                <i class="fa-solid fa-bullhorn mr-1"></i> Llamar a Consultorio
+                            </button>
+                            <button type="button" data-accion-estado="NO_ASISTIO" data-codigo="${escapeHtml(item.codigo_cita)}"
+                                    class="btn btn-sm btn-outline-danger rounded-xl px-2 py-1.5 text-[10px] font-bold cursor-pointer" title="Marcar inasistencia">
+                                <i class="fa-solid fa-user-xmark"></i>
+                            </button>
+                        </div>
+                    `;
+                } else if (enSala && esRecepcion) {
+                    acciones = `
+                        <div class="sala-solo-gestion flex flex-wrap items-center gap-1.5 shrink-0">
+                            <button type="button" data-accion-estado="NO_ASISTIO" data-codigo="${escapeHtml(item.codigo_cita)}"
+                                    class="btn btn-sm btn-outline-danger rounded-xl px-2 py-1.5 text-[10px] font-bold cursor-pointer" title="Marcar inasistencia">
+                                <i class="fa-solid fa-user-xmark"></i>
+                            </button>
+                        </div>
+                    `;
+                } else if (!enSala && !enTriaje && (esAdmin || esRecepcion)) {
+                    acciones = `
+                        <div class="sala-solo-gestion flex flex-wrap items-center gap-1.5 shrink-0">
+                            <button type="button" data-accion-estado="EN_ESPERA_TRIAJE" data-codigo="${escapeHtml(item.codigo_cita)}"
+                                    class="btn btn-sm sala-btn-outline-theme rounded-xl px-3 py-1.5 text-[10px] font-black uppercase cursor-pointer" title="Confirmar llegada y enviar a Enfermería">
+                                <i class="fa-solid fa-user-nurse mr-1"></i> A Enfermería
+                            </button>
+                            <button type="button" data-accion-estado="NO_ASISTIO" data-codigo="${escapeHtml(item.codigo_cita)}"
+                                    class="btn btn-sm btn-outline-danger rounded-xl px-2 py-1.5 text-[10px] font-bold cursor-pointer" title="Marcar inasistencia">
+                                <i class="fa-solid fa-user-xmark"></i>
+                            </button>
+                        </div>
+                    `;
+                }
             }
 
             return `
                 <div class="sala-fila-turno p-3 rounded-2xl bg-card border border-card flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <div class="flex items-center gap-3 min-w-0">
-                        <div class="w-14 h-11 rounded-xl ${idx === 0 ? 'bg-primary text-white' : 'bg-primary-rgba text-primary border border-primary/20'} font-black text-base flex items-center justify-center sala-num-tabular shrink-0">
+                        <div class="w-14 h-11 rounded-xl ${esSiguiente ? 'bg-primary text-white' : 'bg-primary-rgba text-primary border border-primary/20'} font-black text-base flex items-center justify-center sala-num-tabular shrink-0">
                             ${escapeHtml(item.ficha_label)}
                         </div>
                         <div class="min-w-0 space-y-0.5">
@@ -325,7 +346,6 @@
                                 <span class="text-xs font-black text-title-custom uppercase truncate">${escapeHtml(item.consultorio)}</span>
                                 ${siguienteTag}
                                 ${badgeEstado}
-                                ${badgePrioridad}
                             </div>
                             <p class="text-[11px] font-bold text-subtitle-custom truncate m-0">${escapeHtml(item.paciente)}</p>
                             <p class="text-[10px] font-semibold text-muted-custom truncate m-0">
@@ -362,8 +382,8 @@
             elListaYaPasaron.innerHTML = visibles.map(item => {
                 const atendida = item.estado === 'ATENDIDA';
                 const badge = atendida
-                    ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 uppercase shrink-0">Atendida</span>'
-                    : '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 uppercase shrink-0">No Asistió</span>';
+                    ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-black sala-stage-atendida uppercase shrink-0">Atendida</span>'
+                    : '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-black sala-stage-noasistio uppercase shrink-0">No Asistió</span>';
                 return `
                     <div class="sala-tv-item-anim p-2.5 px-3 rounded-2xl bg-slate-500/5 border border-card flex items-center justify-between gap-3">
                         <div class="flex items-center gap-3 min-w-0">
@@ -390,8 +410,8 @@
         const filasHtml = visibles.map(item => {
             const atendida = item.estado === 'ATENDIDA';
             const badge = atendida
-                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 uppercase">Atendida</span>'
-                : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 uppercase">No Asistió</span>';
+                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black sala-stage-atendida uppercase">Atendida</span>'
+                : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black sala-stage-noasistio uppercase">No Asistió</span>';
             return `
                 <div class="p-3 rounded-2xl bg-slate-500/5 border border-card flex items-center justify-between gap-3">
                     <div class="flex items-center gap-3 min-w-0">
@@ -434,7 +454,7 @@
         if (elUltimaAct) elUltimaAct.textContent = data.hora_servidor || '';
 
         if (btnLlamarSiguiente) {
-            btnLlamarSiguiente.disabled = !data.por_pasar || data.por_pasar.length === 0;
+            btnLlamarSiguiente.disabled = !obtenerSiguienteParaRol(data.por_pasar);
         }
 
         renderEnAtencion(data.en_atencion, cambioTurno);
@@ -689,8 +709,11 @@
 
     if (btnLlamarSiguiente) {
         btnLlamarSiguiente.addEventListener('click', function () {
-            if (!estadoActual || !estadoActual.por_pasar || estadoActual.por_pasar.length === 0) return;
-            cambiarEstadoFicha(estadoActual.por_pasar[0].codigo_cita, 'EN_ATENCION');
+            if (!estadoActual || !estadoActual.por_pasar) return;
+            const candidato = obtenerSiguienteParaRol(estadoActual.por_pasar);
+            if (!candidato) return;
+            const destinoEstado = esRecepcion ? 'EN_ESPERA_TRIAJE' : 'EN_ATENCION';
+            cambiarEstadoFicha(candidato.codigo_cita, destinoEstado);
         });
     }
 

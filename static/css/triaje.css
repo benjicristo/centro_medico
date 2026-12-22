@@ -1,4 +1,4 @@
-/* Estilos semánticos de prioridad clínica (independientes de prefers-color-scheme) */
+/* Estilos semánticos de Enfermería y Triaje (independientes de prefers-color-scheme) */
 
 .triaje-prio-urgente {
     background-color: #fee2e2;
@@ -60,31 +60,174 @@ html.dark .triaje-alerta-pad {
     border: 1px solid rgba(251, 146, 60, 0.5);
 }
 
+/* Botones de pestaña con color de tema real (evita el azul de Bootstrap) */
+.triaje-switch-group {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px;
+    border-radius: 12px;
+    border: 1px solid var(--card-border);
+    background-color: var(--bg-main);
+    gap: 2px;
+}
+.triaje-tab-btn {
+    background-color: var(--bg-main) !important;
+    color: var(--text-subtitle) !important;
+    border: 1px solid var(--card-border) !important;
+    transition: all 0.16s ease;
+}
+.view-switch-btn {
+    background-color: transparent !important;
+    color: var(--text-subtitle) !important;
+    border: none !important;
+    box-shadow: none !important;
+    transition: all 0.16s ease;
+}
+.triaje-tab-btn:hover,
+.view-switch-btn:hover {
+    border-color: var(--primary) !important;
+    color: var(--primary) !important;
+}
+.triaje-tab-btn .triaje-tab-count {
+    background-color: var(--primary-rgba);
+    color: var(--primary);
+}
+.triaje-tab-btn.triaje-tab-active,
+.view-switch-btn.triaje-tab-active {
+    background-color: var(--primary) !important;
+    color: #ffffff !important;
+    border-color: var(--primary) !important;
+    box-shadow: 0 2px 8px var(--primary-rgba);
+}
+.triaje-tab-btn.triaje-tab-active .triaje-tab-count {
+    background-color: rgba(255, 255, 255, 0.24) !important;
+    color: #ffffff !important;
+}
+
+/* Buscador limpio sin doble borde */
+.clean-search-box {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.55rem 0.9rem;
+    border-radius: 14px;
+    border: 1px solid var(--card-border);
+    background-color: var(--bg-main);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.clean-search-box:focus-within {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--primary-rgba);
+}
+.clean-search-input {
+    width: 100%;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    color: var(--text-title) !important;
+    font-size: 0.8125rem !important;
+    font-weight: 500;
+}
+.clean-search-input:focus {
+    border: 0 !important;
+    box-shadow: none !important;
+    outline: none !important;
+}
+
 .triaje-num-tabular {
     font-variant-numeric: tabular-nums;
 }
 
-.triaje-cola-item {
-    cursor: pointer;
+.triaje-chip-stat {
+    background-color: var(--bg-main);
+    border: 1px solid var(--card-border);
+    color: var(--text-subtitle);
+}
+
+.triaje-queue-card {
+    background-color: var(--card-bg);
+    border: 1px solid var(--card-border);
     transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
 }
 
-.triaje-cola-item:hover {
+.triaje-queue-card:hover {
     border-color: var(--primary) !important;
     transform: translateY(-1px);
+    box-shadow: 0 10px 22px -12px rgba(0, 0, 0, 0.2);
 }
 
-.triaje-cola-item.seleccionado {
-    border-color: var(--primary) !important;
+.triaje-queue-card.borde-urgente {
+    border-left: 4px solid #dc2626 !important;
+}
+.triaje-queue-card.borde-preferente {
+    border-left: 4px solid #d97706 !important;
+}
+.triaje-queue-card.borde-normal {
+    border-left: 4px solid #059669 !important;
+}
+
+.triaje-campo-input {
+    background-color: var(--bg-main);
+    border: 1px solid var(--card-border);
+    color: var(--text-title);
+}
+
+.triaje-campo-input:focus {
+    border-color: var(--primary);
+    outline: none;
     box-shadow: 0 0 0 3px var(--primary-rgba);
-    background-color: var(--primary-rgba);
 }
 
-.triaje-scroll {
-    max-height: 560px;
-    overflow-y: auto;
+/* Semáforo individual por signo vital */
+.signo-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    display: inline-block;
+    flex-shrink: 0;
+    transition: background-color 0.18s ease, box-shadow 0.18s ease;
+}
+.signo-dot-vacio {
+    background-color: #cbd5e1;
+}
+:root[data-mode="dark"] .signo-dot-vacio,
+html.dark .signo-dot-vacio {
+    background-color: #475569;
+}
+.signo-dot-verde {
+    background-color: #10b981;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+}
+.signo-dot-amarillo {
+    background-color: #f59e0b;
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25);
+}
+.signo-dot-rojo {
+    background-color: #ef4444;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.26);
+}
+.signo-dot-neutro {
+    background-color: #0ea5e9;
+    box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.22);
 }
 
+.signo-txt-verde { color: #059669; }
+.signo-txt-amarillo { color: #b45309; }
+.signo-txt-rojo { color: #dc2626; }
+.signo-txt-neutro { color: #0284c7; }
+:root[data-mode="dark"] .signo-txt-verde,
+html.dark .signo-txt-verde { color: #6ee7b7; }
+:root[data-mode="dark"] .signo-txt-amarillo,
+html.dark .signo-txt-amarillo { color: #fde68a; }
+:root[data-mode="dark"] .signo-txt-rojo,
+html.dark .signo-txt-rojo { color: #fca5a5; }
+:root[data-mode="dark"] .signo-txt-neutro,
+html.dark .signo-txt-neutro { color: #7dd3fc; }
+
+/* Barras técnicas Mamdani */
 .triaje-bar-track {
     height: 6px;
     border-radius: 999px;
@@ -100,3 +243,165 @@ html.dark .triaje-alerta-pad {
 .triaje-bar-urgente { background-color: #dc2626; }
 .triaje-bar-preferente { background-color: #d97706; }
 .triaje-bar-normal { background-color: #059669; }
+
+.triaje-details summary {
+    list-style: none;
+    cursor: pointer;
+}
+.triaje-details summary::-webkit-details-marker {
+    display: none;
+}
+.triaje-details[open] .triaje-chevron {
+    transform: rotate(180deg);
+}
+.triaje-chevron {
+    transition: transform 0.18s ease;
+}
+
+/* FullCalendar estilo Google Calendar (mismo patrón que Horarios / Turnos) */
+#triaje-fullcalendar {
+    max-width: 100%;
+    font-family: inherit;
+    background-color: transparent !important;
+    color: var(--text-subtitle) !important;
+}
+#triaje-fullcalendar .fc-toolbar {
+    display: none !important;
+}
+#triaje-fullcalendar .fc-col-header-cell {
+    background-color: var(--card-bg) !important;
+    border-color: var(--card-border) !important;
+    color: var(--text-title) !important;
+    padding: 8px 0 !important;
+}
+#triaje-fullcalendar .fc-timegrid-slot {
+    height: 1.9rem !important;
+    border-color: var(--card-border) !important;
+}
+#triaje-fullcalendar .fc-timegrid-slot-minor {
+    border-top-style: dotted !important;
+    border-top-color: var(--card-border) !important;
+    opacity: 0.65;
+}
+#triaje-fullcalendar .fc-timegrid-slot-label-cushion {
+    color: var(--text-muted) !important;
+    font-size: 0.72rem !important;
+    font-weight: 700 !important;
+    white-space: nowrap !important;
+    letter-spacing: -0.02em !important;
+}
+#triaje-fullcalendar .fc-event,
+#triaje-fullcalendar .fc-timegrid-event {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 1px 2px !important;
+    border-radius: 10px !important;
+}
+#triaje-fullcalendar .fc-event:hover {
+    transform: none !important;
+    box-shadow: none !important;
+}
+#triaje-fullcalendar .fc-timegrid-event .fc-event-main {
+    padding: 0 !important;
+    height: 100% !important;
+    overflow: hidden !important;
+}
+#triaje-fullcalendar .fc-timegrid-event-harness-inset .fc-timegrid-event {
+    box-shadow: none !important;
+}
+
+/* Tarjeta de evento estilo .fc-agenda-card (asignar_turnos.html) */
+.triaje-fc-card {
+    --ev-color: var(--primary, #0f766e);
+    height: 100%;
+    width: 100%;
+    border-radius: 10px !important;
+    padding: 5px 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 2px;
+    overflow: hidden;
+    cursor: pointer;
+    position: relative;
+    border: 1px solid var(--card-border) !important;
+    background-color: var(--card-bg) !important;
+    color: var(--text-title) !important;
+    border-left: 4px solid var(--ev-color) !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+    font-size: 11px;
+    line-height: 1.25;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.triaje-fc-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-color: var(--ev-color);
+    opacity: 0.11;
+    pointer-events: none;
+    border-radius: 9px;
+}
+:root[data-mode="dark"] .triaje-fc-card::before,
+html.dark .triaje-fc-card::before {
+    opacity: 0.22;
+}
+.triaje-fc-card:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+.triaje-fc-card > * {
+    position: relative;
+    z-index: 1;
+}
+.triaje-fc-card .fc-ev-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-weight: 800;
+    color: var(--text-title);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.triaje-fc-card .fc-ev-title {
+    color: var(--ev-color);
+    font-weight: 800;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+:root[data-mode="dark"] .triaje-fc-card .fc-ev-title,
+html.dark .triaje-fc-card .fc-ev-title {
+    filter: brightness(1.3);
+}
+.triaje-fc-card .fc-ev-time {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+}
+.triaje-fc-card .fc-ev-meta {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: nowrap;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-subtitle);
+}
+.triaje-fc-card.cat-URGENTE { --ev-color: #dc2626; }
+.triaje-fc-card.cat-PREFERENTE { --ev-color: #d97706; }
+.triaje-fc-card.cat-NORMAL { --ev-color: #059669; }
+.triaje-fc-card.cat-PENDIENTE { --ev-color: var(--primary, #0f766e); }
+
+/* Garantizar que .hidden oculte cualquier elemento interno del modal de triaje */
+#modal-triaje .hidden {
+    display: none !important;
+}

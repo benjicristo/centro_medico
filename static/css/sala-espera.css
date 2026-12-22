@@ -220,3 +220,55 @@ html.sala-tv-mode-html {
         grid-template-rows: minmax(0, 42%) minmax(0, 58%) !important;
     }
 }
+
+/* Badges de etapa neutros (sin datos clínicos) compatibles con modo claro/oscuro */
+.sala-stage-citado {
+    background-color: rgba(14, 165, 233, 0.14);
+    color: #0369a1;
+    border: 1px solid rgba(14, 165, 233, 0.30);
+}
+.sala-stage-enfermeria {
+    background-color: rgba(245, 158, 11, 0.14);
+    color: #b45309;
+    border: 1px solid rgba(245, 158, 11, 0.30);
+}
+.sala-stage-espera {
+    background-color: rgba(16, 185, 129, 0.14);
+    color: #047857;
+    border: 1px solid rgba(16, 185, 129, 0.30);
+}
+.sala-stage-atendida {
+    background-color: rgba(16, 185, 129, 0.12);
+    color: #047857;
+    border: 1px solid rgba(16, 185, 129, 0.25);
+}
+.sala-stage-noasistio {
+    background-color: rgba(245, 158, 11, 0.12);
+    color: #b45309;
+    border: 1px solid rgba(245, 158, 11, 0.25);
+}
+:root[data-mode="dark"] .sala-stage-citado,
+html.dark .sala-stage-citado {
+    color: #7dd3fc;
+}
+:root[data-mode="dark"] .sala-stage-enfermeria,
+html.dark .sala-stage-enfermeria,
+:root[data-mode="dark"] .sala-stage-noasistio,
+html.dark .sala-stage-noasistio {
+    color: #fcd34d;
+}
+:root[data-mode="dark"] .sala-stage-espera,
+html.dark .sala-stage-espera,
+:root[data-mode="dark"] .sala-stage-atendida,
+html.dark .sala-stage-atendida {
+    color: #6ee7b7;
+}
+.sala-btn-outline-theme {
+    border: 1px solid var(--primary);
+    color: var(--primary);
+    background-color: transparent;
+}
+.sala-btn-outline-theme:hover {
+    background-color: var(--primary-rgba);
+    color: var(--primary);
+}

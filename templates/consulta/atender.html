@@ -16,14 +16,15 @@
 {% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/consulta.css' %}?v=1.0.0">
+<link rel="stylesheet" href="{% static 'css/consulta.css' %}?v=3.2.0">
 {% endblock %}
 
 {% block content %}
 <div id="consulta-atencion-app"
      class="max-w-7xl mx-auto space-y-5"
      data-api-guardar="{% url 'api_guardar_consulta' cita.codigo_cita %}"
-     data-solo-lectura="{% if solo_lectura %}1{% else %}0{% endif %}">
+     data-solo-lectura="{% if solo_lectura %}1{% else %}0{% endif %}"
+     data-medico-tiene-firma="{% if medico_tiene_firma %}1{% else %}0{% endif %}">
     {% csrf_token %}
 
     <!-- Cabecera del paciente -->
@@ -59,9 +60,19 @@
             </div>
         </div>
 
-        <div id="contenedor-btn-pdf" class="flex items-center gap-2 shrink-0">
+        <div id="contenedor-btn-pdf" class="flex flex-wrap items-center gap-2 shrink-0">
             {% if receta %}
-                <a href="{% url 'receta_pdf' receta.codigo_receta %}" target="_blank" class="btn btn-outline-primary px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-2 no-underline">
+                {% if medico_tiene_firma %}
+                    <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-card bg-main/60 text-xs font-bold text-subtitle-custom cursor-pointer select-none">
+                        <input type="checkbox" id="chk-receta-firma" checked class="w-4 h-4 rounded shrink-0 accent-primary cursor-pointer" style="position:static;margin:0;">
+                        <span>Incluir firma digital</span>
+                    </label>
+                {% else %}
+                    <span class="px-3 py-2 rounded-xl border border-card bg-main/60 text-[11px] font-semibold text-muted-custom inline-flex items-center gap-1.5">
+                        <i class="fa-solid fa-pen-nib text-primary"></i> Firma manual al imprimir
+                    </span>
+                {% endif %}
+                <a id="btn-descargar-receta-pdf" href="{% url 'receta_pdf' receta.codigo_receta %}" data-base-url="{% url 'receta_pdf' receta.codigo_receta %}" target="_blank" class="btn consulta-btn-pdf px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-2 no-underline">
                     <i class="fa-solid fa-file-pdf"></i>
                     <span>Receta PDF</span>
                 </a>
@@ -276,7 +287,7 @@
                         </p>
                     </div>
                     {% if not solo_lectura %}
-                    <button type="button" id="btn-agregar-medicamento" class="btn btn-outline-primary px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer">
+                    <button type="button" id="btn-agregar-medicamento" class="btn consulta-btn-pdf px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer">
                         <i class="fa-solid fa-plus"></i>
                         <span>Agregar Medicamento</span>
                     </button>
@@ -312,42 +323,64 @@
             </div>
         </div>
 
-        <!-- Columna derecha: Línea de tiempo de consultas previas -->
-        <div class="xl:col-span-4 space-y-5">
-            <div class="p-6 rounded-[28px] bg-card border border-card shadow-lg space-y-4">
+        <!-- Columna derecha: Historial compacto del paciente (estilo Actividad Reciente con scroll interno) -->
+        <div class="xl:col-span-4 xl:sticky xl:top-24 space-y-5">
+            <div class="p-5 sm:p-6 rounded-[28px] bg-card border border-card shadow-lg space-y-4">
                 <div class="flex items-center justify-between border-b border-card pb-3">
-                    <h3 class="text-sm font-black uppercase tracking-wider text-title-custom m-0 flex items-center gap-2">
-                        <i class="fa-solid fa-clock-rotate-left text-primary"></i>
-                        <span>Historial del Paciente</span>
-                    </h3>
+                    <div>
+                        <h3 class="text-sm font-black uppercase tracking-wider text-title-custom m-0 flex items-center gap-2">
+                            <i class="fa-solid fa-clock-rotate-left text-primary"></i>
+                            <span>Historial del Paciente</span>
+                        </h3>
+                        <span class="text-[10px] font-semibold text-muted-custom block mt-0.5">Más reciente primero</span>
+                    </div>
                     <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-primary-rgba text-primary consulta-num-tabular">
                         {{ historial_cronologico|length }}
                     </span>
                 </div>
 
                 {% if historial_cronologico %}
-                    <div class="consulta-timeline space-y-4">
+                    <div class="consulta-hist-scroll space-y-2.5 max-h-[420px] overflow-y-auto pr-1.5">
                         {% for h in historial_cronologico %}
-                        <div class="consulta-timeline-item">
-                            <span class="consulta-timeline-dot"></span>
-                            <div class="p-3.5 rounded-2xl border border-card bg-main/40 space-y-1.5">
-                                <div class="flex items-center justify-between gap-2 text-[11px]">
-                                    <span class="font-black text-primary consulta-num-tabular">{{ h.fecha }} · {{ h.hora }}</span>
-                                    <span class="text-muted-custom font-semibold truncate">{{ h.servicio }}</span>
-                                </div>
-                                <p class="text-xs font-bold text-title-custom m-0 line-clamp-2">{{ h.diagnostico|default:"Sin diagnóstico" }}</p>
-                                <p class="text-[11px] text-muted-custom m-0 truncate">{{ h.medico }}</p>
-                                <div class="flex flex-wrap items-center gap-2 pt-1">
-                                    <button type="button" class="btn-ver-historial-item text-[11px] font-bold text-primary hover:underline border-0 bg-transparent p-0 cursor-pointer" data-id="{{ h.id }}">
-                                        <i class="fa-solid fa-eye mr-1"></i> Ver detalle
-                                    </button>
-                                    {% if h.url_receta_pdf %}
-                                    <a href="{{ h.url_receta_pdf }}" target="_blank" class="text-[11px] font-bold text-subtitle-custom hover:text-primary no-underline">
-                                        <i class="fa-solid fa-file-pdf mr-1"></i> Receta PDF
-                                    </a>
+                        <div class="p-3 rounded-xl border border-card bg-slate-500/5 space-y-1.5{% if h.es_actual %} consulta-hist-item-actual{% endif %}">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="flex flex-wrap items-center gap-1 min-w-0">
+                                    <span class="bg-primary-rgba text-primary text-[9px] font-black py-0.5 px-2 rounded-md uppercase truncate max-w-[140px]">
+                                        {{ h.servicio }} · {{ h.ficha_label }}
+                                    </span>
+                                    {% if h.es_actual %}
+                                        <span class="px-2 py-0.5 rounded-md text-[9px] font-black uppercase bg-primary text-white">Viendo ahora</span>
+                                    {% endif %}
+                                    {% if h.es_en_curso %}
+                                        <span class="consulta-badge-atencion px-2 py-0.5 rounded-md text-[9px] font-black uppercase">En curso</span>
+                                    {% elif h.es_borrador %}
+                                        <span class="consulta-badge-borrador px-2 py-0.5 rounded-md text-[9px] font-black uppercase">Borrador</span>
                                     {% endif %}
                                 </div>
+                                <span class="text-[10px] text-muted-custom font-semibold shrink-0 consulta-num-tabular text-right">{{ h.fecha_humana }}</span>
                             </div>
+                            <p class="text-xs font-bold text-title-custom m-0 line-clamp-2 leading-snug">{{ h.diagnostico|default:"Sin diagnóstico" }}</p>
+                            <p class="text-[11px] text-muted-custom m-0 truncate">{{ h.medico }}</p>
+                            {% if not h.es_actual %}
+                                <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                                    {% if h.es_borrador or h.es_en_curso %}
+                                        <a href="{{ h.url_atender }}" class="text-[11px] font-black text-primary hover:underline no-underline inline-flex items-center gap-1">
+                                            <i class="fa-solid fa-pen-to-square"></i>
+                                            <span>Retomar ficha</span>
+                                        </a>
+                                    {% else %}
+                                        <button type="button" class="btn-ver-historial-item text-[11px] font-bold text-primary hover:underline border-0 bg-transparent p-0 cursor-pointer inline-flex items-center gap-1" data-id="{{ h.id }}">
+                                            <i class="fa-solid fa-eye"></i>
+                                            <span>Ver detalle</span>
+                                        </button>
+                                        {% if h.tiene_receta %}
+                                            <span class="text-[10px] font-bold text-muted-custom inline-flex items-center gap-1">
+                                                <i class="fa-solid fa-prescription text-primary"></i> Con receta
+                                            </span>
+                                        {% endif %}
+                                    {% endif %}
+                                </div>
+                            {% endif %}
                         </div>
                         {% endfor %}
                     </div>
@@ -363,8 +396,13 @@
     </div>
 </div>
 
+<script id="receta-initial-data" type="application/json">{{ detalles_iniciales_json|safe }}</script>
+<script id="historial-initial-data" type="application/json">{{ historial_cronologico_json|safe }}</script>
+{% endblock %}
+
+{% block modals %}
 <!-- Modal de detalle histórico -->
-<div id="modal-detalle-historial" class="hidden fixed inset-0 z-[1050] items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+<div id="modal-detalle-historial" class="hidden fixed inset-0 z-[1060] items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
     <div class="w-full max-w-xl rounded-[28px] bg-card border border-card shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
         <div class="px-6 py-4 border-b border-card flex items-center justify-between gap-3">
             <h4 id="modal-detalle-historial-titulo" class="text-base font-black text-title-custom m-0">Detalle de Consulta</h4>
@@ -373,20 +411,21 @@
             </button>
         </div>
         <div id="modal-detalle-historial-body" class="px-6 py-5 overflow-y-auto flex-1"></div>
-        <div class="px-6 py-4 border-t border-card flex items-center justify-end gap-2">
-            <a id="modal-detalle-historial-pdf" href="#" target="_blank" class="hidden btn btn-outline-primary px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 no-underline">
+        <div class="px-6 py-4 border-t border-card flex flex-wrap items-center justify-end gap-2">
+            <a id="modal-detalle-historial-pdf" href="#" target="_blank" class="hidden btn consulta-btn-pdf px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 no-underline">
                 <i class="fa-solid fa-file-pdf"></i>
                 <span>Receta PDF</span>
+            </a>
+            <a id="modal-detalle-historial-abrir" href="#" class="hidden btn btn-outline-secondary px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 no-underline">
+                <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                <span>Abrir Ficha</span>
             </a>
             <button type="button" data-close-hist-modal class="btn btn-primary px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer">Cerrar</button>
         </div>
     </div>
 </div>
-
-<script id="receta-initial-data" type="application/json">{{ detalles_iniciales_json|safe }}</script>
-<script id="historial-initial-data" type="application/json">{{ historial_cronologico_json|safe }}</script>
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/consulta_atencion.js' %}?v=1.0.0"></script>
+<script src="{% static 'js/consulta_atencion.js' %}?v=2.2.0"></script>
 {% endblock %}

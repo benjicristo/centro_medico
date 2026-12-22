@@ -2108,6 +2108,7 @@ def _serializar_ficha_sala(cita, puede_gestionar):
         'medico': formatear_nombre_doctor(medico_nombre),
         'paciente': _nombre_paciente_sala(cita, puede_gestionar),
         'hora_actualizacion': timezone.localtime(cita.fecha_actualizacion).strftime('%H:%M'),
+        'url_atender': reverse('atender_consulta', kwargs={'codigo_cita': cita.codigo_cita}),
         'tiene_triaje': bool(triaje),
         'prioridad': triaje.nivel_prioridad if triaje else None,
         'prioridad_display': triaje.get_nivel_prioridad_display() if triaje else None,
@@ -2135,6 +2136,14 @@ def _construir_payload_sala_espera(request):
             CustomUser.Roles.ADMIN,
             CustomUser.Roles.RECEPCIONISTA,
             CustomUser.Roles.ENFERMERIA,
+            CustomUser.Roles.MEDICO,
+        ]
+        or user.is_superuser
+    )
+    puede_gestionar_sala = (
+        rol in [
+            CustomUser.Roles.ADMIN,
+            CustomUser.Roles.RECEPCIONISTA,
             CustomUser.Roles.MEDICO,
         ]
         or user.is_superuser
@@ -2198,6 +2207,7 @@ def _construir_payload_sala_espera(request):
         'fecha': hoy.strftime('%d/%m/%Y'),
         'hora_servidor': timezone.localtime(timezone.now()).strftime('%H:%M:%S'),
         'puede_gestionar': puede_gestionar,
+        'puede_gestionar_sala': puede_gestionar_sala,
         'en_atencion': [_serializar_ficha_sala(c, puede_gestionar) for c in en_atencion],
         'en_triaje': [_serializar_ficha_sala(c, puede_gestionar) for c in en_triaje],
         'por_pasar': [_serializar_ficha_sala(c, puede_gestionar) for c in por_pasar],
@@ -2239,12 +2249,33 @@ def sala_espera_view(request):
         consultorios = consultorios.filter(centro_medico=sede_actual)
     consultorios = consultorios.order_by('piso', 'nombre')
 
+    user = request.user
+    rol = getattr(user, 'role', '')
+    es_admin = (rol == CustomUser.Roles.ADMIN or user.is_superuser)
+    es_medico = (rol == CustomUser.Roles.MEDICO)
+    es_recepcion = (rol == CustomUser.Roles.RECEPCIONISTA)
+    es_enfermeria = (rol == CustomUser.Roles.ENFERMERIA)
+    puede_gestionar_sala = (
+        rol in [
+            CustomUser.Roles.ADMIN,
+            CustomUser.Roles.RECEPCIONISTA,
+            CustomUser.Roles.MEDICO,
+        ]
+        or user.is_superuser
+    )
+
     return render(request, 'clinica/agenda/sala_espera.html', {
         'sede_actual': sede_actual,
         'hoy': hoy,
         'sala_data': payload,
         'sala_data_json': json.dumps(payload, ensure_ascii=False),
         'puede_gestionar': payload['puede_gestionar'],
+        'puede_gestionar_sala': puede_gestionar_sala,
+        'user_role': rol,
+        'es_admin': es_admin,
+        'es_medico': es_medico,
+        'es_recepcion': es_recepcion,
+        'es_enfermeria': es_enfermeria,
         'medicos': medicos,
         'consultorios': consultorios,
         'medico_filtro': (request.GET.get('medico_id') or '').strip(),

@@ -1,150 +1,117 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}Consulta Externa - Consola Priorizada{% endblock %}
-{% block breadcrumb %}Agenda Médica / Consulta Externa{% endblock %}
+{% block title %}Cola de Atención - Consulta Externa{% endblock %}
+{% block breadcrumb %}Consulta Externa / Cola de Atención{% endblock %}
 
-{% block hero_icon %}<i class="fa-solid fa-stethoscope"></i>{% endblock %}
-{% block hero_title %}Consola de Consulta Externa{% endblock %}
-{% block hero_subtitle %}Cola ambulatoria priorizada automáticamente por Triaje Difuso (Urgente &gt; Preferente &gt; Normal) con sincronización en tiempo real.{% endblock %}
+{% block hero_icon %}<i class="fa-solid fa-user-doctor"></i>{% endblock %}
+{% block hero_title %}Cola de Atención{% endblock %}
+{% block hero_subtitle %}Calendario clínico en tiempo real priorizado por Triaje Difuso (Urgente &gt; Preferente &gt; Normal).{% endblock %}
 
 {% block hero_actions %}
+<a href="{% url 'consulta_historial' %}" class="btn bg-white hover:bg-white/95 text-primary font-black py-2 px-3.5 rounded-2xl text-xs uppercase tracking-wider flex items-center gap-2 shadow-sm border-0 transition-all min-h-[38px] no-underline">
+    <i class="fa-solid fa-clock-rotate-left"></i>
+    <span>Historial de Consultas</span>
+</a>
 <a href="{% url 'sala_espera' %}" class="btn bg-white/20 hover:bg-white/30 backdrop-blur-md border border-white/30 text-white font-black py-2 px-3.5 rounded-2xl text-xs uppercase tracking-wider flex items-center gap-2 shadow-xs transition-all min-h-[38px] no-underline">
     <i class="fa-solid fa-tv"></i>
     <span>Sala de Espera</span>
 </a>
-<span class="bg-white/20 backdrop-blur-md border border-white/30 text-white font-black text-xs px-3.5 py-2 rounded-2xl flex items-center gap-1.5 shadow-xs uppercase tracking-wider">
-    <i class="fa-solid fa-hospital text-xs"></i>
-    <span>{{ sede_actual.nombre|default:"Centro Médico Escóbar" }}</span>
-</span>
 {% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/consulta.css' %}?v=1.0.0">
+<link href="{% static 'css/libs/fullcalendar.css' %}?v=2.4.0" rel="stylesheet" />
+<link rel="stylesheet" href="{% static 'css/consulta.css' %}?v=3.0.0">
 {% endblock %}
 
 {% block content %}
 <div id="consulta-consola-app"
-     class="max-w-7xl mx-auto space-y-5"
+     class="max-w-7xl mx-auto space-y-4"
      data-api-cola="{% url 'api_cola_consulta' %}"
+     data-api-calendario="{% url 'api_calendario_consulta' %}"
      data-sede-id="{{ sede_actual.id|default:'all' }}">
 
-    <!-- KPIs de la jornada -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div class="p-4 sm:p-5 rounded-2xl bg-card border border-card shadow-sm flex items-center justify-between gap-2">
-            <div class="space-y-0.5">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-muted-custom block">En Cola</span>
-                <h3 id="kpi-cons-espera" class="text-2xl font-black text-title-custom consulta-num-tabular m-0">{{ consulta_data.conteos.en_espera }}</h3>
-            </div>
-            <div class="w-11 h-11 rounded-2xl bg-primary-rgba text-primary flex items-center justify-center text-lg shrink-0">
-                <i class="fa-solid fa-user-clock"></i>
-            </div>
-        </div>
-        <div class="p-4 sm:p-5 rounded-2xl bg-card border border-card shadow-sm flex items-center justify-between gap-2">
-            <div class="space-y-0.5">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-muted-custom block">Urgentes</span>
-                <h3 id="kpi-cons-urgentes" class="text-2xl font-black text-title-custom consulta-num-tabular m-0">{{ consulta_data.conteos.urgentes }}</h3>
-            </div>
-            <div class="w-11 h-11 rounded-2xl consulta-badge-urgente flex items-center justify-center text-lg shrink-0">
-                <i class="fa-solid fa-triangle-exclamation"></i>
-            </div>
-        </div>
-        <div class="p-4 sm:p-5 rounded-2xl bg-card border border-card shadow-sm flex items-center justify-between gap-2">
-            <div class="space-y-0.5">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-muted-custom block">En Atención</span>
-                <h3 id="kpi-cons-atencion" class="text-2xl font-black text-title-custom consulta-num-tabular m-0">{{ consulta_data.conteos.en_atencion }}</h3>
-            </div>
-            <div class="w-11 h-11 rounded-2xl consulta-badge-atencion flex items-center justify-center text-lg shrink-0">
-                <i class="fa-solid fa-stethoscope"></i>
-            </div>
-        </div>
-        <div class="p-4 sm:p-5 rounded-2xl bg-card border border-card shadow-sm flex items-center justify-between gap-2">
-            <div class="space-y-0.5">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-muted-custom block">Atendidas Hoy</span>
-                <h3 id="kpi-cons-atendidas" class="text-2xl font-black text-title-custom consulta-num-tabular m-0">{{ consulta_data.conteos.atendidas_hoy }}</h3>
-            </div>
-            <div class="w-11 h-11 rounded-2xl consulta-badge-normal flex items-center justify-center text-lg shrink-0">
-                <i class="fa-solid fa-circle-check"></i>
-            </div>
-        </div>
-    </div>
+    <div class="p-4 sm:p-6 rounded-[28px] bg-card border border-card shadow-lg transition-all duration-300 space-y-4">
 
-    <!-- Tarjeta principal -->
-    <div class="p-5 sm:p-6 md:p-8 rounded-[28px] bg-card border border-card shadow-lg space-y-5">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-card pb-4">
-            <div class="space-y-0.5">
-                <h2 class="text-lg sm:text-xl font-black text-title-custom m-0 flex items-center gap-2">
-                    <i class="fa-solid fa-clipboard-list text-primary"></i>
-                    <span>Agenda de Atención Ambulatoria</span>
-                </h2>
-                <p class="text-xs text-muted-custom font-medium m-0">
-                    Seleccione un paciente para iniciar o continuar su historia clínica y emitir su receta digital en PDF.
-                </p>
-            </div>
-            <div class="flex items-center gap-2 shrink-0">
-                <span class="text-[11px] font-semibold text-muted-custom flex items-center gap-1.5">
-                    <span id="consulta-ws-dot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
-                    <strong id="consulta-ws-label" class="text-title-custom">Conectando...</strong>
-                    <span>· {{ hoy|date:"d/m/Y" }} ·</span>
-                    <strong id="consulta-ultima-act" class="text-title-custom consulta-num-tabular">{{ consulta_data.hora_servidor }}</strong>
-                </span>
-                <button type="button" id="btn-refrescar-consulta" class="btn btn-sm btn-outline-secondary rounded-xl px-3 py-1.5 text-xs font-bold cursor-pointer" title="Actualizar cola">
-                    <i class="fa-solid fa-rotate"></i>
-                </button>
-            </div>
-        </div>
-
-        <!-- Tabs y filtros -->
-        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <!-- Barra superior minimalista: chips de estado + médico (Admin) + tiempo real -->
+        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3 border-b border-card pb-3.5">
             <div class="flex flex-wrap items-center gap-2">
-                <button type="button" id="tab-cons-cola" class="px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider border bg-primary text-white border-primary flex items-center gap-2 cursor-pointer">
-                    <i class="fa-solid fa-list-ol"></i>
-                    <span>Cola Priorizada</span>
-                    <span id="badge-tab-cola" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-white/20 text-white consulta-num-tabular">0</span>
+                <button type="button" id="chip-btn-en-atencion" class="consulta-badge-atencion px-3 py-1.5 rounded-full text-[11px] font-black inline-flex items-center gap-1.5 consulta-num-tabular cursor-pointer" title="Ver paciente actualmente en atención o borrador">
+                    <i class="fa-solid fa-stethoscope text-[10px]"></i>
+                    <span id="chip-cons-atencion">{{ consulta_data.conteos.en_atencion }}</span> en consulta
                 </button>
-                <button type="button" id="tab-cons-atendidas" class="px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider border border-card bg-main/50 text-subtitle-custom flex items-center gap-2 cursor-pointer">
-                    <i class="fa-solid fa-check-double"></i>
-                    <span>Atendidas Hoy</span>
-                    <span id="badge-tab-atendidas" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-primary-rgba text-primary consulta-num-tabular">0</span>
-                </button>
+                <span class="px-3 py-1.5 rounded-full text-[11px] font-black bg-primary-rgba text-primary border border-primary/20 inline-flex items-center gap-1.5 consulta-num-tabular">
+                    <i class="fa-solid fa-user-clock text-[10px]"></i>
+                    <span id="chip-cons-espera">{{ consulta_data.conteos.en_espera }}</span> en cola
+                </span>
+                <span class="consulta-badge-urgente px-3 py-1.5 rounded-full text-[11px] font-black inline-flex items-center gap-1.5 consulta-num-tabular">
+                    <i class="fa-solid fa-triangle-exclamation text-[10px]"></i>
+                    <span id="chip-cons-urgentes">{{ consulta_data.conteos.urgentes }}</span> urg.
+                </span>
+                <a href="{% url 'consulta_historial' %}" class="consulta-badge-normal px-3 py-1.5 rounded-full text-[11px] font-black inline-flex items-center gap-1.5 consulta-num-tabular no-underline" title="Ver consultas atendidas en Historial">
+                    <i class="fa-solid fa-circle-check text-[10px]"></i>
+                    <span id="chip-cons-atendidas">{{ consulta_data.conteos.atendidas_hoy }}</span> atendidas hoy
+                </a>
             </div>
 
-            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
                 {% if es_admin %}
-                <select id="consulta-filtro-medico" class="consulta-campo-input rounded-xl px-3 py-2 text-xs font-semibold min-w-[200px]">
+                <select id="consulta-filtro-medico" class="consulta-campo-input rounded-xl px-3 py-1.5 text-xs font-semibold min-w-[190px]">
                     <option value="">Todos los médicos</option>
                     {% for m in medicos_sede %}
                         <option value="{{ m.id }}">Dr(a). {{ m.persona.get_nombre_completo|default:m.email }}</option>
                     {% endfor %}
                 </select>
                 {% endif %}
-                <div class="flex items-center gap-2 px-3 py-2 rounded-xl border border-card bg-main/50 min-w-[220px]">
-                    <i class="fa-solid fa-magnifying-glass text-muted-custom text-xs shrink-0"></i>
-                    <input type="text" id="consulta-buscar" class="w-full bg-transparent border-0 text-title-custom text-xs font-medium outline-none" placeholder="Buscar paciente, CI o ficha...">
+
+                <span class="px-3 py-1.5 rounded-full border border-card bg-main text-[11px] font-semibold text-muted-custom inline-flex items-center gap-1.5">
+                    <span id="consulta-ws-dot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                    <strong id="consulta-ws-label" class="text-title-custom">Conectando...</strong>
+                    <span>·</span>
+                    <strong id="consulta-ultima-act" class="text-title-custom consulta-num-tabular">{{ consulta_data.hora_servidor }}</strong>
+                </span>
+                <button type="button" id="btn-refrescar-consulta" class="w-9 h-9 rounded-xl border border-card bg-main text-subtitle-custom hover:text-primary flex items-center justify-center cursor-pointer" title="Actualizar calendario">
+                    <i class="fa-solid fa-rotate text-xs"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Barra de calendario estilo configurar_horarios.html (Día | Semana | Mes | Año) -->
+        <div class="flex flex-wrap items-center justify-between gap-2.5">
+            <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" id="btn-cons-fc-hoy" class="btn btn-outline-secondary px-3.5 py-1 rounded-full text-xs font-bold border-card text-title-custom hover:bg-main cursor-pointer">
+                    Hoy
+                </button>
+                <div class="flex items-center gap-0.5">
+                    <button type="button" id="btn-cons-fc-prev" class="w-8 h-8 rounded-full hover:bg-main border-0 bg-transparent flex items-center justify-center text-muted-custom hover:text-title-custom transition-colors cursor-pointer" title="Anterior">
+                        <i class="fa-solid fa-chevron-left text-xs"></i>
+                    </button>
+                    <button type="button" id="btn-cons-fc-next" class="w-8 h-8 rounded-full hover:bg-main border-0 bg-transparent flex items-center justify-center text-muted-custom hover:text-title-custom transition-colors cursor-pointer" title="Siguiente">
+                        <i class="fa-solid fa-chevron-right text-xs"></i>
+                    </button>
+                </div>
+                <span id="cons-fc-title" class="text-sm sm:text-base font-black text-title-custom pl-1 capitalize"></span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3">
+                <div class="hidden lg:flex items-center gap-2.5 text-[11px] font-bold text-muted-custom">
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> Urgente</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Preferente</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Normal / Atendida</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full border-2 border-amber-500 bg-transparent"></span> En atención / Borrador</span>
+                </div>
+                <div class="consulta-switch-group">
+                    <button type="button" id="btn-cons-fc-dia" class="view-switch-btn consulta-tab-active px-3 py-1 rounded-lg text-[11px] font-bold cursor-pointer">Día</button>
+                    <button type="button" id="btn-cons-fc-semana" class="view-switch-btn px-3 py-1 rounded-lg text-[11px] font-bold cursor-pointer">Semana</button>
+                    <button type="button" id="btn-cons-fc-mes" class="view-switch-btn px-3 py-1 rounded-lg text-[11px] font-bold cursor-pointer">Mes</button>
+                    <button type="button" id="btn-cons-fc-anio" class="view-switch-btn px-3 py-1 rounded-lg text-[11px] font-bold cursor-pointer">Año</button>
                 </div>
             </div>
         </div>
 
-        <!-- Panel 1: Cola Priorizada -->
-        <div id="panel-cons-cola" class="space-y-5">
-            <div id="seccion-en-atencion" class="hidden space-y-2.5">
-                <h3 class="text-xs font-black uppercase tracking-wider text-primary m-0 flex items-center gap-1.5">
-                    <i class="fa-solid fa-circle-dot animate-pulse"></i> En Consulta Actualmente
-                </h3>
-                <div id="lista-en-atencion" class="space-y-3"></div>
-            </div>
-
-            <div class="space-y-2.5">
-                <h3 class="text-xs font-black uppercase tracking-wider text-muted-custom m-0 flex items-center gap-1.5">
-                    <i class="fa-solid fa-layer-group text-primary"></i> En Sala de Espera (Ordenado por Prioridad)
-                </h3>
-                <div id="lista-en-espera" class="space-y-3"></div>
-            </div>
-        </div>
-
-        <!-- Panel 2: Atendidas Hoy -->
-        <div id="panel-cons-atendidas" class="hidden space-y-3">
-            <div id="lista-atendidas" class="space-y-3"></div>
+        <!-- Contenedor principal FullCalendar -->
+        <div class="rounded-2xl border border-card bg-card p-2 sm:p-3 overflow-hidden">
+            <div id="consulta-fullcalendar"></div>
         </div>
     </div>
 </div>
@@ -152,6 +119,37 @@
 <script id="consulta-initial-data" type="application/json">{{ consulta_data_json|safe }}</script>
 {% endblock %}
 
+{% block modals %}
+<!-- Modal de vista previa desde FullCalendar -->
+<div id="modal-preview-consulta" class="hidden fixed inset-0 z-[1060] items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm" role="dialog" aria-modal="true">
+    <div class="w-full max-w-xl rounded-[28px] bg-card border border-card shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
+        <div class="px-6 py-4 border-b border-card flex items-center justify-between gap-3 shrink-0">
+            <div class="min-w-0">
+                <h3 id="modal-prev-cons-titulo" class="text-base font-black text-title-custom m-0 truncate">Vista Previa</h3>
+                <p id="modal-prev-cons-subtitulo" class="text-[11px] text-muted-custom font-medium m-0 truncate"></p>
+            </div>
+            <button type="button" data-close-prev-cons class="w-9 h-9 rounded-xl border border-card bg-main text-subtitle-custom hover:text-primary flex items-center justify-center cursor-pointer shrink-0">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <div id="modal-prev-cons-body" class="px-6 py-5 overflow-y-auto flex-1"></div>
+        <div class="px-6 py-4 border-t border-card flex flex-wrap items-center justify-end gap-2 shrink-0">
+            <a id="modal-prev-cons-pdf" href="#" target="_blank" class="hidden btn consulta-btn-pdf px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 no-underline">
+                <i class="fa-solid fa-file-pdf"></i>
+                <span>Receta PDF</span>
+            </a>
+            <button type="button" data-close-prev-cons class="btn btn-outline-secondary px-4 py-2 rounded-xl text-xs font-bold cursor-pointer">Cerrar</button>
+            <a id="modal-prev-cons-atender" href="#" class="btn btn-primary px-5 py-2 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 no-underline">
+                <i class="fa-solid fa-stethoscope"></i>
+                <span>Atender Paciente</span>
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
 {% block extra_js %}
-<script src="{% static 'js/consulta_consola.js' %}?v=1.0.0"></script>
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@fullcalendar/core@6.1.10/locales/es.global.min.js"></script>
+<script src="{% static 'js/consulta_consola.js' %}?v=3.0.0"></script>
 {% endblock %}

@@ -74,6 +74,109 @@ class MotorDifusoMamdani:
         self.out_pref = fuzz.trimf(self.u_out, [30.0, 50.0, 70.0])
         self.out_urg = fuzz.trapmf(self.u_out, [65.0, 80.0, 100.0, 100.0])
 
+    def clasificar_signos(
+        self,
+        presion_sistolica,
+        presion_diastolica,
+        frecuencia_cardiaca,
+        frecuencia_respiratoria,
+        temperatura,
+        saturacion_oxigeno,
+        edad=None,
+    ):
+        """
+        Devuelve el semáforo individual (`verde`, `amarillo`, `rojo` o `neutro` en < 18 años)
+        para cada una de las 6 constantes vitales según las curvas Mamdani calibradas a El Alto.
+        """
+        if edad is not None and int(edad) < 18:
+            neutro = {'color': 'neutro', 'etiqueta': 'Evaluación pediátrica'}
+            return {
+                'pas': dict(neutro),
+                'pad': dict(neutro),
+                'fc': dict(neutro),
+                'fr': dict(neutro),
+                'temperatura': dict(neutro),
+                'spo2': dict(neutro),
+            }
+
+        def _clasif(m_norm, m_lim, m_crit, etq_ok, etq_lim, etq_crit):
+            if m_crit > 0.2:
+                return {'color': 'rojo', 'etiqueta': etq_crit}
+            if m_lim > 0.2:
+                return {'color': 'amarillo', 'etiqueta': etq_lim}
+            if m_norm >= 0.2:
+                return {'color': 'verde', 'etiqueta': etq_ok}
+            return {'color': 'amarillo', 'etiqueta': etq_lim}
+
+        pas_c = float(np.clip(float(presion_sistolica), 50.0, 240.0))
+        pad = float(presion_diastolica)
+        fc_c = float(np.clip(float(frecuencia_cardiaca), 30.0, 180.0))
+        fr_c = float(np.clip(float(frecuencia_respiratoria), 6.0, 40.0))
+        temp_c = float(np.clip(float(temperatura), 34.0, 41.5))
+        spo2_c = float(np.clip(float(saturacion_oxigeno), 70.0, 100.0))
+
+        m_pas_hipo = float(fuzz.interp_membership(self.u_pas, self.pas_hipo, pas_c))
+        m_pas_lbaj = float(fuzz.interp_membership(self.u_pas, self.pas_lbaj, pas_c))
+        m_pas_norm = float(fuzz.interp_membership(self.u_pas, self.pas_norm, pas_c))
+        m_pas_elev = float(fuzz.interp_membership(self.u_pas, self.pas_elev, pas_c))
+        m_pas_cris = float(fuzz.interp_membership(self.u_pas, self.pas_cris, pas_c))
+
+        if pad < 50.0:
+            estado_pad = {'color': 'rojo', 'etiqueta': 'PAD crítica baja'}
+        elif pad >= 110.0:
+            estado_pad = {'color': 'rojo', 'etiqueta': 'PAD crítica alta'}
+        elif pad < 60.0:
+            estado_pad = {'color': 'amarillo', 'etiqueta': 'PAD baja (<60)'}
+        elif pad >= 90.0:
+            estado_pad = {'color': 'amarillo', 'etiqueta': 'PAD alta (≥90)'}
+        else:
+            estado_pad = {'color': 'verde', 'etiqueta': 'Normal'}
+
+        m_fc_bsev = float(fuzz.interp_membership(self.u_fc, self.fc_bsev, fc_c))
+        m_fc_bmod = float(fuzz.interp_membership(self.u_fc, self.fc_bmod, fc_c))
+        m_fc_norm = float(fuzz.interp_membership(self.u_fc, self.fc_norm, fc_c))
+        m_fc_emod = float(fuzz.interp_membership(self.u_fc, self.fc_emod, fc_c))
+        m_fc_tsev = float(fuzz.interp_membership(self.u_fc, self.fc_tsev, fc_c))
+
+        m_fr_bsev = float(fuzz.interp_membership(self.u_fr, self.fr_bsev, fr_c))
+        m_fr_bmod = float(fuzz.interp_membership(self.u_fr, self.fr_bmod, fr_c))
+        m_fr_norm = float(fuzz.interp_membership(self.u_fr, self.fr_norm, fr_c))
+        m_fr_emod = float(fuzz.interp_membership(self.u_fr, self.fr_emod, fr_c))
+        m_fr_tsev = float(fuzz.interp_membership(self.u_fr, self.fr_tsev, fr_c))
+
+        m_t_hipo = float(fuzz.interp_membership(self.u_temp, self.t_hipo, temp_c))
+        m_t_norm = float(fuzz.interp_membership(self.u_temp, self.t_norm, temp_c))
+        m_t_feb = float(fuzz.interp_membership(self.u_temp, self.t_feb, temp_c))
+        m_t_alta = float(fuzz.interp_membership(self.u_temp, self.t_alta, temp_c))
+
+        m_s_hipo = float(fuzz.interp_membership(self.u_spo2, self.s_hipo, spo2_c))
+        m_s_lim = float(fuzz.interp_membership(self.u_spo2, self.s_lim, spo2_c))
+        m_s_norm = float(fuzz.interp_membership(self.u_spo2, self.s_norm, spo2_c))
+
+        return {
+            'pas': _clasif(
+                m_pas_norm, max(m_pas_lbaj, m_pas_elev), max(m_pas_hipo, m_pas_cris),
+                'Normal', 'Límite', 'Hipotensión' if m_pas_hipo >= m_pas_cris else 'Crisis HTA',
+            ),
+            'pad': estado_pad,
+            'fc': _clasif(
+                m_fc_norm, max(m_fc_bmod, m_fc_emod), max(m_fc_bsev, m_fc_tsev),
+                'Normal', 'Alterada', 'Bradicardia' if m_fc_bsev >= m_fc_tsev else 'Taquicardia',
+            ),
+            'fr': _clasif(
+                m_fr_norm, max(m_fr_bmod, m_fr_emod), max(m_fr_bsev, m_fr_tsev),
+                'Normal', 'Límite', 'Bradipnea' if m_fr_bsev >= m_fr_tsev else 'Taquipnea',
+            ),
+            'temperatura': _clasif(
+                m_t_norm, m_t_feb, max(m_t_hipo, m_t_alta),
+                'Normal', 'Febrícula', 'Hipotermia' if m_t_hipo >= m_t_alta else 'Fiebre alta',
+            ),
+            'spo2': _clasif(
+                m_s_norm, m_s_lim, m_s_hipo,
+                'Normal (altura)', 'Límite altura', 'Hipoxemia',
+            ),
+        }
+
     def evaluar(
         self,
         presion_sistolica,
@@ -105,6 +208,7 @@ class MotorDifusoMamdani:
                 'nivel_sugerido_motor': None,
                 'alerta_diastolica': False,
                 'activaciones': None,
+                'estado_signos': self.clasificar_signos(pas, pad, fc, fr, temp, spo2, edad=edad),
                 'detalle_alertas': [
                     'Paciente menor de 18 años: el motor difuso adulto no aplica. Seleccione la prioridad manualmente según criterio pediátrico.'
                 ],
@@ -237,6 +341,7 @@ class MotorDifusoMamdani:
                 'preferente': round(w_pref, 3),
                 'normal': round(w_norm, 3),
             },
+            'estado_signos': self.clasificar_signos(pas, pad, fc, fr, temp, spo2, edad=edad),
             'detalle_alertas': detalle_alertas,
         }
 

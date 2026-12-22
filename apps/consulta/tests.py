@@ -256,6 +256,32 @@ class ConsultaExternaTests(TestCase):
         )
         self.assertEqual(r_forb_post.status_code, 403)
 
+    def test_consola_consulta_admin_y_medico(self):
+        # Médico eliminado no debe aparecer en el filtro del administrador
+        medico_eliminado = CustomUser.objects.create_user(
+            email='med_del@test.com', password='Password123!', role=CustomUser.Roles.MEDICO, eliminado=True
+        )
+        Persona.objects.create(
+            user=medico_eliminado, nombres='Borrado', apellido_paterno='Med',
+            numero_documento='3099', centro_medico=self.sede,
+        )
+
+        # Admin con sede activa carga la consola y ve médicos activos de esa sede
+        self.client.force_login(self.admin)
+        r_admin = self.client.get(reverse('consola_consulta'))
+        self.assertEqual(r_admin.status_code, 200)
+        medicos_ids = [m.id for m in r_admin.context['medicos_sede']]
+        self.assertIn(self.medico_a.id, medicos_ids)
+        self.assertIn(self.medico_b.id, medicos_ids)
+        self.assertNotIn(medico_eliminado.id, medicos_ids)
+        self.assertContains(r_admin, 'consulta-filtro-medico')
+
+        # Médico carga su propia consola sin errores
+        self.client.force_login(self.medico_a)
+        r_med = self.client.get(reverse('consola_consulta'))
+        self.assertEqual(r_med.status_code, 200)
+        self.assertNotContains(r_med, 'consulta-filtro-medico')
+
     def test_pase_directo_auditado_desde_en_espera_triaje(self):
         cita = self._crear_cita('FCH-CO-BYP', 10, estado=CitaMedica.Estados.EN_ESPERA_TRIAJE, hora=(23, 0))
         self.client.force_login(self.medico_a)

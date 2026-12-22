@@ -1,0 +1,242 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Historial de Consultas - Consulta Externa{% endblock %}
+{% block breadcrumb %}Consulta Externa / Historial de Consultas{% endblock %}
+
+{% block hero_icon %}<i class="fa-solid fa-clock-rotate-left"></i>{% endblock %}
+{% block hero_title %}Historial de Consultas{% endblock %}
+{% block hero_subtitle %}Registro de atenciones ambulatorias concluidas y borradores clínicos con acceso directo a la Receta Digital PDF.{% endblock %}
+
+{% block hero_actions %}
+<a href="{% url 'consola_consulta' %}" class="btn bg-white hover:bg-white/95 text-primary font-black py-2 px-3.5 rounded-2xl text-xs uppercase tracking-wider flex items-center gap-2 shadow-sm border-0 transition-all min-h-[38px] no-underline">
+    <i class="fa-solid fa-user-doctor"></i>
+    <span>Ir a Cola de Atención</span>
+</a>
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/consulta.css' %}?v=3.0.0">
+{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto space-y-5">
+    <div class="p-6 md:p-8 rounded-[28px] bg-card border border-card shadow-lg transition-all duration-300 space-y-5">
+
+        <!-- Filtros limpios -->
+        <form method="get" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end border-b border-card pb-5">
+            <input type="hidden" name="per_page" value="{{ per_page }}">
+            <div class="{% if es_admin %}lg:col-span-4{% else %}lg:col-span-6{% endif %} space-y-1">
+                <label for="f-cons-q" class="block text-[10px] font-black uppercase tracking-wider text-muted-custom">Buscar paciente / CI / diagnóstico / código</label>
+                <input type="text" id="f-cons-q" name="q" value="{{ filtros.q }}" placeholder="Nombre, CI, diagnóstico o FCH..." class="consulta-campo-input w-full px-3.5 py-2 rounded-xl text-xs font-medium">
+            </div>
+            {% if es_admin %}
+            <div class="lg:col-span-2 space-y-1">
+                <label for="f-cons-med" class="block text-[10px] font-black uppercase tracking-wider text-muted-custom">Médico</label>
+                <select id="f-cons-med" name="medico_id" class="consulta-campo-input w-full px-3 py-2 rounded-xl text-xs font-semibold">
+                    <option value="">Todos</option>
+                    {% for m in medicos_sede %}
+                        <option value="{{ m.id }}" {% if filtros.medico_id == m.id|stringformat:'s' %}selected{% endif %}>
+                            Dr(a). {{ m.persona.get_nombre_completo|default:m.email }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% endif %}
+            <div class="lg:col-span-2 space-y-1">
+                <label for="f-cons-est" class="block text-[10px] font-black uppercase tracking-wider text-muted-custom">Estado</label>
+                <select id="f-cons-est" name="estado" class="consulta-campo-input w-full px-3 py-2 rounded-xl text-xs font-semibold">
+                    <option value="">Todos</option>
+                    <option value="FINALIZADA" {% if filtros.estado == 'FINALIZADA' %}selected{% endif %}>Finalizada</option>
+                    <option value="BORRADOR" {% if filtros.estado == 'BORRADOR' %}selected{% endif %}>Borrador</option>
+                </select>
+            </div>
+            <div class="lg:col-span-2 space-y-1">
+                <label for="f-cons-desde" class="block text-[10px] font-black uppercase tracking-wider text-muted-custom">Desde</label>
+                <input type="date" id="f-cons-desde" name="fecha_desde" value="{{ filtros.fecha_desde }}" class="consulta-campo-input w-full px-3 py-2 rounded-xl text-xs font-medium">
+            </div>
+            <div class="lg:col-span-2 space-y-1">
+                <label for="f-cons-hasta" class="block text-[10px] font-black uppercase tracking-wider text-muted-custom">Hasta</label>
+                <input type="date" id="f-cons-hasta" name="fecha_hasta" value="{{ filtros.fecha_hasta }}" class="consulta-campo-input w-full px-3 py-2 rounded-xl text-xs font-medium">
+            </div>
+            <div class="sm:col-span-2 lg:col-span-12 flex items-center justify-between gap-2 pt-1">
+                <span class="text-[11px] font-semibold text-muted-custom">
+                    {{ page_obj.paginator.count }} consulta{{ page_obj.paginator.count|pluralize }} encontrada{{ page_obj.paginator.count|pluralize }}
+                </span>
+                <div class="flex items-center gap-2">
+                    {% if hay_filtros %}
+                        <a href="{% url 'consulta_historial' %}?per_page={{ per_page }}" class="btn btn-outline-secondary px-3.5 py-2 rounded-xl text-xs font-bold no-underline">Limpiar</a>
+                    {% endif %}
+                    <button type="submit" class="btn btn-primary px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-filter"></i>
+                        <span>Filtrar</span>
+                    </button>
+                </div>
+            </div>
+        </form>
+
+        <!-- Tabla responsiva -->
+        {% if page_obj.object_list %}
+        <div class="overflow-x-auto rounded-2xl border border-card">
+            <table class="table table-hover align-middle w-full min-w-[900px] text-xs text-left mb-0">
+                <thead>
+                    <tr class="border-b border-card text-[10px] font-black uppercase tracking-wider text-muted-custom bg-main">
+                        <th class="py-3 px-4">Fecha / Hora</th>
+                        <th class="py-3 px-4">Ficha</th>
+                        <th class="py-3 px-4">Paciente</th>
+                        <th class="py-3 px-4">Médico / Especialidad</th>
+                        <th class="py-3 px-4">Diagnóstico</th>
+                        <th class="py-3 px-4">Estado</th>
+                        <th class="py-3 px-4 text-right">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-card">
+                    {% for cons in page_obj.object_list %}
+                    <tr class="hover:bg-main/60 transition-colors">
+                        <td class="py-3 px-4 whitespace-nowrap consulta-num-tabular">
+                            <span class="font-bold text-title-custom block">{{ cons.fecha_actualizacion|date:"d/m/Y" }}</span>
+                            <span class="text-[11px] text-muted-custom">{{ cons.fecha_actualizacion|time:"H:i" }}</span>
+                        </td>
+                        <td class="py-3 px-4 whitespace-nowrap">
+                            <span class="font-black text-primary consulta-num-tabular block">#{{ cons.cita.numero_ficha|stringformat:"02d" }}</span>
+                            <span class="text-[10px] text-muted-custom font-mono">{{ cons.cita.codigo_cita }}</span>
+                        </td>
+                        <td class="py-3 px-4">
+                            <span class="font-bold text-title-custom block">{{ cons.cita.paciente.persona.get_nombre_completo|default:cons.cita.paciente.email }}</span>
+                            <span class="text-[10px] text-muted-custom">{{ cons.cita.paciente.persona.get_documento_formateado|default:"Sin documento" }}</span>
+                        </td>
+                        <td class="py-3 px-4">
+                            <span class="font-semibold text-title-custom block">Dr(a). {{ cons.medico.persona.get_nombre_completo|default:cons.medico.email }}</span>
+                            <span class="text-[10px] text-primary font-bold">{{ cons.cita.especialidad.nombre|default:cons.cita.tipo_atencion }}</span>
+                        </td>
+                        <td class="py-3 px-4 max-w-[260px]">
+                            <span class="text-subtitle-custom font-medium block truncate" title="{{ cons.diagnostico }}">{{ cons.diagnostico|default:"Sin diagnóstico"|truncatechars:64 }}</span>
+                        </td>
+                        <td class="py-3 px-4 whitespace-nowrap">
+                            {% if cons.es_borrador %}
+                                <span class="consulta-badge-borrador px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase inline-flex items-center gap-1">
+                                    <i class="fa-solid fa-triangle-exclamation text-[9px]"></i> Borrador
+                                </span>
+                            {% else %}
+                                <span class="consulta-badge-normal px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase">Finalizada</span>
+                            {% endif %}
+                        </td>
+                        <td class="py-3 px-4 text-right whitespace-nowrap">
+                            <div class="inline-flex items-center justify-end gap-1.5">
+                                <button type="button" class="btn btn-sm btn-outline-primary px-2.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1 cursor-pointer btn-ver-consulta" data-id="{{ cons.id }}">
+                                    <i class="fa-solid fa-eye"></i>
+                                    <span>Detalle</span>
+                                </button>
+                                {% if cons.receta_digital %}
+                                    <a href="{% url 'receta_pdf' cons.receta_digital.codigo_receta %}" target="_blank" class="btn btn-sm btn-outline-secondary px-2.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1 no-underline" title="Descargar Receta Digital PDF">
+                                        <i class="fa-solid fa-file-pdf"></i>
+                                        <span>PDF</span>
+                                    </a>
+                                {% endif %}
+                                {% if cons.es_borrador %}
+                                    <a href="{% url 'atender_consulta' cons.cita.codigo_cita %}" class="btn btn-sm btn-primary px-2.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1 no-underline">
+                                        <i class="fa-solid fa-pen"></i>
+                                        <span>Continuar</span>
+                                    </a>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Barra de paginación SIEMPRE visible -->
+        <div class="p-4 rounded-2xl bg-main border border-card flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div class="flex items-center gap-2 text-xs text-muted-custom font-semibold">
+                <span>Mostrar</span>
+                <select id="select-per-page-consulta" class="consulta-campo-input text-xs font-bold py-1 px-2.5 rounded-xl cursor-pointer">
+                    <option value="10" {% if per_page == 10 %}selected{% endif %}>10</option>
+                    <option value="25" {% if per_page == 25 %}selected{% endif %}>25</option>
+                    <option value="50" {% if per_page == 50 %}selected{% endif %}>50</option>
+                </select>
+                <span>consultas por página</span>
+            </div>
+
+            <div class="text-xs text-muted-custom font-semibold consulta-num-tabular">
+                Mostrando {{ page_obj.start_index }} a {{ page_obj.end_index }} de {{ page_obj.paginator.count }} consultas
+            </div>
+
+            <div class="flex items-center gap-1.5">
+                {% if page_obj.has_previous %}
+                    <a href="?page={{ page_obj.previous_page_number }}&per_page={{ per_page }}&q={{ filtros.q|urlencode }}&medico_id={{ filtros.medico_id }}&estado={{ filtros.estado }}&fecha_desde={{ filtros.fecha_desde }}&fecha_hasta={{ filtros.fecha_hasta }}" class="w-8 h-8 rounded-xl border border-card bg-card text-title-custom hover:text-primary flex items-center justify-center text-xs font-bold no-underline">
+                        <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                    </a>
+                {% else %}
+                    <span class="w-8 h-8 rounded-xl border border-card bg-card text-muted-custom opacity-40 flex items-center justify-center text-xs">
+                        <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                    </span>
+                {% endif %}
+
+                {% for num in page_obj.paginator.page_range %}
+                    {% if num == page_obj.number %}
+                        <span class="w-8 h-8 rounded-xl bg-primary text-white flex items-center justify-center text-xs font-black">{{ num }}</span>
+                    {% elif num >= page_obj.number|add:"-2" and num <= page_obj.number|add:"2" %}
+                        <a href="?page={{ num }}&per_page={{ per_page }}&q={{ filtros.q|urlencode }}&medico_id={{ filtros.medico_id }}&estado={{ filtros.estado }}&fecha_desde={{ filtros.fecha_desde }}&fecha_hasta={{ filtros.fecha_hasta }}" class="w-8 h-8 rounded-xl border border-card bg-card text-title-custom hover:text-primary flex items-center justify-center text-xs font-bold no-underline">{{ num }}</a>
+                    {% endif %}
+                {% endfor %}
+
+                {% if page_obj.has_next %}
+                    <a href="?page={{ page_obj.next_page_number }}&per_page={{ per_page }}&q={{ filtros.q|urlencode }}&medico_id={{ filtros.medico_id }}&estado={{ filtros.estado }}&fecha_desde={{ filtros.fecha_desde }}&fecha_hasta={{ filtros.fecha_hasta }}" class="w-8 h-8 rounded-xl border border-card bg-card text-title-custom hover:text-primary flex items-center justify-center text-xs font-bold no-underline">
+                        <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                    </a>
+                {% else %}
+                    <span class="w-8 h-8 rounded-xl border border-card bg-card text-muted-custom opacity-40 flex items-center justify-center text-xs">
+                        <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                    </span>
+                {% endif %}
+            </div>
+        </div>
+        {% else %}
+        <div class="p-10 rounded-2xl border border-dashed border-card bg-main text-center space-y-2">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-primary-rgba text-primary flex items-center justify-center text-2xl">
+                <i class="fa-regular fa-folder-open"></i>
+            </div>
+            <p class="text-sm font-black text-title-custom m-0">No hay consultas registradas</p>
+            <p class="text-xs text-muted-custom m-0">Ajusta los filtros o inicia una atención desde la Cola de Atención.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script id="consulta-historial-data" type="application/json">{{ detalles_json|safe }}</script>
+{% endblock %}
+
+{% block modals %}
+<!-- Modal unificado de detalle de consulta -->
+<div id="modal-detalle-consulta" class="hidden fixed inset-0 z-[1060] items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm" role="dialog" aria-modal="true">
+    <div class="w-full max-w-xl rounded-[28px] bg-card border border-card shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
+        <div class="px-6 py-4 border-b border-card flex items-center justify-between gap-3 shrink-0">
+            <div class="min-w-0">
+                <h3 id="modal-cons-titulo" class="text-base font-black text-title-custom m-0 truncate">Detalle de Consulta</h3>
+                <p id="modal-cons-subtitulo" class="text-[11px] text-muted-custom font-medium m-0 truncate"></p>
+            </div>
+            <button type="button" data-close-det-cons class="w-8 h-8 rounded-xl border border-card bg-main text-subtitle-custom hover:text-primary flex items-center justify-center cursor-pointer shrink-0">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <div id="modal-cons-body" class="px-6 py-5 overflow-y-auto flex-1"></div>
+        <div class="px-6 py-4 border-t border-card flex flex-wrap items-center justify-end gap-2 shrink-0">
+            <a id="modal-cons-pdf" href="#" target="_blank" class="hidden btn consulta-btn-pdf px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 no-underline">
+                <i class="fa-solid fa-file-pdf"></i>
+                <span>Receta PDF</span>
+            </a>
+            <a id="modal-cons-abrir" href="#" class="hidden btn btn-outline-secondary px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 no-underline">
+                <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                <span>Abrir Ficha</span>
+            </a>
+            <button type="button" data-close-det-cons class="btn btn-primary px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer">Cerrar</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/consulta_historial.js' %}?v=2.1.0"></script>
+{% endblock %}

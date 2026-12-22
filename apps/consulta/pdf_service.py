@@ -2,6 +2,7 @@ import base64
 import io
 import logging
 import os
+import re
 from urllib.parse import unquote
 
 from django.conf import settings
@@ -15,6 +16,7 @@ from reportlab.lib.units import cm
 from reportlab.platypus import (
     HRFlowable,
     Image,
+    KeepTogether,
     Paragraph,
     SimpleDocTemplate,
     Spacer,
@@ -140,11 +142,54 @@ def _p(texto, style):
     return Paragraph(seguro, style)
 
 
-def generar_receta_pdf(receta):
+def _resolver_paleta_pdf(usar_color_tema, theme_color=None):
+    """
+    Construye la paleta visual del PDF respetando `ReportHeaderConfig.usar_color_tema`.
+    En modo clásico (False) usa tonos carbón/gris neutros para ahorrar tinta.
+    """
+    color_texto = colors.HexColor('#0f172a')
+    color_muted = colors.HexColor('#475569')
+    color_borde = colors.HexColor('#cbd5e1')
+
+    if usar_color_tema:
+        hex_val = str(theme_color or '').strip()
+        if not re.match(r'^#[0-9a-fA-F]{6}$', hex_val):
+            hex_val = '#0f766e'
+        r = int(hex_val[1:3], 16)
+        g = int(hex_val[3:5], 16)
+        b = int(hex_val[5:7], 16)
+        suave_hex = f"#{int(255 * 0.92 + r * 0.08):02x}{int(255 * 0.92 + g * 0.08):02x}{int(255 * 0.92 + b * 0.08):02x}"
+        luminancia = 0.299 * r + 0.587 * g + 0.114 * b
+        primario = colors.HexColor(hex_val)
+        return {
+            'primario': primario,
+            'primario_suave': colors.HexColor(suave_hex),
+            'subtitulo': primario,
+            'linea_hdr': primario,
+            'tbl_hdr_txt': color_texto if luminancia > 190 else colors.white,
+            'borde': color_borde,
+            'texto': color_texto,
+            'muted': color_muted,
+        }
+
+    return {
+        'primario': colors.HexColor('#1e293b'),
+        'primario_suave': colors.HexColor('#f8fafc'),
+        'subtitulo': colors.HexColor('#334155'),
+        'linea_hdr': colors.HexColor('#0f172a'),
+        'tbl_hdr_txt': colors.white,
+        'borde': color_borde,
+        'texto': color_texto,
+        'muted': color_muted,
+    }
+
+
+def generar_receta_pdf(receta, theme_color=None, incluir_firma=True):
     """
     Genera el PDF de la Receta Digital usando ReportLab en memoria (BytesIO).
-    Utiliza la configuración institucional `ReportHeaderConfig` de la sede de la cita
-    y la firma digital del médico tratante cuando está disponible.
+    Aplica la configuración institucional `ReportHeaderConfig` de la sede de la cita,
+    incluye la firma digital solo si está disponible y habilitada, y dibuja el pie de
+    página fijo al final de cada hoja.
 
     Retorna:
         bytes: Contenido binario del archivo PDF (%PDF-...).
@@ -153,6 +198,8 @@ def generar_receta_pdf(receta):
     cita = consulta.cita
     sede = cita.centro_medico or (cita.consultorio.centro_medico if cita.consultorio else None)
     header_cfg = ReportHeaderConfig.get_solo(sede=sede)
+    sede_efectiva = sede or header_cfg.centro_medico
+    sede_nombre = sede_efectiva.nombre if sede_efectiva else (header_cfg.titulo or 'Centro Médico Escóbar')
     detalles = list(receta.detalles.all().order_by('orden', 'id'))
 
     paciente_persona = getattr(cita.paciente, 'persona', None)
@@ -170,11 +217,12 @@ def generar_receta_pdf(receta):
     consultorio_nombre = cita.consultorio.nombre if cita.consultorio else 'Consultorio General'
     fecha_emision_local = timezone.localtime(receta.fecha_emision) if receta.fecha_emision else timezone.localtime(timezone.now())
 
-    color_primario = colors.HexColor('#0f766e')
-    color_primario_suave = colors.HexColor('#f0fdfa')
-    color_borde = colors.HexColor('#cbd5e1')
-    color_texto = colors.HexColor('#0f172a')
-    color_muted = colors.HexColor('#475569')
+    paleta = _resolver_paleta_pdf(bool(header_cfg.usar_color_tema), theme_color=theme_color)
+    color_primario = paleta['primario']
+    color_primario_suave = paleta['primario_suave']
+    color_borde = paleta['borde']
+    color_texto = paleta['texto']
+    color_muted = paleta['muted']
 
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(
@@ -183,7 +231,7 @@ def generar_receta_pdf(receta):
         leftMargin=1.6 * cm,
         rightMargin=1.6 * cm,
         topMargin=1.4 * cm,
-        bottomMargin=1.6 * cm,
+        bottomMargin=2.4 * cm,
         title=f"Receta Digital {receta.codigo_receta}",
         author=header_cfg.titulo or 'Centro Médico Escóbar',
     )
@@ -193,26 +241,45 @@ def generar_receta_pdf(receta):
         'RecetaTitulo',
         parent=styles['Heading1'],
         fontName='Helvetica-Bold',
-        fontSize=15,
-        leading=18,
-        textColor=color_primario,
-        spaceAfter=2,
+        fontSize=12.5,
+        leading=15,
+        textColor=color_texto,
+        spaceAfter=1.5,
     )
     st_subtitulo = ParagraphStyle(
         'RecetaSubtitulo',
         parent=styles['Normal'],
+        fontName='Helvetica-Bold',
+        fontSize=8,
+        leading=10.2,
+        textColor=paleta['subtitulo'],
+        spaceAfter=2,
+    )
+    st_sede_info = ParagraphStyle(
+        'RecetaSedeInfo',
+        parent=styles['Normal'],
         fontName='Helvetica',
-        fontSize=8.5,
-        leading=11,
+        fontSize=7.8,
+        leading=10,
         textColor=color_muted,
     )
-    st_meta_right = ParagraphStyle(
-        'RecetaMetaRight',
+    st_meta_titulo = ParagraphStyle(
+        'RecetaMetaTitulo',
         parent=styles['Normal'],
         fontName='Helvetica-Bold',
-        fontSize=8.5,
+        fontSize=9.5,
         leading=11.5,
         textColor=color_texto,
+        alignment=TA_RIGHT,
+        spaceAfter=2,
+    )
+    st_meta_linea = ParagraphStyle(
+        'RecetaMetaLinea',
+        parent=styles['Normal'],
+        fontName='Helvetica',
+        fontSize=7.3,
+        leading=9.2,
+        textColor=color_muted,
         alignment=TA_RIGHT,
     )
     st_seccion = ParagraphStyle(
@@ -252,7 +319,7 @@ def generar_receta_pdf(receta):
         fontName='Helvetica-Bold',
         fontSize=8,
         leading=10,
-        textColor=colors.white,
+        textColor=paleta['tbl_hdr_txt'],
     )
     st_tbl_cell = ParagraphStyle(
         'RecetaTblCell',
@@ -271,71 +338,76 @@ def generar_receta_pdf(receta):
         textColor=color_texto,
         alignment=TA_CENTER,
     )
-    st_pie = ParagraphStyle(
-        'RecetaPie',
-        parent=styles['Normal'],
-        fontName='Helvetica',
-        fontSize=7.5,
-        leading=10,
-        textColor=color_muted,
-        alignment=TA_CENTER,
-    )
 
     story = []
 
-    # 1. Encabezado institucional
-    logo_img = _resolver_logo_buffer(sede) if header_cfg.mostrar_logo else None
-    info_lineas = []
-    info_lineas.append(Paragraph(escape(header_cfg.titulo or 'CENTRO MÉDICO ESCÓBAR'), st_titulo))
+    # 1. Encabezado institucional alineado 1:1 con Membrete de Reportes Clínicos
+    logo_img = _resolver_logo_buffer(sede_efectiva, max_w=2.2 * cm, max_h=1.6 * cm) if header_cfg.mostrar_logo else None
+    info_lineas = [Paragraph(escape((header_cfg.titulo or 'CENTRO MÉDICO').upper()), st_titulo)]
     if header_cfg.subtitulo:
-        info_lineas.append(Paragraph(escape(header_cfg.subtitulo), st_subtitulo))
-    if header_cfg.mostrar_sede and sede:
-        sede_txt = f"Sede: {sede.nombre}"
-        if sede.direccion:
-            sede_txt += f" · {sede.direccion}"
-        if sede.nit:
-            sede_txt += f" · NIT: {sede.nit}"
-        info_lineas.append(Paragraph(escape(sede_txt), st_subtitulo))
+        info_lineas.append(Paragraph(escape(header_cfg.subtitulo.upper()), st_subtitulo))
+    if header_cfg.mostrar_sede and sede_efectiva:
+        info_lineas.append(Paragraph(escape(f"Establecimiento: {sede_efectiva.nombre}"), st_sede_info))
 
-    meta_lineas = [
-        f"RECETA DIGITAL",
-        f"Código: {receta.codigo_receta}",
-        f"Ficha #{cita.numero_ficha:02d} ({cita.codigo_cita})",
+    meta_bloque = [
+        Paragraph('RECETA MÉDICA', st_meta_titulo),
+        Paragraph(
+            f"<b>Código:</b> {escape(receta.codigo_receta)} · <b>Ficha:</b> #{cita.numero_ficha:02d}",
+            st_meta_linea,
+        ),
     ]
     if header_cfg.mostrar_fecha:
-        meta_lineas.append(f"Emisión: {fecha_emision_local.strftime('%d/%m/%Y %H:%M')}")
-
-    meta_para = _p('\n'.join(meta_lineas), st_meta_right)
+        meta_bloque.append(Paragraph(
+            f"<b>Fecha:</b> {escape(fecha_emision_local.strftime('%d/%m/%Y %H:%M'))}",
+            st_meta_linea,
+        ))
+    if sede_efectiva:
+        if sede_efectiva.nit:
+            meta_bloque.append(Paragraph(f"<b>NIT:</b> {escape(sede_efectiva.nit)}", st_meta_linea))
+        if sede_efectiva.telefono:
+            meta_bloque.append(Paragraph(f"<b>Telf:</b> {escape(sede_efectiva.telefono)}", st_meta_linea))
+        if sede_efectiva.direccion:
+            meta_bloque.append(Paragraph(f"<b>Dirección:</b> {escape(sede_efectiva.direccion)}", st_meta_linea))
 
     ancho_util = letter[0] - 3.2 * cm
+    ancho_izq = ancho_util * 0.57
+    ancho_der = ancho_util - ancho_izq
     if logo_img:
+        ancho_logo = 2.4 * cm
         hdr_tbl = Table(
-            [[logo_img, info_lineas, meta_para]],
-            colWidths=[2.6 * cm, ancho_util - 7.6 * cm, 5.0 * cm],
+            [[logo_img, info_lineas, meta_bloque]],
+            colWidths=[ancho_logo, ancho_izq - ancho_logo, ancho_der],
         )
         hdr_tbl.setStyle(TableStyle([
             ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-            ('LEFTPADDING', (0, 0), (-1, -1), 4),
-            ('RIGHTPADDING', (0, 0), (-1, -1), 4),
-            ('TOPPADDING', (0, 0), (-1, -1), 2),
+            ('VALIGN', (2, 0), (2, 0), 'TOP'),
+            ('LEFTPADDING', (0, 0), (0, 0), 0),
+            ('RIGHTPADDING', (0, 0), (0, 0), 6),
+            ('LEFTPADDING', (1, 0), (1, 0), 2),
+            ('RIGHTPADDING', (1, 0), (1, 0), 8),
+            ('LEFTPADDING', (2, 0), (2, 0), 6),
+            ('RIGHTPADDING', (2, 0), (2, 0), 0),
+            ('TOPPADDING', (0, 0), (-1, -1), 1),
             ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
         ]))
     else:
         hdr_tbl = Table(
-            [[info_lineas, meta_para]],
-            colWidths=[ancho_util - 5.2 * cm, 5.2 * cm],
+            [[info_lineas, meta_bloque]],
+            colWidths=[ancho_izq, ancho_der],
         )
         hdr_tbl.setStyle(TableStyle([
-            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-            ('LEFTPADDING', (0, 0), (-1, -1), 2),
-            ('RIGHTPADDING', (0, 0), (-1, -1), 2),
-            ('TOPPADDING', (0, 0), (-1, -1), 2),
+            ('VALIGN', (0, 0), (0, 0), 'MIDDLE'),
+            ('VALIGN', (1, 0), (1, 0), 'TOP'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 0),
+            ('RIGHTPADDING', (0, 0), (0, 0), 8),
+            ('RIGHTPADDING', (1, 0), (1, 0), 0),
+            ('TOPPADDING', (0, 0), (-1, -1), 1),
             ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
         ]))
 
     story.append(hdr_tbl)
     story.append(Spacer(1, 0.25 * cm))
-    story.append(HRFlowable(width='100%', thickness=1.5, color=color_primario, spaceAfter=8))
+    story.append(HRFlowable(width='100%', thickness=1.5, color=paleta['linea_hdr'], spaceAfter=8))
 
     # 2. Datos del paciente y de la cita
     datos_pac_tbl = Table(
@@ -419,7 +491,7 @@ def generar_receta_pdf(receta):
         )
         med_tbl.setStyle(TableStyle([
             ('BACKGROUND', (0, 0), (-1, 0), color_primario),
-            ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+            ('TEXTCOLOR', (0, 0), (-1, 0), paleta['tbl_hdr_txt']),
             ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#f8fafc')]),
             ('BOX', (0, 0), (-1, -1), 0.75, color_borde),
             ('INNERGRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#e2e8f0')),
@@ -457,19 +529,20 @@ def generar_receta_pdf(receta):
         ]))
         story.append(ind_tbl)
 
-    # 6. Firma digital del médico
-    story.append(Spacer(1, 1.4 * cm))
-    firma_img = _resolver_firma_image(medico_persona)
+    # 6. Firma médica (digital opcional o espacio limpio para firma manual al imprimir)
+    firma_img = _resolver_firma_image(medico_persona) if incluir_firma else None
     celda_firma = []
     if firma_img:
         firma_img.hAlign = 'CENTER'
         celda_firma.append(firma_img)
+        etiqueta_firma = 'Firma Digital y Sello Médico'
     else:
-        celda_firma.append(Spacer(1, 1.1 * cm))
+        celda_firma.append(Spacer(1, 1.8 * cm))
+        etiqueta_firma = 'Firma y Sello Médico'
     celda_firma.append(HRFlowable(width='85%', thickness=0.8, color=color_texto, spaceBefore=2, spaceAfter=4))
     celda_firma.append(Paragraph(f"<b>{escape(medico_nombre)}</b>", st_firma))
     celda_firma.append(Paragraph(escape(servicio), ParagraphStyle('fServ', parent=st_firma, fontSize=7.5, textColor=color_muted)))
-    celda_firma.append(Paragraph('Firma y Sello Médico', ParagraphStyle('fSub', parent=st_firma, fontSize=7.2, textColor=color_muted)))
+    celda_firma.append(Paragraph(etiqueta_firma, ParagraphStyle('fSub', parent=st_firma, fontSize=7.2, textColor=color_muted)))
 
     firma_tbl = Table(
         [['', celda_firma]],
@@ -479,15 +552,34 @@ def generar_receta_pdf(receta):
         ('VALIGN', (0, 0), (-1, -1), 'BOTTOM'),
         ('ALIGN', (1, 0), (1, 0), 'CENTER'),
     ]))
-    story.append(firma_tbl)
+    story.append(KeepTogether([Spacer(1, 1.0 * cm), firma_tbl]))
 
-    story.append(Spacer(1, 0.8 * cm))
-    story.append(HRFlowable(width='100%', thickness=0.5, color=color_borde, spaceAfter=5))
-    pie_txt = (
-        f"Documento clínico emitido digitalmente · Código de verificación: {receta.codigo_receta} · "
+    # Pie de página fijo al final de cada hoja
+    pie_central = (
+        f"Documento clínico emitido por {sede_nombre} · Código: {receta.codigo_receta} · "
         f"No modifique dosis ni duración sin consultar a su médico."
     )
-    story.append(Paragraph(escape(pie_txt), st_pie))
 
-    doc.build(story)
+    def _dibujar_pie_pagina(canvas, doc_obj):
+        canvas.saveState()
+        ancho_pag = letter[0]
+        x_izq = doc_obj.leftMargin
+        x_der = ancho_pag - doc_obj.rightMargin
+        x_centro = ancho_pag / 2.0
+
+        canvas.setStrokeColor(colors.HexColor('#cbd5e1'))
+        canvas.setLineWidth(0.6)
+        canvas.line(x_izq, 1.80 * cm, x_der, 1.80 * cm)
+
+        canvas.setFont('Helvetica', 7.5)
+        canvas.setFillColor(colors.HexColor('#475569'))
+        canvas.drawCentredString(x_centro, 1.38 * cm, pie_central)
+
+        canvas.setFont('Helvetica', 7)
+        canvas.setFillColor(colors.HexColor('#64748b'))
+        canvas.drawString(x_izq, 0.95 * cm, 'Válido para dispensación médica · Conserve esta receta.')
+        canvas.drawRightString(x_der, 0.95 * cm, f"Página {doc_obj.page}")
+        canvas.restoreState()
+
+    doc.build(story, onFirstPage=_dibujar_pie_pagina, onLaterPages=_dibujar_pie_pagina)
     return buffer.getvalue()

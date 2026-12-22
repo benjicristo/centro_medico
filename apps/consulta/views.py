@@ -1,8 +1,12 @@
 import json
+import re
+from datetime import date, timedelta
+from urllib.parse import unquote
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ObjectDoesNotExist
+from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Case, F, IntegerField, Q, Value, When
 from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
@@ -16,7 +20,7 @@ from apps.auditoria.services import registrar_log_auditoria
 from apps.clinica.helpers import formatear_nombre_doctor, obtener_sede_activa
 from apps.clinica.models import CitaMedica
 from apps.clinica.realtime import notificar_cita_en_sala_espera
-from apps.triaje.fuzzy_engine import calcular_edad
+from apps.triaje.fuzzy_engine import calcular_edad, motor_mamdani
 from apps.triaje.models import RegistroTriaje
 from apps.usuarios.decorators import requiere_roles
 from apps.usuarios.models import CustomUser
@@ -26,7 +30,46 @@ from apps.usuarios.notifications import (
 )
 
 from .models import ConsultaMedica, DetalleReceta, RecetaDigital
-from .pdf_service import generar_receta_pdf
+from .pdf_service import _resolver_firma_bytes, generar_receta_pdf
+
+_DIAS_SEMANA_CORTOS = ('Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom')
+_MESES_CORTOS = ('ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic')
+
+_THEME_COLORS = {
+    'teal': '#0f766e', 'blue': '#1d4ed8', 'rose': '#e11d48',
+    'purple': '#7c3aed', 'green': '#16a34a', 'orange': '#ea580c',
+    'yellow': '#ca8a04', 'slate': '#475569', 'indigo': '#4f46e5',
+    'red': '#dc2626', 'cyan': '#0891b2', 'emerald': '#059669',
+    'violet': '#6d28d9', 'brown': '#78350f', 'pink': '#db2777',
+}
+
+
+def _formatear_fecha_clinica(dt_local, hoy=None):
+    """Formatea una fecha/hora localizada de manera legible para el médico sin depender de locale del SO."""
+    if not dt_local:
+        return ''
+    hoy_ref = hoy or timezone.localdate()
+    f = dt_local.date()
+    dia_sem = _DIAS_SEMANA_CORTOS[f.weekday()]
+    mes = _MESES_CORTOS[f.month - 1]
+    hora = dt_local.strftime('%H:%M')
+    if f == hoy_ref:
+        return f"Hoy · {dia_sem} {f.day} {mes} · {hora}"
+    if f == hoy_ref - timedelta(days=1):
+        return f"Ayer · {dia_sem} {f.day} {mes} · {hora}"
+    if f.year == hoy_ref.year:
+        return f"{dia_sem} {f.day} {mes} · {hora}"
+    return f"{dia_sem} {f.day} {mes} {f.year} · {hora}"
+
+
+def _resolver_color_tema_request(request):
+    """Obtiene el color hex activo del tema del usuario desde las cookies de apariencia."""
+    theme = (request.COOKIES.get('cm-theme') or 'teal').strip().lower()
+    if theme == 'custom':
+        custom_color = unquote(request.COOKIES.get('cm-custom-color') or '').strip()
+        if re.match(r'^#[0-9a-fA-F]{6}$', custom_color):
+            return custom_color
+    return _THEME_COLORS.get(theme, '#0f766e')
 
 _ESTADOS_NO_ATENDIBLES = {
     CitaMedica.Estados.CANCELADA,
@@ -69,6 +112,34 @@ def _parse_bool(valor):
     return str(valor).strip().lower() in ('1', 'true', 'si', 'sí', 'yes', 'on')
 
 
+def _serializar_resumen_triaje(triaje):
+    if not triaje:
+        return None
+    return {
+        'presion': f"{triaje.presion_sistolica}/{triaje.presion_diastolica}",
+        'frecuencia_cardiaca': triaje.frecuencia_cardiaca,
+        'frecuencia_respiratoria': triaje.frecuencia_respiratoria,
+        'temperatura': float(triaje.temperatura),
+        'saturacion_oxigeno': triaje.saturacion_oxigeno,
+        'peso_kg': float(triaje.peso_kg) if triaje.peso_kg is not None else None,
+        'talla_cm': float(triaje.talla_cm) if triaje.talla_cm is not None else None,
+        'imc': triaje.imc,
+        'puntaje_difuso': float(triaje.puntaje_difuso) if triaje.puntaje_difuso is not None else None,
+        'nivel_prioridad': triaje.nivel_prioridad,
+        'nivel_prioridad_display': triaje.get_nivel_prioridad_display(),
+        'alerta_diastolica': triaje.alerta_diastolica,
+        'estado_signos': motor_mamdani.clasificar_signos(
+            triaje.presion_sistolica,
+            triaje.presion_diastolica,
+            triaje.frecuencia_cardiaca,
+            triaje.frecuencia_respiratoria,
+            float(triaje.temperatura),
+            triaje.saturacion_oxigeno,
+            edad=triaje.edad_paciente,
+        ),
+    }
+
+
 def _serializar_cita_consulta(cita):
     persona = getattr(cita.paciente, 'persona', None)
     paciente_nombre = persona.get_nombre_completo() if persona else cita.paciente.email
@@ -97,8 +168,11 @@ def _serializar_cita_consulta(cita):
         'medico': formatear_nombre_doctor(medico_nombre),
         'consultorio': consultorio,
         'piso': piso,
+        'fecha_iso': cita.fecha.isoformat(),
         'hora_inicio': cita.hora_inicio.strftime('%H:%M'),
+        'hora_fin': cita.hora_fin.strftime('%H:%M') if cita.hora_fin else '',
         'hora_llegada': timezone.localtime(cita.fecha_confirmacion_llegada).strftime('%H:%M') if cita.fecha_confirmacion_llegada else '',
+        'motivo_consulta': (cita.motivo_consulta or '')[:260],
         'estado': cita.estado,
         'estado_display': cita.get_estado_display(),
         'tiene_triaje': bool(triaje),
@@ -118,8 +192,22 @@ def _serializar_cita_consulta(cita):
             'puntaje_difuso': float(triaje.puntaje_difuso) if triaje.puntaje_difuso is not None else None,
             'alerta_diastolica': triaje.alerta_diastolica,
             'presion': f"{triaje.presion_sistolica}/{triaje.presion_diastolica}",
+            'frecuencia_cardiaca': triaje.frecuencia_cardiaca,
+            'frecuencia_respiratoria': triaje.frecuencia_respiratoria,
             'spo2': triaje.saturacion_oxigeno,
             'temperatura': float(triaje.temperatura),
+            'peso_kg': float(triaje.peso_kg) if triaje.peso_kg is not None else None,
+            'talla_cm': float(triaje.talla_cm) if triaje.talla_cm is not None else None,
+            'imc': triaje.imc,
+            'estado_signos': motor_mamdani.clasificar_signos(
+                triaje.presion_sistolica,
+                triaje.presion_diastolica,
+                triaje.frecuencia_cardiaca,
+                triaje.frecuencia_respiratoria,
+                float(triaje.temperatura),
+                triaje.saturacion_oxigeno,
+                edad=triaje.edad_paciente,
+            ),
         })
     else:
         item.update({
@@ -128,8 +216,14 @@ def _serializar_cita_consulta(cita):
             'puntaje_difuso': None,
             'alerta_diastolica': False,
             'presion': None,
+            'frecuencia_cardiaca': None,
+            'frecuencia_respiratoria': None,
             'spo2': None,
             'temperatura': None,
+            'peso_kg': None,
+            'talla_cm': None,
+            'imc': None,
+            'estado_signos': None,
         })
     return item
 
@@ -224,9 +318,9 @@ def consola_consulta(request):
 
     medicos_sede = []
     if es_admin:
-        filtro_med = Q(role=CustomUser.Roles.MEDICO, is_active=True)
+        filtro_med = Q(role=CustomUser.Roles.MEDICO, is_active=True, eliminado=False)
         if sede_actual:
-            filtro_med &= Q(centro_medico=sede_actual)
+            filtro_med &= Q(persona__centro_medico=sede_actual)
         medicos_sede = list(
             CustomUser.objects.select_related('persona').filter(filtro_med).order_by('persona__nombres', 'email')
         )
@@ -243,6 +337,146 @@ def consola_consulta(request):
 
 @login_required
 @requiere_roles(CustomUser.Roles.ADMIN, CustomUser.Roles.MEDICO)
+def historial_consulta(request):
+    """Historial paginado de consultas externas (finalizadas y borradores) con modal de detalle y Receta PDF."""
+    sede_actual = obtener_sede_activa(request)
+    user = request.user
+    es_admin = _es_admin(user)
+
+    qs = (
+        ConsultaMedica.objects.select_related(
+            'cita__paciente__persona',
+            'cita__medico__persona',
+            'cita__consultorio',
+            'cita__especialidad',
+            'cita__registro_triaje',
+            'medico__persona',
+            'receta_digital',
+        )
+        .prefetch_related('receta_digital__detalles')
+    )
+    if sede_actual:
+        qs = qs.filter(Q(cita__centro_medico=sede_actual) | Q(cita__consultorio__centro_medico=sede_actual))
+
+    medico_id = request.GET.get('medico_id', '').strip()
+    if es_admin:
+        if medico_id.isdigit():
+            qs = qs.filter(medico_id=int(medico_id))
+    else:
+        qs = qs.filter(medico=user)
+
+    q = request.GET.get('q', '').strip()
+    if q:
+        qs = qs.filter(
+            Q(cita__codigo_cita__icontains=q)
+            | Q(diagnostico__icontains=q)
+            | Q(motivo_consulta__icontains=q)
+            | Q(cita__paciente__email__icontains=q)
+            | Q(cita__paciente__persona__nombres__icontains=q)
+            | Q(cita__paciente__persona__apellido_paterno__icontains=q)
+            | Q(cita__paciente__persona__apellido_materno__icontains=q)
+            | Q(cita__paciente__persona__numero_documento__icontains=q)
+        )
+
+    estado_filter = request.GET.get('estado', '').strip().upper()
+    if estado_filter == 'FINALIZADA':
+        qs = qs.filter(es_borrador=False)
+    elif estado_filter == 'BORRADOR':
+        qs = qs.filter(es_borrador=True)
+
+    fecha_desde = request.GET.get('fecha_desde', '').strip()
+    if fecha_desde:
+        qs = qs.filter(fecha_atencion__date__gte=fecha_desde)
+
+    fecha_hasta = request.GET.get('fecha_hasta', '').strip()
+    if fecha_hasta:
+        qs = qs.filter(fecha_atencion__date__lte=fecha_hasta)
+
+    qs = qs.order_by('-fecha_actualizacion')
+
+    try:
+        per_page = int(request.GET.get('per_page', 10))
+        if per_page not in (10, 25, 50):
+            per_page = 10
+    except (ValueError, TypeError):
+        per_page = 10
+
+    paginator = Paginator(qs, per_page)
+    page_obj = paginator.get_page(request.GET.get('page'))
+
+    detalles_json = []
+    for cons in page_obj.object_list:
+        cita = cons.cita
+        p_pac = getattr(cita.paciente, 'persona', None)
+        p_med = getattr(cons.medico, 'persona', None)
+        receta = _obtener_relacion_segura(cons, 'receta_digital')
+        fecha_loc = timezone.localtime(cons.fecha_actualizacion)
+        meds = [
+            {
+                'medicamento': d.medicamento,
+                'concentracion': d.concentracion,
+                'dosis': d.dosis,
+                'frecuencia': d.frecuencia,
+                'duracion': d.duracion,
+                'cantidad': d.cantidad,
+            }
+            for d in (receta.detalles.all() if receta else [])
+        ]
+        detalles_json.append({
+            'id': cons.id,
+            'codigo_cita': cita.codigo_cita,
+            'ficha_label': f"#{cita.numero_ficha:02d}",
+            'fecha': fecha_loc.strftime('%d/%m/%Y'),
+            'hora': fecha_loc.strftime('%H:%M'),
+            'paciente': p_pac.get_nombre_completo() if p_pac else cita.paciente.email,
+            'documento': p_pac.get_documento_formateado() if p_pac else 'Sin documento',
+            'medico': formatear_nombre_doctor(p_med.get_nombre_completo() if p_med else cons.medico.email),
+            'servicio': cita.especialidad.nombre if cita.especialidad else (cita.tipo_atencion or 'Consulta General'),
+            'consultorio': cita.consultorio.nombre if cita.consultorio else 'Consultorio General',
+            'es_borrador': cons.es_borrador,
+            'motivo': cons.motivo_consulta,
+            'anamnesis': cons.anamnesis,
+            'eva': cons.escala_dolor_eva,
+            'examen_fisico': cons.examen_fisico,
+            'diagnostico': cons.diagnostico,
+            'indicaciones': cons.indicaciones,
+            'observaciones': cons.observaciones,
+            'codigo_receta': receta.codigo_receta if receta else None,
+            'url_receta_pdf': reverse('receta_pdf', kwargs={'codigo_receta': receta.codigo_receta}) if receta else None,
+            'url_atender': reverse('atender_consulta', kwargs={'codigo_cita': cita.codigo_cita}),
+            'medicamentos': meds,
+            'triaje': _serializar_resumen_triaje(_obtener_relacion_segura(cita, 'registro_triaje')),
+        })
+
+    medicos_sede = []
+    if es_admin:
+        filtro_med = Q(role=CustomUser.Roles.MEDICO, is_active=True, eliminado=False)
+        if sede_actual:
+            filtro_med &= Q(persona__centro_medico=sede_actual)
+        medicos_sede = list(
+            CustomUser.objects.select_related('persona').filter(filtro_med).order_by('persona__nombres', 'email')
+        )
+
+    return render(request, 'consulta/historial.html', {
+        'sede_actual': sede_actual,
+        'es_admin': es_admin,
+        'medicos_sede': medicos_sede,
+        'page_obj': page_obj,
+        'per_page': per_page,
+        'detalles_json': json.dumps(detalles_json, ensure_ascii=False),
+        'filtros': {
+            'q': q,
+            'medico_id': medico_id,
+            'estado': estado_filter,
+            'fecha_desde': fecha_desde,
+            'fecha_hasta': fecha_hasta,
+        },
+        'hay_filtros': any([q, medico_id, estado_filter, fecha_desde, fecha_hasta]),
+    })
+
+
+@login_required
+@requiere_roles(CustomUser.Roles.ADMIN, CustomUser.Roles.MEDICO)
 def api_cola_consulta(request):
     """API JSON de la cola priorizada de consulta externa."""
     payload = _construir_payload_consulta(request)
@@ -251,6 +485,104 @@ def api_cola_consulta(request):
         'mensaje': 'Cola de consulta actualizada.',
         'data': payload,
     })
+
+
+def _parse_fecha_iso_param(raw_val, default_date):
+    txt = str(raw_val or '').strip()[:10]
+    if not txt:
+        return default_date
+    try:
+        return date.fromisoformat(txt)
+    except ValueError:
+        return default_date
+
+
+@login_required
+@requiere_roles(CustomUser.Roles.ADMIN, CustomUser.Roles.MEDICO)
+def api_calendario_consulta(request):
+    """
+    Endpoint acotado por rango de fechas (máx. 370 días para Día/Semana/Mes/Año)
+    para la vista FullCalendar de Consulta Externa.
+    """
+    sede_actual = obtener_sede_activa(request)
+    hoy = timezone.localdate()
+    user = request.user
+    es_admin = _es_admin(user)
+
+    fecha_inicio = _parse_fecha_iso_param(request.GET.get('start'), hoy - timedelta(days=7))
+    fecha_fin = _parse_fecha_iso_param(request.GET.get('end'), hoy + timedelta(days=7))
+    if fecha_fin < fecha_inicio:
+        fecha_fin = fecha_inicio
+    if (fecha_fin - fecha_inicio).days > 370:
+        fecha_fin = fecha_inicio + timedelta(days=370)
+
+    filtro_base = Q(
+        fecha__gte=fecha_inicio,
+        fecha__lte=fecha_fin,
+        estado__in=[
+            CitaMedica.Estados.EN_ESPERA,
+            CitaMedica.Estados.EN_ATENCION,
+            CitaMedica.Estados.ATENDIDA,
+        ],
+    )
+    if sede_actual:
+        filtro_base &= (Q(centro_medico=sede_actual) | Q(consultorio__centro_medico=sede_actual))
+
+    if es_admin:
+        raw_med = request.GET.get('medico_id', '').strip()
+        if raw_med.isdigit():
+            filtro_base &= Q(medico_id=int(raw_med))
+    else:
+        filtro_base &= Q(medico=user)
+
+    qs = (
+        CitaMedica.objects.select_related(
+            'paciente__persona',
+            'medico__persona',
+            'consultorio',
+            'especialidad',
+            'registro_triaje',
+            'consulta_medica__receta_digital',
+        )
+        .filter(filtro_base)
+        .order_by('fecha', 'hora_inicio', 'numero_ficha')
+    )
+
+    eventos = []
+    for cita in qs[:500]:
+        item = _serializar_cita_consulta(cita)
+        start_str = f"{item['fecha_iso']}T{item['hora_inicio']}:00"
+        end_str = f"{item['fecha_iso']}T{item['hora_fin']}:00" if item['hora_fin'] else None
+
+        prio = item.get('nivel_prioridad') or 'SIN_TRIAJE'
+        if item['tiene_borrador']:
+            categoria = 'BORRADOR'
+        elif item['estado'] == CitaMedica.Estados.EN_ATENCION:
+            categoria = 'EN_ATENCION'
+        elif item['estado'] == CitaMedica.Estados.ATENDIDA:
+            categoria = 'ATENDIDA'
+        elif prio == RegistroTriaje.NivelesPrioridad.URGENTE:
+            categoria = 'URGENTE'
+        elif prio == RegistroTriaje.NivelesPrioridad.PREFERENTE:
+            categoria = 'PREFERENTE'
+        else:
+            categoria = 'NORMAL'
+
+        evento = {
+            'id': item['codigo_cita'],
+            'title': f"{item['ficha_label']} · {item['paciente']}",
+            'start': start_str,
+            'extendedProps': {
+                'consulta_item': item,
+                'categoria': categoria,
+                'prioridad_color': prio,
+            },
+        }
+        if end_str:
+            evento['end'] = end_str
+        eventos.append(evento)
+
+    return JsonResponse(eventos, safe=False)
 
 
 @login_required
@@ -328,20 +660,25 @@ def atender_consulta(request, codigo_cita):
     receta = _obtener_relacion_segura(consulta, 'receta_digital') if consulta else None
     detalles_receta = list(receta.detalles.all().order_by('orden', 'id')) if receta else []
 
+    hoy = timezone.localdate()
     consultas_anteriores_qs = (
         ConsultaMedica.objects.select_related(
             'cita__especialidad',
             'cita__consultorio',
+            'cita__registro_triaje',
             'medico__persona',
             'receta_digital',
         )
         .prefetch_related('receta_digital__detalles')
-        .filter(cita__paciente_id=cita.paciente_id, es_borrador=False)
-        .exclude(cita_id=cita.id)
-        .order_by('-fecha_atencion')[:12]
+        .filter(
+            Q(cita__paciente_id=cita.paciente_id)
+            & (Q(es_borrador=False) | Q(cita_id=cita.id) | Q(cita__estado=CitaMedica.Estados.EN_ATENCION))
+        )
+        .order_by('-fecha_atencion')[:30]
     )
 
     historial_cronologico = []
+    tiene_actual_en_historial = False
     for c_prev in consultas_anteriores_qs:
         r_prev = _obtener_relacion_segura(c_prev, 'receta_digital')
         m_persona = getattr(c_prev.medico, 'persona', None)
@@ -358,10 +695,16 @@ def atender_consulta(request, codigo_cita):
             }
             for d in (r_prev.detalles.all() if r_prev else [])
         ]
+        dt_loc = timezone.localtime(c_prev.fecha_atencion)
+        es_actual = (c_prev.cita_id == cita.id)
+        if es_actual:
+            tiene_actual_en_historial = True
         historial_cronologico.append({
             'id': c_prev.id,
-            'fecha': timezone.localtime(c_prev.fecha_atencion).strftime('%d/%m/%Y'),
-            'hora': timezone.localtime(c_prev.fecha_atencion).strftime('%H:%M'),
+            'fecha': dt_loc.strftime('%d/%m/%Y'),
+            'hora': dt_loc.strftime('%H:%M'),
+            'fecha_humana': _formatear_fecha_clinica(dt_loc, hoy),
+            'ficha_label': f"#{c_prev.cita.numero_ficha:02d}",
             'codigo_cita': c_prev.cita.codigo_cita,
             'servicio': servicio_prev,
             'medico': med_nom,
@@ -371,9 +714,15 @@ def atender_consulta(request, codigo_cita):
             'examen_fisico': c_prev.examen_fisico,
             'diagnostico': c_prev.diagnostico,
             'indicaciones': c_prev.indicaciones,
+            'es_actual': es_actual,
+            'es_borrador': bool(c_prev.es_borrador),
+            'es_en_curso': (c_prev.cita.estado == CitaMedica.Estados.EN_ATENCION),
+            'tiene_receta': bool(r_prev),
             'codigo_receta': r_prev.codigo_receta if r_prev else None,
             'url_receta_pdf': reverse('receta_pdf', kwargs={'codigo_receta': r_prev.codigo_receta}) if r_prev else None,
+            'url_atender': reverse('atender_consulta', kwargs={'codigo_cita': c_prev.cita.codigo_cita}),
             'medicamentos': meds_prev,
+            'triaje': _serializar_resumen_triaje(_obtener_relacion_segura(c_prev.cita, 'registro_triaje')),
         })
 
     paciente_persona = getattr(cita.paciente, 'persona', None)
@@ -382,6 +731,37 @@ def atender_consulta(request, codigo_cita):
     medico_nombre = formatear_nombre_doctor(med_persona.get_nombre_completo() if med_persona else cita.medico.email)
     servicio = cita.especialidad.nombre if cita.especialidad else (cita.tipo_atencion or 'Consulta General')
     solo_lectura = (cita.estado == CitaMedica.Estados.ATENDIDA)
+
+    if not tiene_actual_en_historial:
+        ahora_loc = timezone.localtime(timezone.now())
+        historial_cronologico.insert(0, {
+            'id': None,
+            'fecha': ahora_loc.strftime('%d/%m/%Y'),
+            'hora': ahora_loc.strftime('%H:%M'),
+            'fecha_humana': _formatear_fecha_clinica(ahora_loc, hoy),
+            'ficha_label': f"#{cita.numero_ficha:02d}",
+            'codigo_cita': cita.codigo_cita,
+            'servicio': servicio,
+            'medico': medico_nombre,
+            'motivo': '',
+            'anamnesis': '',
+            'eva': None,
+            'examen_fisico': '',
+            'diagnostico': 'Consulta en curso (sin guardar aún)',
+            'indicaciones': '',
+            'es_actual': True,
+            'es_borrador': True,
+            'es_en_curso': (cita.estado == CitaMedica.Estados.EN_ATENCION),
+            'tiene_receta': False,
+            'codigo_receta': None,
+            'url_receta_pdf': None,
+            'url_atender': None,
+            'medicamentos': [],
+            'triaje': None,
+        })
+
+    medico_obj_firma = getattr((consulta.medico if consulta else cita.medico), 'persona', None)
+    medico_tiene_firma = bool(_resolver_firma_bytes(getattr(medico_obj_firma, 'firma_digital', None)))
 
     detalles_iniciales = [
         {
@@ -417,6 +797,7 @@ def atender_consulta(request, codigo_cita):
         'triaje': triaje,
         'consulta': consulta,
         'receta': receta,
+        'medico_tiene_firma': medico_tiene_firma,
         'solo_lectura': solo_lectura,
         'pase_directo': pase_directo,
         'detalles_iniciales_json': json.dumps(detalles_iniciales, ensure_ascii=False),
@@ -659,7 +1040,11 @@ def receta_pdf_view(request, codigo_receta):
     if not autorizado:
         return HttpResponseForbidden('No tiene permiso para acceder a esta receta médica.')
 
-    pdf_bytes = generar_receta_pdf(receta)
+    theme_color = _resolver_color_tema_request(request)
+    raw_firma = (request.GET.get('firma') or '').strip().lower()
+    incluir_firma = raw_firma not in ('0', 'false', 'no', 'off')
+
+    pdf_bytes = generar_receta_pdf(receta, theme_color=theme_color, incluir_firma=incluir_firma)
     response = HttpResponse(pdf_bytes, content_type='application/pdf')
     response['Content-Disposition'] = f'inline; filename="receta_{receta.codigo_receta}.pdf"'
     return response

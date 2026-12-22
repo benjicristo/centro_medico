@@ -6,7 +6,7 @@
 
 {% block hero_icon %}<i class="fa-solid fa-tv"></i>{% endblock %}
 {% block hero_title %}Sala de Espera de Hoy{% endblock %}
-{% block hero_subtitle %}Tablero de turnos en tiempo real para visualizar las fichas en atención, las próximas por pasar y las ya atendidas.{% endblock %}
+{% block hero_subtitle %}Tablero de turnos en tiempo real para guiar a los pacientes entre Recepción, Enfermería y Consultorios sin exponer datos clínicos.{% endblock %}
 
 {% block hero_actions %}
 <button type="button" id="btn-toggle-sonido"
@@ -28,8 +28,7 @@
 {% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/sala-espera.css' %}?v=2.1.0">
-<link rel="stylesheet" href="{% static 'css/triaje.css' %}?v=1.0.0">
+<link rel="stylesheet" href="{% static 'css/sala-espera.css' %}?v=3.0.0">
 {% endblock %}
 
 {% block content %}
@@ -38,7 +37,9 @@
      data-api-datos-url="{% url 'api_sala_espera_datos' %}"
      data-api-estado-base="{% url 'api_sala_espera_cambiar_estado' '__CODIGO__' %}"
      data-sede-id="{{ sede_actual.id|default:'all' }}"
-     data-puede-gestionar="{% if puede_gestionar %}true{% else %}false{% endif %}">
+     data-user-role="{{ user_role }}"
+     data-es-admin="{% if es_admin %}true{% else %}false{% endif %}"
+     data-puede-gestionar="{% if puede_gestionar_sala %}true{% else %}false{% endif %}">
 
     {% csrf_token %}
 
@@ -98,12 +99,12 @@
                     <i class="fa-regular fa-clock text-primary"></i>
                     <span id="sala-reloj-vivo">--:--:--</span>
                 </span>
-                {% if puede_gestionar %}
+                {% if puede_gestionar_sala %}
                 <button type="button" id="btn-llamar-siguiente"
                         class="btn btn-primary px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-sm cursor-pointer disabled:opacity-50"
-                        {% if not sala_data.por_pasar %}disabled{% endif %}>
-                    <i class="fa-solid fa-bullhorn"></i>
-                    <span>Llamar Siguiente</span>
+                        {% if es_recepcion and not sala_data.conteos.programadas %}disabled{% elif not es_recepcion and not sala_data.conteos.en_espera %}disabled{% endif %}>
+                    <i class="fa-solid {% if es_recepcion %}fa-user-nurse{% else %}fa-bullhorn{% endif %}"></i>
+                    <span>{% if es_recepcion %}Siguiente a Enfermería{% else %}Llamar Siguiente{% endif %}</span>
                 </button>
                 {% endif %}
                 <button type="button" id="btn-refrescar-sala"
@@ -192,5 +193,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/sala-espera.js' %}?v=2.3.0"></script>
+<script src="{% static 'js/sala-espera.js' %}?v=3.0.0"></script>
 {% endblock %}

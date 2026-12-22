@@ -96,6 +96,19 @@
     border-color: var(--md-sys-color-primary, var(--primary, #0f766e)) !important;
 }
 
+/* Garantizar que .hidden / .d-none / [hidden] oculten botones M3 pese a display: inline-flex !important */
+.m3-btn-filled.hidden,
+.btn-primary.hidden,
+.m3-btn-tonal.hidden,
+.btn-secondary.hidden,
+.m3-btn-outlined.hidden,
+.btn-outline-secondary.hidden,
+.btn.hidden,
+.btn.d-none,
+.btn[hidden] {
+    display: none !important;
+}
+
 /* 3. COMPONENTES M3: INPUTS Y FORMULARIOS (TEXT FIELDS) */
 .m3-input,
 .form-control,

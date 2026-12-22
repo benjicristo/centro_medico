@@ -4,8 +4,15 @@
     const appEl = document.getElementById('consulta-atencion-app');
     if (!appEl) return;
 
+    // Auto-colapsar el sidebar principal en tablet/desktop (>= 1024px), igual que Horarios de Atención
+    const mainSidebar = document.getElementById('sidebar');
+    if (mainSidebar && window.innerWidth >= 1024 && !mainSidebar.classList.contains('collapsed')) {
+        mainSidebar.classList.add('collapsed');
+    }
+
     const apiGuardar = appEl.dataset.apiGuardar || '';
     const soloLectura = appEl.dataset.soloLectura === '1';
+    const medicoTieneFirma = appEl.dataset.medicoTieneFirma === '1';
 
     const csrfInput = appEl.querySelector('[name=csrfmiddlewaretoken]');
     const csrfToken = csrfInput ? csrfInput.value : '';
@@ -228,6 +235,48 @@
 
     renderMedicamentos();
 
+    function buildRecetaPdfUrl(baseUrl) {
+        if (!baseUrl) return '';
+        const chk = document.getElementById('chk-receta-firma');
+        if (!chk) return baseUrl;
+        const sep = baseUrl.includes('?') ? '&' : '?';
+        return `${baseUrl}${sep}firma=${chk.checked ? '1' : '0'}`;
+    }
+
+    function vincularCheckboxFirmaPdf() {
+        const chk = document.getElementById('chk-receta-firma');
+        const btnPdf = document.getElementById('btn-descargar-receta-pdf');
+        if (!chk || !btnPdf) return;
+        const sync = () => {
+            const base = btnPdf.dataset.baseUrl || btnPdf.getAttribute('href').split('?')[0];
+            btnPdf.href = buildRecetaPdfUrl(base);
+        };
+        chk.addEventListener('change', sync);
+        sync();
+    }
+
+    function renderContenedorPdf(baseUrl) {
+        if (!contPdfBtn || !baseUrl) return;
+        const firmaControl = medicoTieneFirma
+            ? `<label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-card bg-main/60 text-xs font-bold text-subtitle-custom cursor-pointer select-none">
+                   <input type="checkbox" id="chk-receta-firma" checked class="w-4 h-4 rounded shrink-0 accent-primary cursor-pointer" style="position:static;margin:0;">
+                   <span>Incluir firma digital</span>
+               </label>`
+            : `<span class="px-3 py-2 rounded-xl border border-card bg-main/60 text-[11px] font-semibold text-muted-custom inline-flex items-center gap-1.5">
+                   <i class="fa-solid fa-pen-nib text-primary"></i> Firma manual al imprimir
+               </span>`;
+        contPdfBtn.innerHTML = `
+            ${firmaControl}
+            <a id="btn-descargar-receta-pdf" href="${escapeHtml(baseUrl)}" data-base-url="${escapeHtml(baseUrl)}" target="_blank" class="btn consulta-btn-pdf px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-2 no-underline">
+                <i class="fa-solid fa-file-pdf"></i>
+                <span>Receta PDF</span>
+            </a>
+        `;
+        vincularCheckboxFirmaPdf();
+    }
+
+    vincularCheckboxFirmaPdf();
+
     // ---- Guardar Borrador / Finalizar Atención ----
     async function enviarConsulta(esBorrador) {
         if (!apiGuardar) return;
@@ -292,12 +341,7 @@
 
             const data = json.data || {};
             if (contPdfBtn && data.url_receta_pdf) {
-                contPdfBtn.innerHTML = `
-                    <a href="${escapeHtml(data.url_receta_pdf)}" target="_blank" class="btn btn-outline-primary px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center gap-2 no-underline">
-                        <i class="fa-solid fa-file-pdf"></i>
-                        <span>Receta PDF</span>
-                    </a>
-                `;
+                renderContenedorPdf(data.url_receta_pdf);
             }
 
             if (esBorrador) {
@@ -313,7 +357,7 @@
                     confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--primary').trim() || '#0f766e',
                 });
                 if (res.dismiss === Swal.DismissReason.cancel && data.url_receta_pdf) {
-                    window.open(data.url_receta_pdf, '_blank');
+                    window.open(buildRecetaPdfUrl(data.url_receta_pdf), '_blank');
                 }
                 window.location.href = data.url_consola || '/consulta/';
             } else {
@@ -337,15 +381,44 @@
     const modalHistBody = document.getElementById('modal-detalle-historial-body');
     const modalHistTitulo = document.getElementById('modal-detalle-historial-titulo');
     const modalHistPdf = document.getElementById('modal-detalle-historial-pdf');
+    const modalHistAbrir = document.getElementById('modal-detalle-historial-abrir');
+
+    function renderBloqueTriajeHist(t) {
+        if (!t) return '';
+        const st = t.estado_signos || {};
+        const pa = (t.presion || '/').split('/');
+        const prioCls = t.nivel_prioridad === 'URGENTE'
+            ? 'consulta-badge-urgente'
+            : (t.nivel_prioridad === 'PREFERENTE' ? 'consulta-badge-preferente' : 'consulta-badge-normal');
+        const dot = (k) => `<span class="signo-dot signo-dot-${escapeHtml((st[k] && st[k].color) || 'vacio')}"></span>`;
+        return `
+            <div class="p-3.5 rounded-2xl border border-card bg-main space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-[10px] font-black uppercase text-muted-custom"><i class="fa-solid fa-heart-pulse text-primary mr-1"></i>Triaje Registrado</span>
+                    <span class="${prioCls} px-2 py-0.5 rounded-full text-[10px] font-black uppercase">${escapeHtml(t.nivel_prioridad_display)}${t.puntaje_difuso != null ? ' · <span class="normal-case">z*</span> ' + Number(t.puntaje_difuso).toFixed(1) : ''}</span>
+                </div>
+                <div class="grid grid-cols-3 gap-2 text-[11px] text-subtitle-custom consulta-num-tabular">
+                    <div class="flex items-center gap-1.5">${dot('pas')}<span class="text-subtitle-custom">PA <strong class="text-title-custom">${escapeHtml(pa[0])}/${escapeHtml(pa[1])}</strong></span></div>
+                    <div class="flex items-center gap-1.5">${dot('fc')}<span class="text-subtitle-custom">FC <strong class="text-title-custom">${escapeHtml(t.frecuencia_cardiaca)}</strong></span></div>
+                    <div class="flex items-center gap-1.5">${dot('fr')}<span class="text-subtitle-custom">FR <strong class="text-title-custom">${escapeHtml(t.frecuencia_respiratoria)}</strong></span></div>
+                    <div class="flex items-center gap-1.5">${dot('temperatura')}<span class="text-subtitle-custom">T° <strong class="text-title-custom">${escapeHtml(t.temperatura)}°C</strong></span></div>
+                    <div class="flex items-center gap-1.5">${dot('spo2')}<span class="text-subtitle-custom">SpO2 <strong class="text-title-custom">${escapeHtml(t.saturacion_oxigeno)}%</strong></span></div>
+                    <div><span class="text-subtitle-custom">IMC <strong class="text-title-custom">${t.imc != null ? escapeHtml(t.imc) : '—'}</strong></span></div>
+                </div>
+            </div>
+        `;
+    }
 
     function abrirModalHistorial(item) {
         if (!modalHist || !modalHistBody) return;
         if (modalHistTitulo) {
-            modalHistTitulo.textContent = `${item.servicio} · ${item.fecha}`;
+            const fichaTxt = item.ficha_label ? ` · ${item.ficha_label}` : '';
+            const fechaTxt = item.fecha_humana || item.fecha || '';
+            modalHistTitulo.textContent = `${item.servicio}${fichaTxt} · ${fechaTxt}`;
         }
         const medsHtml = (item.medicamentos && item.medicamentos.length)
             ? `<ul class="space-y-1.5 pl-0 list-none m-0">${item.medicamentos.map((m) =>
-                `<li class="p-2.5 rounded-xl border border-card bg-main/60 text-xs">
+                `<li class="p-2.5 rounded-xl border border-card bg-main text-xs">
                     <strong class="text-title-custom">${escapeHtml(m.medicamento)}</strong>
                     ${m.concentracion ? `<span class="text-muted-custom">(${escapeHtml(m.concentracion)})</span>` : ''}
                     <div class="text-subtitle-custom mt-0.5">${escapeHtml(m.dosis)} · ${escapeHtml(m.frecuencia)}${m.duracion ? ' · ' + escapeHtml(m.duracion) : ''} (Cant: ${escapeHtml(m.cantidad)})</div>
@@ -360,6 +433,7 @@
                     <span><i class="fa-solid fa-hashtag text-primary mr-1"></i>${escapeHtml(item.codigo_cita)}</span>
                     ${item.eva ? `<span class="font-bold text-primary">EVA ${escapeHtml(item.eva)}/10</span>` : ''}
                 </div>
+                ${renderBloqueTriajeHist(item.triaje)}
                 <div>
                     <span class="text-[10px] font-black uppercase text-muted-custom block">Motivo</span>
                     <p class="text-title-custom m-0 mt-0.5 whitespace-pre-line">${escapeHtml(item.motivo || '—')}</p>
@@ -372,7 +446,7 @@
                     <span class="text-[10px] font-black uppercase text-muted-custom block">Examen Físico</span>
                     <p class="text-subtitle-custom m-0 mt-0.5 whitespace-pre-line">${escapeHtml(item.examen_fisico)}</p>
                 </div>` : ''}
-                <div>
+                <div class="p-3 rounded-xl border border-card bg-main">
                     <span class="text-[10px] font-black uppercase text-muted-custom block">Diagnóstico</span>
                     <p class="text-title-custom font-bold m-0 mt-0.5 whitespace-pre-line">${escapeHtml(item.diagnostico || '—')}</p>
                 </div>
@@ -392,6 +466,14 @@
                 modalHistPdf.classList.remove('hidden');
             } else {
                 modalHistPdf.classList.add('hidden');
+            }
+        }
+        if (modalHistAbrir) {
+            if (item.url_atender && !item.es_actual) {
+                modalHistAbrir.href = item.url_atender;
+                modalHistAbrir.classList.remove('hidden');
+            } else {
+                modalHistAbrir.classList.add('hidden');
             }
         }
         modalHist.classList.remove('hidden');
