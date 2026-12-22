@@ -45,6 +45,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -138,6 +139,7 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 # Orígenes confiables para CSRF (túneles de desarrollo de VS Code y conexiones locales)
 CSRF_TRUSTED_ORIGINS = [
+    'https://*.ts.net',
     'https://*.devtunnels.ms',
     'https://*.github.dev',
     'http://localhost:8000',

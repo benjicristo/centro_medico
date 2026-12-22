@@ -10,3 +10,5 @@ numpy
 scipy
 networkx
 reportlab
+whitenoise
+cryptography
