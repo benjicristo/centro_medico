@@ -335,6 +335,17 @@ class PreferenciaUsuario(models.Model):
         default=False,
         db_column='resumenDiario',
     )
+    tours_completados = models.JSONField(
+        'Recorridos Interactivos Completados',
+        default=dict,
+        blank=True,
+        db_column='toursCompletados',
+    )
+    mostrar_guias_auto = models.BooleanField(
+        'Mostrar guías interactivas automáticamente',
+        default=True,
+        db_column='mostrarGuiasAuto',
+    )
     fecha_actualizacion = models.DateTimeField(auto_now=True, db_column='fechaActualizacion')
 
     class Meta:

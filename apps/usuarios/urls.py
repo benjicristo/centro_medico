@@ -36,7 +36,9 @@ urlpatterns = [
     path('configuracion/diseno/', views.configuracion_diseno, name='configuracion_diseno'),
     path('configuracion/mantenimiento/', views.configuracion_mantenimiento, name='configuracion_mantenimiento'),
     path('ajustes/notificaciones/', views.ajustes_notificaciones, name='ajustes_notificaciones'),
+    path('ajustes/guias/', views.ajustes_guias, name='ajustes_guias'),
     path('ajustes/acerca/', views.ajustes_acerca, name='ajustes_acerca'),
+    path('usuarios/api/tour-estado/', views.api_tour_estado, name='api_tour_estado'),
     path('usuarios/purga-cache/', views.purga_cache, name='purga_cache'),
 
     # Rutas PWA, Offline y Healthcheck

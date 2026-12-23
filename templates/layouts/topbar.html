@@ -2,13 +2,13 @@
 <header class="topbar w-full px-3 sm:px-6 flex items-center justify-between border-b border-card bg-card/85 backdrop-blur-md relative z-[1030]">
     <!-- Sección Izquierda: Toggle del Menú Lateral + Ubicación y Sede -->
     <div class="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
-        <button type="button" id="sidebar-toggle" class="topbar-icon-btn w-10 h-10 rounded-xl flex items-center justify-center text-subtitle-custom hover:text-primary hover:bg-primary-rgba transition-all duration-200 border-0 bg-transparent focus:outline-none cursor-pointer shrink-0" title="Alternar menú lateral">
+        <button type="button" id="sidebar-toggle" class="topbar-icon-btn w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-subtitle-custom hover:text-primary hover:bg-primary-rgba transition-all duration-200 border-0 bg-transparent focus:outline-none cursor-pointer shrink-0" title="Alternar menú lateral">
             <i class="fa-solid fa-bars text-base"></i>
         </button>
 
-        <div class="flex items-center gap-2.5 min-w-0">
+        <div class="flex items-center gap-2 sm:gap-2.5 min-w-0">
             <h1 class="topbar-brand-text text-xs sm:text-sm font-black tracking-tight text-title-custom m-0 flex items-center gap-2 min-w-0">
-                <span class="truncate max-w-[160px] sm:max-w-none">{% block breadcrumb %}Sistema de Gestión Médica{% endblock %}</span>
+                <span class="truncate max-w-[115px] sm:max-w-none">{% block breadcrumb %}Sistema de Gestión Médica{% endblock %}</span>
             </h1>
             {% if clinica_actual %}
             <span class="topbar-sede-chip hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-primary-rgba text-primary border border-primary/20 shrink-0">
@@ -20,16 +20,23 @@
     </div>
 
     <!-- Sección Derecha: Acciones Rápidas & Perfil -->
-    <div class="flex items-center gap-1.5 sm:gap-2">
+    <div class="flex items-center gap-1 sm:gap-2 shrink-0">
         <!-- Botón de instalación PWA -->
-        <button id="pwa-install-btn" type="button" class="hidden btn btn-sm bg-primary hover:bg-primary-dark text-white rounded-xl px-3 py-1.5 text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5 shadow-xs transition-all border-0 cursor-pointer" title="Instalar Aplicación en este dispositivo">
+        <button id="pwa-install-btn" type="button" class="hidden btn btn-sm bg-primary hover:bg-primary-dark text-white rounded-xl px-2.5 sm:px-3 py-1.5 text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5 shadow-xs transition-all border-0 cursor-pointer" title="Instalar Aplicación en este dispositivo">
             <i class="fa-solid fa-mobile-screen-button text-xs animate-pulse"></i>
             <span class="hidden md:inline">Instalar App</span>
         </button>
 
+        <!-- Guía interactiva de la pantalla actual -->
+        {% if user.is_authenticated %}
+        <button type="button" id="btn-iniciar-tour-pagina" data-tour="topbar-help" class="topbar-icon-btn w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-subtitle-custom hover:text-primary hover:bg-primary-rgba transition-all focus:outline-none cursor-pointer border-0 bg-transparent shrink-0" title="Guía interactiva de esta pantalla">
+            <i class="fa-solid fa-circle-question text-base"></i>
+        </button>
+        {% endif %}
+
         <!-- Notificaciones -->
         {% if user.is_authenticated %}
-        <a href="{% url 'ajustes_notificaciones' %}" class="topbar-icon-btn relative w-10 h-10 rounded-xl flex items-center justify-center text-subtitle-custom hover:text-primary hover:bg-primary-rgba transition-all no-underline shrink-0" title="Notificaciones">
+        <a href="{% url 'ajustes_notificaciones' %}" data-tour="topbar-notif" class="topbar-icon-btn relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-subtitle-custom hover:text-primary hover:bg-primary-rgba transition-all no-underline shrink-0" title="Notificaciones">
             <i class="fa-solid fa-bell text-base"></i>
             {% if notificaciones_no_leidas > 0 %}
             <span id="topbar-notif-badge" class="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center leading-none border border-card">
@@ -40,11 +47,11 @@
         {% endif %}
 
         <!-- Personalización rápida -->
-        <button type="button" id="control-sidebar-trigger" class="topbar-icon-btn w-10 h-10 rounded-xl flex items-center justify-center text-subtitle-custom hover:text-primary hover:bg-primary-rgba transition-all focus:outline-none cursor-pointer border-0 bg-transparent shrink-0" title="Personalización de Apariencia">
+        <button type="button" id="control-sidebar-trigger" data-tour="topbar-palette" class="topbar-icon-btn w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-subtitle-custom hover:text-primary hover:bg-primary-rgba transition-all focus:outline-none cursor-pointer border-0 bg-transparent shrink-0" title="Personalización de Apariencia">
             <i class="fa-solid fa-palette text-base"></i>
         </button>
 
-        <div class="topbar-divider h-6 w-[1px] bg-slate-200 dark:bg-slate-700 mx-1"></div>
+        <div class="topbar-divider hidden sm:block h-6 w-[1px] bg-slate-200 dark:bg-slate-700 mx-1"></div>
 
         <!-- Menú Desplegable de Usuario -->
         {% if user.is_authenticated %}

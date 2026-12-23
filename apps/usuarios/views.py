@@ -1243,6 +1243,263 @@ def ajustes_acerca(request):
     })
 
 
+@login_required
+def ajustes_guias(request):
+    """
+    Centro de Guía y Tutoriales Interactivos (Onboarding / Product Tour).
+    Muestra el checklist real de puesta en marcha (solo ADMIN) y los recorridos
+    interactivos disponibles filtrados según el rol del usuario.
+    """
+    from django.db.models import Q
+    from apps.clinica.models import Consultorio, Especialidad, HorarioMedico
+
+    user = request.user
+    rol = getattr(user, 'role', '')
+    es_admin = (rol == CustomUser.Roles.ADMIN or user.is_superuser)
+    sede_actual = obtener_sede_activa(request)
+    pref = PreferenciaUsuario.obtener_para_usuario(user)
+    completados_map = pref.tours_completados if isinstance(pref.tours_completados, dict) else {}
+
+    checklist_items = []
+    checklist_completados = 0
+    checklist_total = 0
+    checklist_porcentaje = 0
+
+    if es_admin:
+        tiene_sede = sede_actual is not None
+        tiene_consultorios = bool(
+            sede_actual and Consultorio.objects.filter(centro_medico=sede_actual, activo=True, eliminado=False).exists()
+        )
+        tiene_esp_y_hor = bool(
+            sede_actual
+            and Especialidad.objects.filter(activo=True, eliminado=False).exists()
+            and HorarioMedico.objects.filter(
+                activo=True,
+                consultorio__centro_medico=sede_actual,
+            ).exists()
+        )
+        qs_personal = CustomUser.objects.filter(
+            role__in=[CustomUser.Roles.MEDICO, CustomUser.Roles.ENFERMERIA],
+            is_active=True,
+            eliminado=False,
+        )
+        if sede_actual:
+            qs_personal = qs_personal.filter(persona__centro_medico=sede_actual)
+        tiene_personal = qs_personal.exists()
+
+        checklist_items = [
+            {
+                'titulo': 'Establecimiento Principal',
+                'descripcion': 'Registra nombre, ubicación en mapa, pisos y salas de tu sede.',
+                'icono': 'fa-building-circle-check',
+                'listo': tiene_sede,
+                'url': reverse('clinica_sedes'),
+                'tour_id': 'sedes',
+            },
+            {
+                'titulo': 'Consultorios y Salas',
+                'descripcion': 'Asigna consultorios y salas de atención en cada piso.',
+                'icono': 'fa-door-open',
+                'listo': tiene_consultorios,
+                'url': reverse('clinica_consultorios'),
+                'tour_id': 'consultorios',
+            },
+            {
+                'titulo': 'Personal Clínico',
+                'descripcion': 'Da de alta a médicos y personal de enfermería de la sede.',
+                'icono': 'fa-user-gear',
+                'listo': tiene_personal,
+                'url': reverse('gestion_usuarios'),
+                'tour_id': 'personal',
+            },
+            {
+                'titulo': 'Especialidades y Horarios',
+                'descripcion': 'Crea especialidades y configura los horarios de atención.',
+                'icono': 'fa-calendar-days',
+                'listo': tiene_esp_y_hor,
+                'url': reverse('medico_especialidades'),
+                'tour_id': 'plantel',
+            },
+        ]
+        checklist_total = len(checklist_items)
+        checklist_completados = sum(1 for item in checklist_items if item['listo'])
+        checklist_porcentaje = int(round((checklist_completados / checklist_total) * 100)) if checklist_total else 0
+
+    catalogo_base = [
+        {
+            'id': 'dashboard',
+            'titulo': 'Panel Principal y Menú',
+            'categoria': 'Inicio',
+            'icono': 'fa-compass',
+            'descripcion': 'Conoce la nueva organización del menú lateral, la sede activa y los accesos del topbar.',
+            'url': reverse('dashboard'),
+            'roles': {'ADMIN', 'RECEPCIONISTA', 'ENFERMERIA', 'MEDICO', 'PACIENTE'},
+        },
+        {
+            'id': 'agenda',
+            'titulo': 'Agenda y Emisión de Fichas',
+            'categoria': 'Atención Diaria',
+            'icono': 'fa-ticket',
+            'descripcion': 'Aprende a emitir fichas médicas, filtrar horarios disponibles y consultar el historial.',
+            'url': reverse('agenda_hub'),
+            'roles': {'ADMIN', 'RECEPCIONISTA', 'PACIENTE'},
+        },
+        {
+            'id': 'sala_espera',
+            'titulo': 'Sala de Espera y Pantalla TV',
+            'categoria': 'Atención Diaria',
+            'icono': 'fa-tv',
+            'descripcion': 'Coordina turnos en tiempo real entre Recepción, Enfermería, Consultorios y TV.',
+            'url': reverse('sala_espera'),
+            'roles': {'ADMIN', 'RECEPCIONISTA', 'ENFERMERIA', 'MEDICO'},
+        },
+        {
+            'id': 'triaje',
+            'titulo': 'Enfermería y Triaje Difuso',
+            'categoria': 'Atención Diaria',
+            'icono': 'fa-heart-pulse',
+            'descripcion': 'Registra las 6 constantes vitales con semáforo Mamdani y deriva al médico.',
+            'url': reverse('estacion_triaje'),
+            'roles': {'ADMIN', 'ENFERMERIA'},
+        },
+        {
+            'id': 'consulta',
+            'titulo': 'Consulta Externa y Receta PDF',
+            'categoria': 'Atención Diaria',
+            'icono': 'fa-notes-medical',
+            'descripcion': 'Gestiona la agenda en calendario, atiende fichas, revisa el historial y emite recetas.',
+            'url': reverse('consola_consulta'),
+            'roles': {'ADMIN', 'MEDICO'},
+        },
+        {
+            'id': 'personal',
+            'titulo': 'Personal y Pacientes',
+            'categoria': 'Gestión Clínica',
+            'icono': 'fa-users',
+            'descripcion': 'Administra cuentas de personal de salud, pacientes y roles de acceso.',
+            'url': reverse('gestion_usuarios') if es_admin else reverse('gestion_pacientes'),
+            'roles': {'ADMIN', 'RECEPCIONISTA'},
+        },
+        {
+            'id': 'plantel',
+            'titulo': 'Plantel Médico',
+            'categoria': 'Gestión Clínica',
+            'icono': 'fa-user-doctor',
+            'descripcion': 'Sigue el orden correcto: Especialidades → Horarios de Atención → Turnos Médicos.',
+            'url': reverse('medico_especialidades'),
+            'roles': {'ADMIN', 'MEDICO'},
+        },
+        {
+            'id': 'sedes',
+            'titulo': 'Sedes y Clínicas',
+            'categoria': 'Estructura y Sistema',
+            'icono': 'fa-building-circle-check',
+            'descripcion': 'Registra tu sede principal, ubica el pin en el mapa y diseña los pisos en 2D.',
+            'url': reverse('clinica_sedes'),
+            'roles': {'ADMIN'},
+        },
+        {
+            'id': 'consultorios',
+            'titulo': 'Consultorios y Salas',
+            'categoria': 'Estructura y Sistema',
+            'icono': 'fa-door-open',
+            'descripcion': 'Organiza cada consultorio en su piso, arrastra espacios y define su tipo de uso.',
+            'url': reverse('clinica_consultorios'),
+            'roles': {'ADMIN'},
+        },
+        {
+            'id': 'configuracion',
+            'titulo': 'Configuración del Sistema',
+            'categoria': 'Estructura y Sistema',
+            'icono': 'fa-sliders',
+            'descripcion': 'Personaliza el membrete de reportes PDF, tickets térmicos, bitácora y respaldos.',
+            'url': reverse('editar_reporte_config'),
+            'roles': {'ADMIN'},
+        },
+    ]
+
+    guias = []
+    for item in catalogo_base:
+        if es_admin or rol in item['roles']:
+            guias.append({
+                **item,
+                'completado': bool(completados_map.get(item['id'])),
+            })
+
+    tours_vistos = sum(1 for g in guias if g['completado'])
+
+    return render(request, 'configuracion/guias.html', {
+        'es_admin': es_admin,
+        'sede_actual': sede_actual,
+        'mostrar_guias_auto': bool(pref.mostrar_guias_auto),
+        'checklist_items': checklist_items,
+        'checklist_completados': checklist_completados,
+        'checklist_total': checklist_total,
+        'checklist_porcentaje': checklist_porcentaje,
+        'guias': guias,
+        'tours_vistos': tours_vistos,
+        'tours_total': len(guias),
+    })
+
+
+@login_required
+@require_POST
+def api_tour_estado(request):
+    """
+    Persiste el progreso de recorridos interactivos (Product Tour) por usuario en PreferenciaUsuario.
+    Acciones soportadas: 'completar', 'toggle_auto', 'reiniciar'.
+    """
+    try:
+        payload = json.loads(request.body.decode('utf-8')) if request.body else {}
+    except Exception:
+        payload = request.POST
+
+    accion = str(payload.get('accion') or '').strip().lower()
+    pref = PreferenciaUsuario.obtener_para_usuario(request.user)
+    tours = dict(pref.tours_completados) if isinstance(pref.tours_completados, dict) else {}
+
+    if accion == 'completar':
+        tour_id = str(payload.get('tour_id') or '').strip()[:40]
+        if not tour_id:
+            return JsonResponse({'ok': False, 'mensaje': 'Falta el identificador de la guía.', 'data': {}}, status=400)
+        tours[tour_id] = timezone.now().isoformat()
+        pref.tours_completados = tours
+        campos = ['tours_completados']
+        if 'mostrar_guias_auto' in payload:
+            pref.mostrar_guias_auto = bool(payload.get('mostrar_guias_auto'))
+            campos.append('mostrar_guias_auto')
+        pref.save(update_fields=campos)
+        mensaje = 'Guía marcada como vista.'
+    elif accion == 'toggle_auto':
+        valor = payload.get('mostrar_guias_auto')
+        if isinstance(valor, str):
+            pref.mostrar_guias_auto = valor.strip().lower() in ('1', 'true', 'yes', 'si', 'on')
+        else:
+            pref.mostrar_guias_auto = bool(valor)
+        pref.save(update_fields=['mostrar_guias_auto'])
+        mensaje = (
+            'Las guías automáticas se mostrarán en tu primera visita.'
+            if pref.mostrar_guias_auto
+            else 'Guías automáticas desactivadas. Puedes abrirlas con el botón ? cuando gustes.'
+        )
+    elif accion == 'reiniciar':
+        pref.tours_completados = {}
+        pref.mostrar_guias_auto = True
+        pref.save(update_fields=['tours_completados', 'mostrar_guias_auto'])
+        mensaje = 'Todos los recorridos fueron reiniciados.'
+    else:
+        return JsonResponse({'ok': False, 'mensaje': 'Acción no válida.', 'data': {}}, status=400)
+
+    return JsonResponse({
+        'ok': True,
+        'mensaje': mensaje,
+        'data': {
+            'tours_completados': pref.tours_completados or {},
+            'mostrar_guias_auto': bool(pref.mostrar_guias_auto),
+        },
+    })
+
+
 def offline_view(request):
     """
     Página fallback presentada por la PWA cuando el dispositivo pierde la conectividad a Internet.

@@ -94,6 +94,10 @@ body.system-layout {
         pointer-events: none;
     }
 
+    #sidebar.collapsed .sidebar-section-label {
+        display: none;
+    }
+
     :root[data-sidebar-position="right"] .app-shell-layout {
         flex-direction: row-reverse;
     }
@@ -2106,6 +2110,21 @@ input::placeholder, textarea::placeholder {
         stroke-dashoffset: 0;
         opacity: 0.2;
     }
+}
+
+/* Etiquetas jerárquicas de sección en el Sidebar */
+.sidebar-section-label {
+    margin-top: 0.85rem;
+    padding: 0.7rem 0.9rem 0.25rem;
+    border-top: 1px solid var(--card-border, #e2e8f0);
+    font-size: 0.625rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted, #64748b);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 

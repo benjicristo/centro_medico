@@ -1,0 +1,279 @@
+/* Motor propio de Onboarding / Product Tour — compatible con 15 temas y claro/oscuro */
+.cm-tour-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 10040;
+    background-color: transparent;
+    pointer-events: auto;
+}
+
+.cm-tour-spotlight {
+    position: fixed;
+    z-index: 10050;
+    border-radius: 16px;
+    border: 2.5px solid var(--primary, #0f766e);
+    box-shadow:
+        0 0 0 9999px rgba(15, 23, 42, 0.62),
+        0 0 0 6px var(--primary-rgba, rgba(15, 118, 110, 0.25));
+    pointer-events: none;
+    transition: top 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+                left 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+                width 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+                height 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+                opacity 0.2s ease;
+}
+
+.cm-tour-spotlight.cm-tour-centered {
+    opacity: 0;
+}
+
+.cm-tour-spotlight.cm-tour-no-anim {
+    transition: none !important;
+}
+
+.cm-tour-popover {
+    position: fixed;
+    z-index: 10060;
+    width: min(370px, calc(100vw - 24px));
+    border-radius: 22px;
+    background-color: var(--card-bg, #ffffff);
+    border: 1.5px solid var(--card-border, #e2e8f0);
+    color: var(--text-title, #0f172a);
+    box-shadow: 0 24px 60px -18px rgba(15, 23, 42, 0.45);
+    overflow: hidden;
+    transition: top 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+                left 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+                opacity 0.18s ease;
+}
+
+.cm-tour-header {
+    padding: 14px 18px 10px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.cm-tour-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border-radius: 9999px;
+    background-color: var(--primary-rgba, rgba(15, 118, 110, 0.14));
+    color: var(--primary, #0f766e);
+    font-size: 10px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.cm-tour-close {
+    width: 28px;
+    height: 28px;
+    border-radius: 10px;
+    border: 1px solid var(--card-border, #e2e8f0);
+    background-color: transparent;
+    color: var(--text-muted, #64748b);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: all 0.15s ease;
+}
+
+.cm-tour-close:hover {
+    color: var(--primary, #0f766e);
+    border-color: var(--primary, #0f766e);
+    background-color: var(--primary-rgba, rgba(15, 118, 110, 0.1));
+}
+
+.cm-tour-body {
+    padding: 0 18px 14px;
+}
+
+.cm-tour-title {
+    margin: 0 0 6px;
+    font-size: 15px;
+    font-weight: 900;
+    color: var(--text-title, #0f172a);
+    line-height: 1.3;
+}
+
+.cm-tour-text {
+    margin: 0;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--text-subtitle, #475569);
+    line-height: 1.5;
+}
+
+.cm-tour-progress-track {
+    height: 3px;
+    width: 100%;
+    background-color: color-mix(in srgb, var(--card-border, #e2e8f0) 80%, transparent);
+    margin-bottom: 0;
+}
+
+.cm-tour-progress-fill {
+    height: 100%;
+    background-color: var(--primary, #0f766e);
+    transition: width 0.24s ease;
+}
+
+.cm-tour-footer {
+    padding: 10px 16px 12px;
+    border-top: 1px solid var(--card-border, #e2e8f0);
+    background-color: var(--bg-main, #f8fafc);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.cm-tour-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.cm-tour-nav-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.cm-tour-btn {
+    padding: 7px 13px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    border: 1px solid var(--card-border, #e2e8f0);
+    background-color: var(--card-bg, #ffffff);
+    color: var(--text-subtitle, #475569);
+    transition: all 0.15s ease;
+    line-height: 1.1;
+}
+
+.cm-tour-btn:hover:not(:disabled) {
+    border-color: var(--primary, #0f766e);
+    color: var(--primary, #0f766e);
+}
+
+.cm-tour-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.cm-tour-btn-primary {
+    background-color: var(--primary, #0f766e);
+    border-color: var(--primary, #0f766e);
+    color: #ffffff;
+}
+
+.cm-tour-btn-primary:hover:not(:disabled) {
+    color: #ffffff;
+    filter: brightness(1.06);
+}
+
+.cm-tour-btn-link {
+    background: transparent;
+    border: 0;
+    padding: 4px 2px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted, #64748b);
+    cursor: pointer;
+}
+
+.cm-tour-btn-link:hover {
+    color: var(--primary, #0f766e);
+    text-decoration: underline;
+}
+
+.cm-tour-opt-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--text-muted, #64748b);
+}
+
+.cm-tour-opt-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    user-select: none;
+    margin: 0;
+    font-weight: 600;
+}
+
+.cm-tour-opt-label input[type="checkbox"] {
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    position: static;
+    accent-color: var(--primary, #0f766e);
+    cursor: pointer;
+}
+
+/* Modo hoja fija optimizada para teléfonos y pantallas angostas */
+@media (max-width: 767px) {
+    .cm-tour-popover {
+        left: 12px !important;
+        right: 12px !important;
+        width: auto !important;
+        max-width: 420px;
+        margin: 0 auto;
+        border-radius: 20px;
+        max-height: 46dvh;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .cm-tour-header {
+        padding: 12px 14px 8px;
+    }
+
+    .cm-tour-body {
+        padding: 0 14px 10px;
+    }
+
+    .cm-tour-title {
+        font-size: 14px;
+    }
+
+    .cm-tour-text {
+        font-size: 12px;
+        line-height: 1.45;
+    }
+
+    .cm-tour-footer {
+        padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .cm-tour-btn {
+        min-height: 36px;
+        padding: 8px 14px;
+        font-size: 11.5px;
+    }
+
+    .cm-tour-close {
+        width: 32px;
+        height: 32px;
+    }
+
+    .cm-tour-popover.cm-tour-mobile-top {
+        top: calc(12px + env(safe-area-inset-top, 0px)) !important;
+        bottom: auto !important;
+    }
+
+    .cm-tour-popover.cm-tour-mobile-bottom {
+        top: auto !important;
+        bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+}

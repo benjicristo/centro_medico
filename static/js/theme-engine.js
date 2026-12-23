@@ -104,6 +104,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Cierre automático del menú en dispositivos móviles
     document.addEventListener('click', (e) => {
+        if (document.documentElement.classList.contains('cm-tour-active')) return;
+        if (e.target.closest && e.target.closest('.cm-tour-popover, .cm-tour-backdrop')) return;
         if (window.innerWidth < 1024 && sidebar && sidebar.classList.contains('mobile-open')) {
             if (!sidebar.contains(e.target) && !sidebarToggle.contains(e.target)) {
                 sidebar.classList.remove('mobile-open');

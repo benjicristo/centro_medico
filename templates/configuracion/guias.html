@@ -1,0 +1,220 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Guía y Tutoriales - Centro Médico{% endblock %}
+{% block breadcrumb %}Ajustes / Guía y Tutoriales{% endblock %}
+
+{% block hero_icon %}<i class="fa-solid fa-compass"></i>{% endblock %}
+{% block hero_title %}Guía y Tutoriales Interactivos{% endblock %}
+{% block hero_subtitle %}Recorridos paso a paso para dominar cada módulo del sistema y configurar tu centro médico sin complicaciones.{% endblock %}
+
+{% block hero_actions %}
+<a href="{% url 'ajustes_hub' %}" class="btn bg-white/20 hover:bg-white/30 backdrop-blur-md border border-white/30 text-white font-black py-2 px-4 rounded-2xl text-xs uppercase tracking-wider flex items-center gap-2 shadow-xs transition-all min-h-[38px] no-underline">
+    <i class="fa-solid fa-arrow-left"></i>
+    <span>Volver a Ajustes</span>
+</a>
+{% endblock %}
+
+{% block extra_css %}{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto space-y-6" id="guias-page-root" data-api-tour="{% url 'api_tour_estado' %}">
+    {% csrf_token %}
+
+    {% if es_admin %}
+    <!-- Checklist de Puesta en Marcha en vivo -->
+    <div class="p-6 md:p-8 rounded-[28px] bg-card border border-card shadow-lg space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+                <h2 class="text-base sm:text-lg font-black text-title-custom m-0 flex items-center gap-2">
+                    <i class="fa-solid fa-list-check text-primary"></i>
+                    <span>Ruta de Puesta en Marcha</span>
+                </h2>
+                <p class="text-xs text-muted-custom m-0 mt-1">
+                    Estado real de la configuración de {% if sede_actual %}<strong class="text-title-custom">{{ sede_actual.nombre }}</strong>{% else %}tu establecimiento{% endif %}.
+                </p>
+            </div>
+            <span class="px-3.5 py-1.5 rounded-full text-xs font-black bg-primary-rgba text-primary border border-primary/20 shrink-0 self-start sm:self-auto">
+                {{ checklist_completados }} de {{ checklist_total }} listos ({{ checklist_porcentaje }}%)
+            </span>
+        </div>
+
+        <div class="w-full h-2.5 rounded-full bg-slate-500/10 overflow-hidden">
+            <div class="h-full rounded-full bg-primary transition-all duration-300" style="width: {{ checklist_porcentaje }}%;"></div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {% for item in checklist_items %}
+            <div class="p-4 rounded-2xl border {% if item.listo %}border-emerald-500/30 bg-emerald-500/5{% else %}border-card bg-main{% endif %} flex flex-col justify-between gap-3">
+                <div class="flex items-start gap-3">
+                    <span class="w-9 h-9 rounded-xl {% if item.listo %}bg-emerald-500 text-white{% else %}bg-primary-rgba text-primary{% endif %} flex items-center justify-center text-sm shrink-0">
+                        <i class="fa-solid {% if item.listo %}fa-check{% else %}{{ item.icono }}{% endif %}"></i>
+                    </span>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="text-xs font-black text-title-custom">{{ item.titulo }}</span>
+                            {% if item.listo %}
+                                <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">Listo</span>
+                            {% else %}
+                                <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-amber-500/15 text-amber-600 dark:text-amber-400">Pendiente</span>
+                            {% endif %}
+                        </div>
+                        <p class="text-[11px] text-muted-custom m-0 mt-0.5 leading-snug">{{ item.descripcion }}</p>
+                    </div>
+                </div>
+                <div class="flex items-center justify-end gap-2 pt-2 border-t border-card">
+                    <a href="{{ item.url }}?tour=1" class="text-[11px] font-bold text-primary hover:underline no-underline inline-flex items-center gap-1">
+                        <i class="fa-solid fa-play text-[9px]"></i> Ver guía
+                    </a>
+                    <span class="text-muted-custom text-[10px]">·</span>
+                    <a href="{{ item.url }}" class="text-[11px] font-bold text-subtitle-custom hover:text-primary no-underline inline-flex items-center gap-1">
+                        Ir al módulo <i class="fa-solid fa-arrow-right text-[9px]"></i>
+                    </a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Preferencias de Guías -->
+    <div class="p-5 sm:p-6 rounded-[24px] bg-card border border-card shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="flex items-center gap-3.5 min-w-0">
+            <span class="w-10 h-10 rounded-xl bg-primary-rgba text-primary flex items-center justify-center text-base shrink-0">
+                <i class="fa-solid fa-graduation-cap"></i>
+            </span>
+            <div class="min-w-0">
+                <h3 class="text-sm font-black text-title-custom m-0">Progreso de tus recorridos</h3>
+                <p class="text-xs text-muted-custom m-0 mt-0.5">
+                    Has completado <strong id="guias-count-vistos" class="text-title-custom">{{ tours_vistos }}</strong> de {{ tours_total }} guías disponibles para tu rol.
+                </p>
+            </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 w-full md:w-auto shrink-0">
+            <label class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-card bg-main text-xs font-bold text-subtitle-custom cursor-pointer select-none">
+                <input type="checkbox" id="chk-guias-auto" {% if mostrar_guias_auto %}checked{% endif %} class="w-4 h-4 rounded shrink-0 accent-primary cursor-pointer" style="position:static;margin:0;">
+                <span>Mostrar automáticamente</span>
+            </label>
+            <button type="button" id="btn-reiniciar-guias" class="w-full sm:w-auto btn btn-outline-secondary px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer">
+                <i class="fa-solid fa-rotate-left"></i>
+                <span>Reiniciar guías</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Catálogo de Recorridos por Módulo -->
+    <div class="p-6 md:p-8 rounded-[28px] bg-card border border-card shadow-lg space-y-5">
+        <div class="border-b border-card pb-3">
+            <h2 class="text-base font-black text-title-custom m-0">Recorridos Interactivos por Módulo</h2>
+            <p class="text-xs text-muted-custom m-0 mt-0.5">Pulsa <strong class="text-title-custom">Iniciar recorrido</strong> para abrir el apartado con la guía paso a paso en pantalla.</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {% for g in guias %}
+            <div class="p-4 rounded-2xl border border-card bg-main flex flex-col justify-between gap-4 hover:border-primary/50 transition-all">
+                <div class="space-y-2.5">
+                    <div class="flex items-start justify-between gap-2">
+                        <span class="w-10 h-10 rounded-xl bg-primary-rgba text-primary flex items-center justify-center text-base shrink-0 border border-primary/20">
+                            <i class="fa-solid {{ g.icono }}"></i>
+                        </span>
+                        <span class="guia-estado-badge px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase {% if g.completado %}bg-emerald-500/15 text-emerald-600 dark:text-emerald-400{% else %}bg-slate-500/10 text-muted-custom{% endif %}" data-tour-badge="{{ g.id }}">
+                            {% if g.completado %}Visto{% else %}Pendiente{% endif %}
+                        </span>
+                    </div>
+                    <div>
+                        <span class="text-[10px] font-black uppercase tracking-wider text-primary block">{{ g.categoria }}</span>
+                        <h3 class="text-sm font-black text-title-custom m-0 mt-0.5">{{ g.titulo }}</h3>
+                        <p class="text-xs text-subtitle-custom m-0 mt-1 leading-snug">{{ g.descripcion }}</p>
+                    </div>
+                </div>
+
+                <a href="{{ g.url }}?tour=1" class="btn btn-primary w-full py-2 px-4 rounded-xl text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 no-underline">
+                    <i class="fa-solid fa-play text-[10px]"></i>
+                    <span>{% if g.completado %}Ver de nuevo{% else %}Iniciar recorrido{% endif %}</span>
+                </a>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const root = document.getElementById('guias-page-root');
+    if (!root) return;
+    const apiUrl = root.dataset.apiTour || '/usuarios/api/tour-estado/';
+    const csrfInput = root.querySelector('[name=csrfmiddlewaretoken]');
+    const csrfToken = csrfInput ? csrfInput.value : '';
+    const chkAuto = document.getElementById('chk-guias-auto');
+    const btnReset = document.getElementById('btn-reiniciar-guias');
+
+    async function enviarAccion(payload) {
+        const res = await fetch(apiUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken,
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            body: JSON.stringify(payload),
+        });
+        return res.json();
+    }
+
+    if (chkAuto) {
+        chkAuto.addEventListener('change', async function () {
+            try {
+                const json = await enviarAccion({ accion: 'toggle_auto', mostrar_guias_auto: chkAuto.checked });
+                if (json.ok && typeof window.mostrarToast === 'function') {
+                    window.mostrarToast('success', json.mensaje, 2600);
+                }
+            } catch (e) {
+                if (typeof window.mostrarToast === 'function') {
+                    window.mostrarToast('error', 'No se pudo guardar la preferencia.', 3000);
+                }
+            }
+        });
+    }
+
+    if (btnReset) {
+        btnReset.addEventListener('click', async function () {
+            if (typeof Swal !== 'undefined') {
+                const conf = await Swal.fire({
+                    icon: 'question',
+                    title: '¿Reiniciar todas las guías?',
+                    text: 'Todos los recorridos volverán a marcarse como pendientes y se activarán las guías automáticas.',
+                    showCancelButton: true,
+                    confirmButtonText: 'Sí, reiniciar',
+                    cancelButtonText: 'Cancelar',
+                    confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--primary').trim() || '#0f766e',
+                });
+                if (!conf.isConfirmed) return;
+            }
+            try {
+                const json = await enviarAccion({ accion: 'reiniciar' });
+                if (json.ok) {
+                    if (chkAuto) chkAuto.checked = true;
+                    const countEl = document.getElementById('guias-count-vistos');
+                    if (countEl) countEl.textContent = '0';
+                    document.querySelectorAll('[data-tour-badge]').forEach(el => {
+                        el.textContent = 'Pendiente';
+                        el.className = 'guia-estado-badge px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-slate-500/10 text-muted-custom';
+                    });
+                    if (typeof window.mostrarToast === 'function') {
+                        window.mostrarToast('success', json.mensaje, 2600);
+                    }
+                }
+            } catch (e) {
+                if (typeof window.mostrarToast === 'function') {
+                    window.mostrarToast('error', 'No se pudo reiniciar las guías.', 3000);
+                }
+            }
+        });
+    }
+});
+</script>
+{% endblock %}
