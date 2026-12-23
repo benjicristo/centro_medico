@@ -1,188 +1,377 @@
-/* Editor visual 2D de pisos y salas (constructor limpio e intuitivo) */
-.edificio-segment {
-    display: inline-flex;
-    align-items: center;
-    padding: 3px;
-    border-radius: 12px;
-    border: 1px solid var(--card-border);
-    background-color: var(--bg-main);
-    gap: 2px;
+/* Editor visual 2D de pisos y salas — Revelado progresivo + corte arquitectónico */
+#edificio-editor-root .hidden {
+    display: none !important;
 }
 
-.edificio-segment-btn {
+/* Paso 1: Tarjetas grandes de elección con mini-edificio 2D */
+.edificio-modo-card {
     position: relative;
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    justify-content: center;
-    padding: 6px 12px;
-    border-radius: 9px;
-    font-size: 0.72rem;
-    font-weight: 800;
-    color: var(--text-subtitle);
+    gap: 0.9rem;
+    padding: 0.95rem 1rem;
+    border-radius: 18px;
+    border: 2px solid var(--card-border);
+    background-color: var(--card-bg);
     cursor: pointer;
     user-select: none;
-    transition: all 0.16s ease;
-    white-space: nowrap;
+    transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.16s ease, box-shadow 0.18s ease;
 }
 
-.edificio-segment-btn input {
+.edificio-modo-card input[type="radio"] {
     position: absolute;
     opacity: 0;
+    width: 1px;
+    height: 1px;
     pointer-events: none;
 }
 
-.edificio-segment-btn:hover {
+.edificio-modo-card:hover {
+    border-color: color-mix(in srgb, var(--primary) 60%, var(--card-border));
+    transform: translateY(-1px);
+}
+
+.edificio-modo-card.activo {
+    border-color: var(--primary);
+    background-color: color-mix(in srgb, var(--primary-rgba) 70%, var(--card-bg));
+    box-shadow: 0 8px 20px -12px var(--primary-rgba);
+}
+
+.edificio-modo-card.error-ring {
+    border-color: #ef4444;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.18);
+}
+
+.edificio-modo-svg-wrap {
+    width: 60px;
+    height: 60px;
+    border-radius: 14px;
+    background-color: var(--bg-main);
+    border: 1px solid var(--card-border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: var(--text-muted);
+    transition: all 0.18s ease;
+}
+
+.edificio-modo-card.activo .edificio-modo-svg-wrap {
+    background-color: var(--primary-rgba);
+    border-color: color-mix(in srgb, var(--primary) 45%, transparent);
     color: var(--primary);
 }
 
-.edificio-segment-btn.activo {
-    background-color: var(--primary);
-    color: #ffffff;
-    box-shadow: 0 2px 8px var(--primary-rgba);
-}
-
-.edificio-torre-wrap {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    width: 100%;
-}
-
-.edificio-piso-fila {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-    width: 100%;
-    padding: 0.65rem 0.85rem;
-    border-radius: 16px;
-    border: 1.5px solid var(--card-border);
+.edificio-modo-radio-dot {
+    width: 22px;
+    height: 22px;
+    border-radius: 9999px;
+    border: 2px solid var(--card-border);
     background-color: var(--card-bg);
-    transition: border-color 0.18s ease, background-color 0.18s ease, opacity 0.18s ease;
-}
-
-.edificio-piso-fila.activo {
-    border-color: color-mix(in srgb, var(--primary) 55%, var(--card-border));
-    background-color: color-mix(in srgb, var(--primary-rgba) 55%, var(--card-bg));
-}
-
-.edificio-piso-fila.inactivo {
-    border-style: dashed;
-    background-color: var(--bg-main);
-    opacity: 0.78;
-}
-
-.edificio-piso-fila.inactivo:hover {
-    opacity: 1;
-    border-color: var(--primary);
-}
-
-.edificio-nivel-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.6rem;
-    border: 0;
-    background: transparent;
-    padding: 0;
-    cursor: pointer;
-    text-align: left;
-    min-width: 0;
-}
-
-.edificio-nivel-badge {
-    width: 38px;
-    height: 34px;
-    border-radius: 10px;
-    font-size: 0.72rem;
-    font-weight: 900;
+    color: transparent;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    border: 1.5px solid var(--card-border);
-    background-color: var(--bg-main);
-    color: var(--text-muted);
+    margin-left: auto;
+    font-size: 10px;
     transition: all 0.16s ease;
 }
 
-.edificio-piso-fila.activo .edificio-nivel-badge {
+.edificio-modo-card.activo .edificio-modo-radio-dot {
     background-color: var(--primary);
     border-color: var(--primary);
     color: #ffffff;
-    box-shadow: 0 3px 10px -4px var(--primary-rgba);
 }
 
-.edificio-salas-bloques {
+/* Animación de despliegue del Paso 2 */
+@keyframes edificioReveal {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.edificio-reveal-anim {
+    animation: edificioReveal 0.24s ease-out both;
+}
+
+/* =====================================================================
+ * Maqueta 2D arquitectónica (corte transversal del edificio médico)
+ * ===================================================================== */
+.edificio-maqueta-shell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    padding: 0.35rem 0;
+}
+
+.edificio-maqueta-row {
+    display: grid;
+    grid-template-columns: 84px minmax(0, 1fr) 40px;
+    align-items: center;
+    gap: 0.6rem;
+    width: 100%;
+    max-width: 540px;
+}
+
+.edificio-maqueta-row.single-view {
+    grid-template-columns: 64px minmax(0, 1fr);
+    max-width: 390px;
+}
+
+/* Techo arquitectónico con cruz médica */
+.edificio-roof {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+}
+
+.edificio-roof-cross {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px 7px 0 0;
+    background-color: var(--card-bg);
+    border: 2px solid var(--primary);
+    border-bottom: 0;
+    color: var(--primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    margin-bottom: -2px;
+    position: relative;
+    z-index: 2;
+}
+
+.edificio-roof-slab {
+    width: calc(100% + 12px);
+    height: 11px;
+    border-radius: 8px 8px 2px 2px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 65%, var(--card-border)), color-mix(in srgb, var(--primary) 35%, var(--card-border)));
+    border: 1.5px solid color-mix(in srgb, var(--primary) 50%, var(--card-border));
+}
+
+/* Fachada vertical que envuelve todas las plantas */
+.edificio-fachada {
+    border-left: 3px solid color-mix(in srgb, var(--primary) 38%, var(--card-border));
+    border-right: 3px solid color-mix(in srgb, var(--primary) 38%, var(--card-border));
+    background-color: color-mix(in srgb, var(--bg-main) 88%, var(--card-bg));
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    width: 100%;
+}
+
+/* Base / acera con puerta de entrada en PB */
+.edificio-base-wrap {
+    width: calc(100% + 22px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.edificio-ground-line {
+    width: 100%;
+    height: 7px;
+    border-radius: 9999px;
+    background-color: color-mix(in srgb, var(--text-muted) 45%, var(--card-border));
+}
+
+/* Etiquetas laterales */
+.edificio-piso-label {
+    text-align: right;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    line-height: 1.1;
+}
+
+.edificio-piso-name {
+    font-size: 0.7rem;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+/* Planta individual dentro de la fachada 2D */
+.edificio-planta {
+    min-height: 54px;
+    border-radius: 10px;
+    border: 1.5px solid var(--card-border);
+    background-color: var(--card-bg);
+    padding: 0.45rem 0.65rem;
     display: flex;
     align-items: center;
-    gap: 4px;
-    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 0.55rem;
+    position: relative;
+    transition: border-color 0.18s ease, background-color 0.18s ease, opacity 0.18s ease, transform 0.15s ease;
 }
 
-.edificio-sala-cuadro {
-    width: 11px;
-    height: 14px;
-    border-radius: 3px;
-    background-color: color-mix(in srgb, var(--primary) 70%, transparent);
-    border: 1px solid var(--primary);
+.edificio-planta.activa {
+    border: 2px solid var(--primary);
+    background-color: color-mix(in srgb, var(--primary-rgba) 72%, var(--card-bg));
+    box-shadow: 0 4px 12px -8px var(--primary-rgba);
+}
+
+.edificio-planta.inactiva {
+    min-height: 40px;
+    border-style: dashed;
+    background-color: var(--card-bg);
+    opacity: 0.68;
+    cursor: pointer;
+    justify-content: center;
+}
+
+.edificio-planta.inactiva:hover {
+    opacity: 1;
+    border-color: var(--primary);
+    background-color: var(--primary-rgba);
+}
+
+.edificio-planta.fantasma {
+    min-height: 36px;
+    border-style: dashed;
+    border-color: color-mix(in srgb, var(--primary) 35%, var(--card-border));
+    background-color: transparent;
+    opacity: 0.72;
+    cursor: pointer;
+    justify-content: center;
+}
+
+.edificio-planta.fantasma:hover {
+    opacity: 1;
+    border-color: var(--primary);
+    background-color: var(--primary-rgba);
+}
+
+/* Mini puertas / consultorios dibujados dentro de cada planta */
+.edificio-cuartos-grid {
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    flex-wrap: nowrap;
+    min-width: 0;
+}
+
+.edificio-cuarto-puerta {
+    width: 15px;
+    height: 22px;
+    border-radius: 4px 4px 1px 1px;
+    background-color: color-mix(in srgb, var(--primary) 22%, var(--card-bg));
+    border: 1.5px solid var(--primary);
+    position: relative;
     flex-shrink: 0;
 }
 
-.edificio-sala-extra {
+.edificio-cuarto-puerta::after {
+    content: '';
+    position: absolute;
+    right: 2px;
+    top: 52%;
+    width: 2.5px;
+    height: 2.5px;
+    border-radius: 9999px;
+    background-color: var(--primary);
+}
+
+.edificio-cuarto-puerta.entrada {
+    width: 18px;
+    height: 24px;
+    border-width: 1.5px;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 30%, var(--card-bg)) 50%, color-mix(in srgb, var(--primary) 16%, var(--card-bg)) 50%);
+}
+
+.edificio-cuartos-extra {
     font-size: 0.66rem;
     font-weight: 900;
     color: var(--primary);
     padding-left: 2px;
     font-variant-numeric: tabular-nums;
+    align-self: center;
 }
 
+.edificio-badge-aqui {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 9999px;
+    background-color: var(--primary);
+    color: #ffffff;
+    font-size: 9px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+/* Stepper limpio (protegido contra estilos globales M3 de inputs) */
 .edificio-stepper {
     display: inline-flex;
     align-items: center;
-    border-radius: 11px;
+    border-radius: 10px;
     border: 1.5px solid var(--card-border);
     background-color: var(--card-bg);
     overflow: hidden;
+    flex-shrink: 0;
+    height: 34px;
 }
 
 .edificio-step-btn {
-    width: 32px;
-    height: 32px;
-    border: 0;
-    background: transparent;
-    color: var(--text-title);
+    width: 30px;
+    height: 100%;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    color: var(--text-title) !important;
     font-weight: 900;
-    font-size: 0.9rem;
+    font-size: 0.92rem;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
+    padding: 0 !important;
+    box-shadow: none !important;
     transition: background-color 0.14s ease, color 0.14s ease;
 }
 
 .edificio-step-btn:hover:not(:disabled) {
-    background-color: var(--primary-rgba);
-    color: var(--primary);
+    background-color: var(--primary-rgba) !important;
+    color: var(--primary) !important;
 }
 
 .edificio-step-btn:disabled {
-    opacity: 0.35;
+    opacity: 0.3;
     cursor: not-allowed;
 }
 
 .edificio-salas-input {
-    width: 44px;
-    height: 32px;
-    text-align: center;
-    font-weight: 900;
-    font-size: 0.82rem;
-    padding: 0;
-    border: 0;
-    border-left: 1px solid var(--card-border);
-    border-right: 1px solid var(--card-border);
-    background-color: transparent;
-    color: var(--text-title);
+    width: 40px !important;
+    height: 100% !important;
+    text-align: center !important;
+    font-weight: 900 !important;
+    font-size: 0.85rem !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-left: 1px solid var(--card-border) !important;
+    border-right: 1px solid var(--card-border) !important;
+    border-radius: 0 !important;
+    background-color: transparent !important;
+    color: var(--text-title) !important;
+    box-shadow: none !important;
+    outline: none !important;
     font-variant-numeric: tabular-nums;
     -moz-appearance: textfield;
 }
@@ -194,25 +383,80 @@
 }
 
 .edificio-salas-input:focus {
-    outline: none;
-    background-color: var(--primary-rgba);
+    background-color: var(--primary-rgba) !important;
 }
 
-.edificio-activar-cta {
-    border: 0;
-    background: transparent;
-    padding: 4px 10px;
-    border-radius: 10px;
-    font-size: 0.72rem;
-    font-weight: 700;
-    color: var(--text-muted);
+/* Botón circular verde de activación por planta (modo Varios pisos) */
+.edificio-check-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 9999px;
+    border: 2.5px solid var(--card-border);
+    background-color: var(--card-bg);
+    color: transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     cursor: pointer;
-    transition: color 0.15s ease, background-color 0.15s ease;
+    flex-shrink: 0;
+    transition: all 0.18s ease;
 }
 
-.edificio-piso-fila.inactivo:hover .edificio-activar-cta {
+.edificio-check-btn:hover {
+    border-color: #16a34a;
+    color: rgba(22, 163, 74, 0.45);
+    transform: scale(1.06);
+}
+
+.edificio-check-btn.activo {
+    background-color: #16a34a;
+    border-color: #15803d;
+    color: #ffffff;
+    box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.2);
+}
+
+.edificio-check-btn.activo:hover {
+    color: #ffffff;
+    filter: brightness(0.95);
+}
+
+/* Panel lateral de controles en modo Un solo nivel */
+.edificio-control-box {
+    padding: 0.85rem 1rem;
+    border-radius: 16px;
+    border: 1px solid var(--card-border);
+    background-color: var(--bg-main);
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+}
+
+.edificio-elevador-btn {
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1.5px solid var(--card-border);
+    background-color: var(--card-bg);
+    color: var(--text-title);
+    font-size: 0.72rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.edificio-elevador-btn:hover:not(:disabled) {
+    border-color: var(--primary);
     color: var(--primary);
     background-color: var(--primary-rgba);
+}
+
+.edificio-elevador-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
 }
 
 /* Botón de capa de mapa activo */
@@ -304,11 +548,25 @@
     transform: translateX(18px);
 }
 
-@media (max-width: 520px) {
-    .edificio-salas-bloques {
+@media (max-width: 560px) {
+    .edificio-maqueta-row {
+        grid-template-columns: 62px minmax(0, 1fr) 36px;
+        gap: 0.4rem;
+    }
+    .edificio-maqueta-row.single-view {
+        grid-template-columns: 52px minmax(0, 1fr);
+    }
+    .edificio-piso-name {
+        font-size: 0.62rem;
+    }
+    .edificio-cuartos-grid {
         display: none;
     }
-    .edificio-piso-fila {
-        padding: 0.6rem 0.7rem;
+    .edificio-check-btn {
+        width: 30px;
+        height: 30px;
+    }
+    .edificio-planta {
+        padding: 0.4rem 0.5rem;
     }
 }
